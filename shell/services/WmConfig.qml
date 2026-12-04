@@ -36,10 +36,13 @@ Singleton {
     function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)) }
     function word(s) { return String(s).replace(/[^A-Za-z0-9_,:+ -]/g, "") }
 
-    // [{ name, mode, scale }] from the saved "name|mode|scale" entries.
+    // [{ name, mode, scale, transform, hdr }] from the saved entries
+    // "name|mode|scale" or "name|mode|scale|transform|colour": transform is
+    // 0-3 quarter turns, colour "hdr", "sdr" or "" (left to the window manager).
     readonly property var displays: Config.displays.map(e => e.split("|"))
-        .filter(p => p.length === 3 && /^[\w.-]+$/.test(p[0]) && /^\d+x\d+@[\d.]+$/.test(p[1]) && !isNaN(parseFloat(p[2])))
-        .map(p => ({ name: p[0], mode: p[1], scale: parseFloat(p[2]) }))
+        .filter(p => (p.length === 3 || p.length === 5) && /^[\w.-]+$/.test(p[0]) && /^\d+x\d+@[\d.]+$/.test(p[1]) && !isNaN(parseFloat(p[2])))
+        .map(p => ({ name: p[0], mode: p[1], scale: parseFloat(p[2]),
+            transform: Math.max(0, Math.min(3, parseInt(p[3] ?? "0") || 0)), hdr: ["hdr", "sdr"].includes(p[4]) ? p[4] : "" }))
 
     // Where each screen sits: { name: { x, y } } in desktop pixels,
     // { name: "mirror" } to show the same picture as the main screen, or
@@ -74,10 +77,11 @@ Singleton {
         let monitors = ""
         const where = name => places[name] && typeof places[name] === "object" ? `${places[name].x}x${places[name].y}` : "auto"
         const mirror = name => places[name] === "mirror" && primary.length > 0 && primary !== name ? `, mirror = "${primary}"` : ""
+        const colour = o => o.hdr === "hdr" ? `, cm = "hdr", bitdepth = 10` : (o.hdr === "sdr" ? `, cm = "srgb"` : "")
         // Never switch every screen off.
         const anyOn = displays.some(o => places[o.name] !== "off")
         for (const o of displays)
-            monitors += `hl.monitor({ output = "${o.name}", mode = "${o.mode}", position = "${where(o.name)}", scale = ${o.scale}${mirror(o.name)}, disabled = ${anyOn && places[o.name] === "off"} })\n`
+            monitors += `hl.monitor({ output = "${o.name}", mode = "${o.mode}", position = "${where(o.name)}", scale = ${o.scale}, transform = ${o.transform}${colour(o)}${mirror(o.name)}, disabled = ${anyOn && places[o.name] === "off"} })\n`
         // A screen with a place but no saved mode keeps the mode it has.
         for (const o of Compositor.outputs)
             if (!displays.some(d => d.name === o.name) && typeof places[o.name] === "object" && /^\d+x\d+@[\d.]+$/.test(o.mode) && !o.disabled)
@@ -136,7 +140,7 @@ Singleton {
         let outputs = ""
         const at = name => places[name] && typeof places[name] === "object" ? `    position x=${places[name].x} y=${places[name].y}\n` : ""
         for (const o of displays)
-            outputs += `output "${o.name}" {\n    mode "${o.mode}"\n    scale ${o.scale}\n${at(o.name)}}\n`
+            outputs += `output "${o.name}" {\n    mode "${o.mode}"\n    scale ${o.scale}\n    transform "${["normal", "90", "180", "270"][o.transform]}"\n${at(o.name)}}\n`
         for (const name of Object.keys(places))
             if (!displays.some(o => o.name === name) && at(name))
                 outputs += `output "${name}" {\n${at(name)}}\n`
@@ -192,7 +196,11 @@ Singleton {
     }
     readonly property string profileNow: JSON.stringify({ key: profileSet, places: Config.displayPlaces, displays: Config.displays, sockets: socketsNow })
 
-    Timer { interval: 2500; running: true; onTriggered: Compositor.refreshOutputs() }
+    Timer { id: lookAgain; interval: 2500; running: true; onTriggered: Compositor.refreshOutputs() }
+    // A screen plugged in or pulled out is also seen here, in case the window
+    // manager's own message about it was missed.
+    readonly property int screenCount: Quickshell.screens.length
+    onScreenCountChanged: lookAgain.restart()
     onScreenSetChanged: if (screenSet.length > 0 && Config.loaded) settle.restart()
     // The screens may be known before the saved settings are read.
     readonly property bool configLoaded: Config.loaded
@@ -208,6 +216,7 @@ Singleton {
             for (const e of Config.displayProfiles) {
                 try { const p = JSON.parse(e); if (p.key === key) { found = p; break } } catch (err) {}
             }
+            console.info("displays: set", key, found ? "known " + JSON.stringify(found.places) : "new", "had", JSON.stringify(Config.displayPlaces))
             root.profileSet = key
             if (found) {
                 // Back at a known set of screens: bring its setup back, with
@@ -242,15 +251,17 @@ Singleton {
         property int tries: 0
         property bool looked: false
         onTriggered: {
-            if (!root.placesReady || root.screenSet !== root.profileSet) { if (++tries < 6) restart(); return }
+            if (!root.placesReady || root.screenSet !== root.profileSet) { if (++tries < 6) restart(); else console.info("displays: gave up waiting", root.placesReady, root.screenSet, "/", root.profileSet); return }
             // A fresh look first: the places just applied must be the ones read.
             if (!looked) { looked = true; Compositor.refreshOutputs(); restart(); return }
             looked = false
             tries = 0
             const on = Compositor.outputs.filter(o => !o.disabled && !o.mirror && o.w > 1)
+            console.info("displays: check", on.map(o => o.name + "@" + o.x + "," + o.y).join(" "), "saved", JSON.stringify(Config.displayPlaces))
             if (on.length < 2) return
             if (on.every(o => typeof root.places[o.name] === "object")) {
                 const off = on.some(o => root.places[o.name].x !== o.x || root.places[o.name].y !== o.y)
+                if (off) console.info("displays: applying saved places again")
                 if (off && root.wm === "hyprland") placeNow.restart()
                 return
             }
@@ -275,7 +286,11 @@ Singleton {
     Timer {
         id: placeNow
         interval: 200
-        onTriggered: Quickshell.execDetached(["hyprctl", "eval", root.hyprMonitors.split("\n").join(" ")])
+        onTriggered: {
+            console.info("displays: apply", root.hyprMonitors.split("\n").filter(l => l.startsWith("hl.monitor"))
+                .map(l => (l.match(/output = "([^"]+)".*position = "([^"]+)"/) || []).slice(1).join("@")).join(" "))
+            Quickshell.execDetached(["hyprctl", "eval", root.hyprMonitors.split("\n").join(" ")])
+        }
     }
 
     // What is in the file: read once at start, so an unchanged config costs

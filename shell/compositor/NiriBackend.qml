@@ -47,9 +47,12 @@ Item {
 
     property var outputs: []
     function refreshOutputs() { outputQuery.running = true }
-    function applyOutput(name, mode, scale) {
+    // transform: 0 normal, 1 / 2 / 3 turned by 90 / 180 / 270 degrees.
+    // Niri has no HDR, so `hdr` is ignored.
+    function applyOutput(name, mode, scale, transform, hdr) {
+        const turn = ["normal", "90", "180", "270"][transform] ?? "normal"
         Quickshell.execDetached(["sh", "-c",
-            `niri msg output "${name}" mode "${mode}"; niri msg output "${name}" scale ${scale}`])
+            `niri msg output "${name}" mode "${mode}"; niri msg output "${name}" scale ${scale}; niri msg output "${name}" transform ${turn}`])
         refreshLater.restart()
     }
 
@@ -221,6 +224,8 @@ niri msg --json windows`]
                             modes: o.modes.map(fmt),
                             x: o.logical ? o.logical.x : 0, y: o.logical ? o.logical.y : 0,
                             w: o.logical ? o.logical.width : 0, h: o.logical ? o.logical.height : 0,
+                            transform: ({ "Normal": 0, "90": 1, "180": 2, "270": 3 })[o.logical ? o.logical.transform : "Normal"] ?? 0,
+                            hdrCapable: false, hdr: false,
                             mirror: false, disabled: false
                         }
                     })

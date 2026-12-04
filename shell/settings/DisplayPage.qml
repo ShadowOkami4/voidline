@@ -29,9 +29,12 @@ ColumnLayout {
 
     function resolutionOf(mode) { return mode.split("@")[0] }
     function rateOf(mode) { return parseFloat(mode.split("@")[1]) }
-    function saveMode(name, mode, scale) {
-        Config.displays = Config.displays.filter(e => e.split("|")[0] !== name).concat([name + "|" + mode + "|" + scale])
+    // transform: 0-3 quarter turns; hdr: "hdr", "sdr" or "" (not chosen).
+    function saveMode(name, mode, scale, transform, hdr) {
+        const entry = [name, mode, scale, transform ?? 0, hdr ?? ""].join("|")
+        Config.displays = Config.displays.filter(e => e.split("|")[0] !== name).concat([entry])
     }
+    function savedOf(name) { return WmConfig.displays.find(d => d.name === name) ?? null }
     // Every screen needs its mode written down before it can be placed,
     // mirrored or switched off. A screen that is off reports no mode, so its
     // best one is used.
@@ -39,7 +42,7 @@ ColumnLayout {
         for (const o of outputs) {
             if (Config.displays.some(e => e.split("|")[0] === o.name)) continue
             const mode = /^[1-9]\d*x[1-9]\d*@/.test(o.mode) ? o.mode : (o.modes[0] ?? "")
-            if (mode) saveMode(o.name, mode, o.scale > 0 ? o.scale : 1)
+            if (mode) saveMode(o.name, mode, o.scale > 0 ? o.scale : 1, o.transform ?? 0, "")
         }
     }
 
@@ -130,21 +133,26 @@ ColumnLayout {
         useScreens(states)
     }
 
-    function apply(output, mode, scale) {
-        pending = { name: output.name, mode: mode, scale: scale, oldMode: output.mode, oldScale: output.scale }
+    // hdr: "hdr", "sdr" or "" (leave the colours as they are).
+    function apply(output, mode, scale, transform, hdr) {
+        const saved = savedOf(output.name)
+        pending = { name: output.name, mode: mode, scale: scale, transform: transform, hdr: hdr,
+            oldMode: output.mode, oldScale: output.scale, oldTransform: output.transform ?? 0,
+            oldHdr: saved ? saved.hdr : "", wasHdr: !!output.hdr }
         secondsLeft = 15
-        Compositor.applyOutput(output.name, mode, scale)
+        Compositor.applyOutput(output.name, mode, scale, transform, hdr === "" ? undefined : hdr === "hdr")
         countdown.restart()
     }
     function keep() {
         countdown.stop()
-        if (!pending.layout) saveMode(pending.name, pending.mode, pending.scale)
+        if (!pending.layout) saveMode(pending.name, pending.mode, pending.scale, pending.transform, pending.hdr)
         pending = null
     }
     function revert() {
         countdown.stop()
         if (pending && pending.layout) { Config.displayPlaces = pending.old; reread.restart() }
-        else if (pending) Compositor.applyOutput(pending.name, pending.oldMode, pending.oldScale)
+        else if (pending) Compositor.applyOutput(pending.name, pending.oldMode, pending.oldScale, pending.oldTransform,
+            pending.hdr === pending.oldHdr ? undefined : pending.wasHdr)
         pending = null
     }
     Timer {
@@ -575,19 +583,23 @@ ColumnLayout {
         visible: !!page.current
         title: page.current ? page.current.name + (page.current.description ? "  ·  " + page.current.description : "") : ""
 
-        readonly property var output: page.current ?? ({ name: "", mode: "0x0@0", scale: 1, modes: [], mirror: false })
+        readonly property var output: page.current ?? ({ name: "", mode: "0x0@0", scale: 1, modes: [], mirror: false, transform: 0, hdr: false, hdrCapable: false })
         // What is selected in the menus; follows the screen until changed.
         property string resolution: page.resolutionOf(output.mode)
         property real rate: page.rateOf(output.mode)
         property real zoom: output.scale
+        property int turn: output.transform ?? 0
+        property bool hdr: !!output.hdr
         function reset() {
             resolution = Qt.binding(() => page.resolutionOf(output.mode))
             rate = Qt.binding(() => page.rateOf(output.mode))
             zoom = Qt.binding(() => output.scale)
+            turn = Qt.binding(() => output.transform ?? 0)
+            hdr = Qt.binding(() => !!output.hdr)
         }
         // Only a different screen, or a mode that really changed, resets the
         // menus. A mere new look at the screens leaves your choice alone.
-        readonly property string shape: output.name + "|" + output.mode + "|" + output.scale
+        readonly property string shape: output.name + "|" + output.mode + "|" + output.scale + "|" + output.transform + "|" + output.hdr
         onShapeChanged: reset()
 
         readonly property var resolutions: {
@@ -618,7 +630,9 @@ ColumnLayout {
             if (!ok.some(s => Math.abs(s - output.scale) < 0.01)) ok.push(output.scale)
             return ok.sort((a, b) => a - b)
         }
+        readonly property bool hdrChanged: output.hdrCapable === true && hdr !== !!output.hdr
         readonly property bool dirty: mode !== output.mode || Math.abs(zoom - output.scale) > 0.01
+            || turn !== (output.transform ?? 0) || hdrChanged
 
         SegItem {
             icon: "aspect_ratio"
@@ -660,6 +674,36 @@ ColumnLayout {
             }
         }
         SegItem {
+            icon: "screen_rotation"
+            hue: 5
+            lobes: 5
+            title: Lang.t("Orientation")
+            description: Lang.t("For a screen that stands upright or hangs upside down.")
+            Dropdown {
+                width: 230
+                value: group.turn
+                options: [
+                    { value: 0, label: Lang.t("Landscape") },
+                    { value: 1, label: Lang.t("Portrait (90°)") },
+                    { value: 2, label: Lang.t("Upside down (180°)") },
+                    { value: 3, label: Lang.t("Portrait, flipped (270°)") }
+                ]
+                onPicked: v => group.turn = v
+            }
+        }
+        SegItem {
+            visible: group.output.hdrCapable === true
+            icon: "hdr_on"
+            hue: 1
+            lobes: 0
+            title: Lang.t("HDR")
+            description: Lang.t("Brighter highlights and deeper colours in HDR videos and games. Normal pictures may look a little paler.")
+            Toggle {
+                checked: group.hdr
+                onToggled: v => group.hdr = v
+            }
+        }
+        SegItem {
             visible: group.dirty || !!page.pending
             icon: "done_all"
             hue: 4
@@ -683,7 +727,11 @@ ColumnLayout {
                     opacity: enabledInput ? 1 : 0.5
                     color: Theme.primary
                     tint: Theme.inkOnPrimary
-                    onClicked: page.apply(group.output, group.mode, Math.round(group.zoom * 1000000) / 1000000)
+                    onClicked: {
+                        const saved = page.savedOf(group.output.name)
+                        const colour = group.hdrChanged ? (group.hdr ? "hdr" : "sdr") : (saved ? saved.hdr : "")
+                        page.apply(group.output, group.mode, Math.round(group.zoom * 1000000) / 1000000, group.turn, colour)
+                    }
                     Label { anchors.centerIn: parent; text: Lang.t("Apply"); font.weight: Font.Bold; color: Theme.inkOnPrimary }
                 }
             }

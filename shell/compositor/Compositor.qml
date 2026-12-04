@@ -50,8 +50,9 @@ Singleton {
 
     readonly property var outputs: backend ? backend.outputs : []
     function refreshOutputs() { if (backend) backend.refreshOutputs() }
-    // Applies a mode and scale right away, without saving it.
-    function applyOutput(name, mode, scale) { if (backend) backend.applyOutput(name, mode, scale) }
+    // Applies a mode, scale, rotation (0-3, quarter turns) and HDR (true,
+    // false, or undefined to leave it) right away, without saving them.
+    function applyOutput(name, mode, scale, transform, hdr) { if (backend) backend.applyOutput(name, mode, scale, transform, hdr) }
 
     function minimizeFocused() { if (focusedWindow) minimize(focusedWindow.id) }
     function restoreLast() {

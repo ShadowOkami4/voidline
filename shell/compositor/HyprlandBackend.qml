@@ -93,9 +93,16 @@ QtObject {
 
     property var outputs: []
     function refreshOutputs() { monitors.running = true }
-    function applyOutput(name, mode, scale) {
+    // transform: 0 normal, 1 / 2 / 3 turned by 90 / 180 / 270 degrees.
+    // hdr: true / false, or undefined to leave the colours alone.
+    // The screen keeps its place on the desktop.
+    function applyOutput(name, mode, scale, transform, hdr) {
+        const o = outputs.find(x => x.name === name)
+        const at = o ? `${o.x}x${o.y}` : "auto"
+        const turn = transform >= 0 && transform <= 3 ? `, transform = ${transform}` : ""
+        const colour = hdr === true ? `, cm = "hdr", bitdepth = 10` : (hdr === false ? `, cm = "srgb"` : "")
         Quickshell.execDetached(["hyprctl", "eval",
-            `hl.monitor({ output = "${name}", mode = "${mode}", position = "auto", scale = ${scale} })`])
+            `hl.monitor({ output = "${name}", mode = "${mode}", position = "${at}", scale = ${scale}${turn}${colour} })`])
         refreshLater.restart()
     }
 
@@ -128,6 +135,10 @@ QtObject {
                         x: m.x, y: m.y,
                         w: Math.round((m.transform % 2 === 1 ? m.height : m.width) / m.scale),
                         h: Math.round((m.transform % 2 === 1 ? m.width : m.height) / m.scale),
+                        transform: m.transform % 4,
+                        // The screen can show HDR, and does now.
+                        hdrCapable: !!(m.hardwareDetails && m.hardwareDetails.hdr),
+                        hdr: /^hdr/.test(m.colorManagementPreset || ""),
                         mirror: !!m.mirrorOf && m.mirrorOf !== "none",
                         disabled: !!m.disabled
                     }))
