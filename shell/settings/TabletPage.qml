@@ -225,18 +225,56 @@ ColumnLayout {
                     hue: 5 + index
                     lobes: 4
                     title: Tablet.buttonCount(tab.name) === 2 ? (index === 0 ? Lang.t("Lower pen button") : Lang.t("Upper pen button")) : Lang.t("Pen button %1", index + 1)
-                    description: kind === "other" ? Lang.t("Set in OpenTabletDriver's window.") : ""
+                    readonly property var choices: Tablet.buttonChoices()
+                    readonly property bool known: choices.some(c => c.value === kind)
+                    description: known ? "" : Lang.t("Set in OpenTabletDriver's window.")
                     Dropdown {
-                        width: 240
+                        width: 280
                         value: btn.kind
-                        options: [
-                            { value: "pen", label: Lang.t("Pen button (the app decides)") },
-                            { value: "right", label: Lang.t("Right click") },
-                            { value: "middle", label: Lang.t("Middle click") },
-                            { value: "eraser", label: Lang.t("Eraser") },
-                            { value: "none", label: Lang.t("Nothing") }
-                        ].concat(btn.kind === "other" ? [{ value: "other", label: Lang.t("Something else") }] : [])
-                        onPicked: v => { if (v !== "other") Tablet.setButton(tab.name, btn.index, v) }
+                        options: btn.known ? btn.choices : btn.choices.concat([{ value: btn.kind, label: Lang.t("Something else") }])
+                        onPicked: v => { if (v !== btn.kind) Tablet.setButton(tab.name, btn.index, v) }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---- the tablet's own keys ------------------------------------------------------------
+    Repeater {
+        model: page.ready ? Tablet.tablets.filter(t => Tablet.keyCount(t.name) > 0) : []
+        SegGroup {
+            id: keys
+            required property var modelData
+            readonly property string name: modelData.name
+            Layout.fillWidth: true
+            title: Lang.t("Keys on %1", name)
+
+            SegItem {
+                icon: "keyboard"
+                hue: 3
+                lobes: 0
+                title: Lang.t("What the tablet's keys do")
+                description: Lang.t("Counted as OpenTabletDriver counts them, usually from the top. Keys like undo and brush size work in most drawing apps.")
+                    + (Tablet.modeOf(keys.name) === "artist" ? " " + Lang.t("In the drawing mode they cannot click.") : "")
+            }
+            Repeater {
+                model: Tablet.keyCount(keys.name)
+                SegItem {
+                    id: key
+                    required property int index
+                    readonly property string kind: Tablet.keyKind(keys.name, index)
+                    icon: "radio_button_checked"
+                    hue: index
+                    lobes: 4
+                    title: Lang.t("Key %1", index + 1)
+                    readonly property var choices: Tablet.keyChoicesFor(keys.name)
+                    readonly property bool known: choices.some(c => c.value === kind)
+                    description: known ? "" : Lang.t("Set in OpenTabletDriver's window.")
+                    Dropdown {
+                        width: 280
+                        value: key.kind
+                        options: key.known ? key.choices : key.choices.concat([{ value: key.kind, label: Lang.t("Something else") }])
+                        onPicked: v => { if (v !== key.kind) Tablet.setKey(keys.name, key.index, v) }
                     }
                 }
             }
