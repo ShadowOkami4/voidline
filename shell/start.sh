@@ -21,6 +21,14 @@ for kv in $(session_env | grep -E '^(DISPLAY|WAYLAND_DISPLAY|XDG_CURRENT_DESKTOP
     eval "[ -n \"\${$name:-}\" ]" || export "$kv"
 done
 
+# Spotify (through spotify-launcher) runs on Wayland directly, so it is sharp
+# on scaled screens instead of blown up. Only written when there is no such
+# file yet, so your own settings stay.
+spotify_conf="${XDG_CONFIG_HOME:-$HOME/.config}/spotify-launcher.conf"
+if command -v spotify-launcher >/dev/null && [ ! -e "$spotify_conf" ]; then
+    printf '%s\n' '[spotify]' 'extra_arguments = ["--enable-features=UseOzonePlatform,WaylandWindowDecorations", "--ozone-platform=wayland"]' > "$spotify_conf"
+fi
+
 # Right after logging in nothing runs yet, so nothing is waited for.
 if pgrep -x qs >/dev/null || pgrep -x quickshell >/dev/null; then
     qs kill -c voidline >/dev/null 2>&1 && sleep 0.3

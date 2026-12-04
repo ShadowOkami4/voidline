@@ -24,7 +24,7 @@ PanelSurface {
     property var results: commandMode ? [] : Apps.search(search.text)
     function run() {
         if (commandText.length === 0) return
-        Quickshell.execDetached(["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", "sh", "-c", commandText])
+        Quickshell.execDetached(["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...Apps.appEnv, "sh", "-c", commandText])
         Shell.close()
     }
 

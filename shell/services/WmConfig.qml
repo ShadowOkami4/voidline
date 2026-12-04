@@ -74,7 +74,18 @@ Singleton {
         // The colour behind everything while the shell starts, and the
         // screen a drawing tablet's pen works on ("" = all of them).
         monitors += `hl.config({ misc = { background_color = 0xff${String(Theme.surface).substring(1, 7)} }, input = { tablet = { output = "${word(Config.tabletScreen)}" } } })\n`
+        // X11 apps are drawn at real pixels (voidline.lua); Steam is told the
+        // largest scale so its text has the right size there.
+        monitors += `hl.env("STEAM_FORCE_DESKTOPUI_SCALING", "${appScale}")\n`
         return monitors
+    }
+
+    // The largest scale of the screens in use, for X11 apps that scale
+    // themselves.
+    readonly property real appScale: {
+        const on = Compositor.outputs.filter(o => places[o.name] !== "off" && places[o.name] !== "mirror")
+        const scales = (on.length > 0 ? on : Compositor.outputs).map(o => Number(o.scale) || 1)
+        return scales.length > 0 ? Math.max(1, Math.round(Math.max(...scales) * 100) / 100) : 1
     }
 
     function hyprland() {

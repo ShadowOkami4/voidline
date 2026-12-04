@@ -18,7 +18,7 @@ ColumnLayout {
 
     function refresh() { read.running = true }
     function terminal(command) {
-        Quickshell.execDetached(["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF",
+        Quickshell.execDetached(["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...Apps.appEnv,
             Config.terminal, "-e", "sh", "-c", command + "; echo; echo 'Press Enter to close.'; read _"])
     }
     // "de_DE.UTF-8" -> "Deutsch (Deutschland)" where Qt knows the language.
@@ -214,7 +214,7 @@ ColumnLayout {
             description: page.facts.printers !== "yes" ? Lang.t("Needs the packages “cups” and “system-config-printer”.")
                 : (page.facts.cups === "0" ? Lang.t("The print service is not running. Start it with:  sudo systemctl enable --now cups.socket") : Lang.t("Add and manage printers."))
             clickable: page.facts.printers === "yes"
-            onClicked: Quickshell.execDetached(["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", "system-config-printer"])
+            onClicked: Quickshell.execDetached(["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...Apps.appEnv, "system-config-printer"])
             MIcon { visible: page.facts.printers === "yes"; icon: "arrow_outward"; size: 22; color: Theme.inkMuted }
         }
         SegItem {
@@ -227,7 +227,7 @@ ColumnLayout {
                     : (page.scanners.length > 0 ? page.scanners.join(", ") + Lang.t(". Click to scan.")
                         : Lang.t("No scanner found. Switch it on or plug it in; the scan app also finds network scanners.")))
             clickable: page.facts.scanapp === "yes"
-            onClicked: Quickshell.execDetached(["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", "simple-scan"])
+            onClicked: Quickshell.execDetached(["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...Apps.appEnv, "simple-scan"])
             MIcon { visible: page.facts.scanapp === "yes"; icon: "arrow_outward"; size: 22; color: Theme.inkMuted }
         }
     }

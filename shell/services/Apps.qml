@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import qs.core
+import qs.compositor
 
 Singleton {
     id: root
@@ -87,15 +88,24 @@ Singleton {
         return entry && entry.icon ? entry.icon : (appId || "")
     }
 
+    // Set for every app started from the shell, next to removing the
+    // shell's own UI scale. Electron apps run on Wayland directly; on
+    // Hyprland, X11 apps are drawn at real pixels on scaled screens
+    // (voidline.lua) and Steam is told the scale so it is sharp and the
+    // right size.
+    readonly property var appEnv: [
+        "ELECTRON_OZONE_PLATFORM_HINT=" + (Quickshell.env("ELECTRON_OZONE_PLATFORM_HINT") || "auto")
+    ].concat(Compositor.name === "hyprland" ? ["STEAM_FORCE_DESKTOPUI_SCALING=" + WmConfig.appScale] : [])
+
     // The terminal chosen in Settings > Default apps, in the home folder.
     function openTerminal() {
         const t = String(Config.terminal || "").trim()
         if (t.length === 0) return
-        Quickshell.execDetached({ command: ["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", t], workingDirectory: Quickshell.env("HOME") })
+        Quickshell.execDetached({ command: ["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...root.appEnv, t], workingDirectory: Quickshell.env("HOME") })
     }
 
     function openUrl(url) {
-        Quickshell.execDetached(["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", "xdg-open", url])
+        Quickshell.execDetached(["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...root.appEnv, "xdg-open", url])
     }
 
     // Started apps must not inherit the shell's own UI scale, and entries
@@ -104,7 +114,7 @@ Singleton {
         let cmd = entry.command.slice()
         if (cmd.length === 0) { entry.execute(); return }
         if (entry.runInTerminal) cmd = [Config.terminal, "-e"].concat(cmd)
-        const context = { command: ["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF"].concat(cmd) }
+        const context = { command: ["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...root.appEnv].concat(cmd) }
         if (entry.workingDirectory) context.workingDirectory = entry.workingDirectory
         Quickshell.execDetached(context)
     }

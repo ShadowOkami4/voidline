@@ -121,7 +121,7 @@ ColumnLayout {
                     color: Theme.primary
                     tint: Theme.inkOnPrimary
                     // Runs in a terminal so you see what happens and can type the password.
-                    onClicked: Quickshell.execDetached(["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF",
+                    onClicked: Quickshell.execDetached(["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...Apps.appEnv,
                         Config.terminal, "-e", "sh", "-c", "sudo pacman -Syu; echo; echo 'Done. Press Enter to close.'; read _"])
                     Label { anchors.centerIn: parent; text: Lang.t("Install"); font.weight: Font.Bold; color: Theme.inkOnPrimary }
                 }
