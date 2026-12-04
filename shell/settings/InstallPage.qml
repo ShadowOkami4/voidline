@@ -123,6 +123,31 @@ ColumnLayout {
                     font.weight: Font.DemiBold
                     color: Packages.busy.length > 0 ? Theme.inkOnSecondaryContainer : Theme.inkOnErrorContainer
                 }
+                // What it is doing, with sizes and speed where known.
+                Label {
+                    Layout.fillWidth: true
+                    visible: Packages.busy.length > 0 && text.length > 0
+                    wrapMode: Text.Wrap
+                    text: Packages.status
+                    color: Theme.inkOnSecondaryContainer
+                }
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 6
+                    Layout.bottomMargin: 4
+                    visible: Packages.busy.length > 0 && Packages.fraction >= 0
+                    implicitHeight: 6
+                    radius: 3
+                    color: Qt.alpha(Theme.inkOnSecondaryContainer, 0.15)
+                    Rectangle {
+                        width: parent.width * Math.max(0, Packages.fraction)
+                        height: parent.height
+                        radius: 3
+                        color: Theme.inkOnSecondaryContainer
+                        Behavior on width { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
+                    }
+                }
+                // The program's own last line, for those who want to know.
                 Label {
                     Layout.fillWidth: true
                     visible: Packages.busy.length > 0 && text.length > 0
@@ -130,7 +155,7 @@ ColumnLayout {
                     text: Packages.progress
                     font.pixelSize: Theme.textLabelS
                     color: Theme.inkOnSecondaryContainer
-                    opacity: 0.8
+                    opacity: 0.6
                 }
             }
         }
