@@ -6,6 +6,21 @@ cfg="${XDG_CONFIG_HOME:-$HOME/.config}/voidline/config.json"
 scale=$(awk -F: '/"uiScale"/ { gsub(/[^0-9.]/, "", $2); v = $2 + 0; if (v < 0.5) v = 0.5; if (v > 1.5) v = 1.5; print v; exit }' "$cfg" 2>/dev/null)
 [ -n "$scale" ] || scale=0.75
 
+# Started from outside the desktop session (a terminal over ssh, a text
+# console), the shell would lack what apps need to reach the screen, and
+# every app opened from it would inherit that: X11 apps such as Steam quit
+# at once without DISPLAY. Whatever is missing comes from the session.
+session_env() {
+    systemctl --user show-environment 2>/dev/null
+    for c in Hyprland niri; do
+        p=$(pgrep -x "$c" | head -n 1) && [ -r "/proc/$p/environ" ] && tr '\0' '\n' < "/proc/$p/environ"
+    done
+}
+for kv in $(session_env | grep -E '^(DISPLAY|WAYLAND_DISPLAY|XDG_CURRENT_DESKTOP|XDG_SESSION_TYPE|XDG_SESSION_DESKTOP|HYPRLAND_INSTANCE_SIGNATURE|NIRI_SOCKET)=[A-Za-z0-9:._/@-]+$'); do
+    name=${kv%%=*}
+    eval "[ -n \"\${$name:-}\" ]" || export "$kv"
+done
+
 # Right after logging in nothing runs yet, so nothing is waited for.
 if pgrep -x qs >/dev/null || pgrep -x quickshell >/dev/null; then
     qs kill -c voidline >/dev/null 2>&1 && sleep 0.3
