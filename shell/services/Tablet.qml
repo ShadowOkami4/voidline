@@ -87,7 +87,18 @@ rm -f "$f"`, [text, settingsPath])
     }
     function setMode(name, kind) {
         const path = kind === "artist" ? artistMode : (kind === "relative" ? relativeMode : absoluteMode)
-        if (path.length > 0) change(name, p => p.OutputMode = { Path: path, Settings: [], Enable: true })
+        if (path.length === 0) return
+        // Clicks are made differently in each mode: the buttons are written
+        // again for the new one.
+        const pens = [], keys = []
+        for (let i = 0; i < buttonCount(name); i++) pens.push(buttonKind(name, i))
+        for (let i = 0; i < keyCount(name); i++) keys.push(keyKind(name, i))
+        const artist = kind === "artist"
+        change(name, p => {
+            p.OutputMode = { Path: path, Settings: [], Enable: true }
+            pens.forEach((k, i) => { if (k !== "other") p.Bindings.PenButtons[i] = makeBinding(k, artist) })
+            keys.forEach((k, i) => { if (k !== "other") p.Bindings.AuxButtons[i] = artist && k.startsWith("mouse:") ? null : makeBinding(k, artist) })
+        })
     }
 
     // How hard the tip has to press before it draws, in percent.
@@ -151,25 +162,66 @@ rm -f "$f"`, [text, settingsPath])
         })
     }
 
-    // Pen buttons: "pen" (passed on as the pen's own button, apps decide),
-    // "right", "middle", "eraser", "none"; "other" for anything set in OTD.
-    function buttonCount(name) { const p = profile(name); return p && p.Bindings && p.Bindings.PenButtons ? p.Bindings.PenButtons.length : 0 }
-    function buttonKind(name, i) {
-        const p = profile(name)
-        const b = p && p.Bindings && p.Bindings.PenButtons ? p.Bindings.PenButtons[i] : null
+    // What a button or key does, as one word:
+    //   "mouse:Right" / "mouse:Middle"  a click
+    //   "eraser"                        the pen's eraser
+    //   "keys:Control+Z"                keys pressed together (OTD's names)
+    //   "none", or "other" for anything set in OTD's own window.
+    // In the drawing mode OTD cannot click like a mouse; there a pen button
+    // sends the pen's own buttons, which the system reads as middle (lower)
+    // and right (upper) click, and the tablet's keys offer no clicks.
+    readonly property string adaptivePath: "OpenTabletDriver.Desktop.Binding.AdaptiveBinding"
+    function kindOf(b) {
         if (!b) return "none"
-        const v = ((b.Settings || []).find(x => x.Property === "Binding" || x.Property === "Button") ?? { Value: "" }).Value
-        if (/AdaptiveBinding$/.test(b.Path)) return v === "Eraser" ? "eraser" : (/^Button \d/.test(v) ? "pen" : "other")
-        if (/\.MouseBinding$/.test(b.Path)) return v === "Right" ? "right" : (v === "Middle" ? "middle" : (v === "Left" ? "left" : "other"))
+        const v = String(((b.Settings || [])[0] ?? { Value: "" }).Value)
+        if (/AdaptiveBinding$/.test(b.Path)) return v === "Eraser" ? "eraser" : (v === "Button 1" ? "mouse:Middle" : (v === "Button 2" ? "mouse:Right" : "other"))
+        if (/\.MouseBinding$/.test(b.Path)) return v === "Right" || v === "Middle" ? "mouse:" + v : "other"
+        if (/\.(Multi)?KeyBinding$/.test(b.Path)) return "keys:" + v.split("+").map(k => k.trim()).join("+")
         return "other"
     }
-    function setButton(name, i, kind) {
-        const adaptive = v => ({ Path: "OpenTabletDriver.Desktop.Binding.AdaptiveBinding", Settings: [{ Property: "Binding", Value: v }], Enable: true })
-        const mouse = v => ({ Path: "OpenTabletDriver.Desktop.Binding.MouseBinding", Settings: [{ Property: "Button", Value: v }], Enable: true })
-        const b = kind === "pen" ? adaptive("Button " + (i + 1)) : (kind === "eraser" ? adaptive("Eraser")
-            : (kind === "right" ? mouse("Right") : (kind === "middle" ? mouse("Middle") : (kind === "left" ? mouse("Left") : null))))
-        change(name, p => { p.Bindings.PenButtons[i] = b })
+    function makeBinding(kind, artist) {
+        if (kind.startsWith("keys:"))
+            return { Path: "OpenTabletDriver.Desktop.Binding.MultiKeyBinding", Settings: [{ Property: "Keys", Value: kind.slice(5) }], Enable: true }
+        if (kind === "eraser") return { Path: adaptivePath, Settings: [{ Property: "Binding", Value: "Eraser" }], Enable: true }
+        if (kind.startsWith("mouse:")) {
+            const button = kind.slice(6)
+            return artist ? { Path: adaptivePath, Settings: [{ Property: "Binding", Value: button === "Right" ? "Button 2" : "Button 1" }], Enable: true }
+                : { Path: "OpenTabletDriver.Desktop.Binding.MouseBinding", Settings: [{ Property: "Button", Value: button }], Enable: true }
+        }
+        return null
     }
+    readonly property var keyChoices: [
+        { value: "keys:Control+Z", label: Lang.t("Undo") },
+        { value: "keys:Control+Shift+Z", label: Lang.t("Redo") },
+        { value: "keys:LeftBracket", label: Lang.t("Smaller brush") },
+        { value: "keys:RightBracket", label: Lang.t("Bigger brush") },
+        { value: "keys:E", label: Lang.t("Eraser (E)") },
+        { value: "keys:Space", label: Lang.t("Hold: move the canvas (Space)") },
+        { value: "keys:Control", label: Lang.t("Hold: Ctrl") },
+        { value: "keys:Shift", label: Lang.t("Hold: Shift") },
+        { value: "keys:LeftAlt", label: Lang.t("Hold: Alt") },
+        { value: "keys:Control+Plus", label: Lang.t("Zoom in") },
+        { value: "keys:Control+Minus", label: Lang.t("Zoom out") },
+        { value: "keys:Control+S", label: Lang.t("Save") },
+        { value: "keys:Tab", label: Lang.t("Hide panels (Tab)") }
+    ]
+    readonly property var clickChoices: [
+        { value: "mouse:Right", label: Lang.t("Right click") },
+        { value: "mouse:Middle", label: Lang.t("Middle click") }
+    ]
+    readonly property var noChoice: [{ value: "none", label: Lang.t("Nothing") }]
+
+    // Pen buttons.
+    function buttonCount(name) { const p = profile(name); return p && p.Bindings && p.Bindings.PenButtons ? p.Bindings.PenButtons.length : 0 }
+    function buttonKind(name, i) { const p = profile(name); return kindOf(p && p.Bindings && p.Bindings.PenButtons ? p.Bindings.PenButtons[i] : null) }
+    function buttonChoices() { return clickChoices.concat([{ value: "eraser", label: Lang.t("Eraser") }], keyChoices, noChoice) }
+    function setButton(name, i, kind) { const artist = modeOf(name) === "artist"; change(name, p => { p.Bindings.PenButtons[i] = makeBinding(kind, artist) }) }
+
+    // The tablet's own keys (express keys).
+    function keyCount(name) { const p = profile(name); return p && p.Bindings && p.Bindings.AuxButtons ? p.Bindings.AuxButtons.length : 0 }
+    function keyKind(name, i) { const p = profile(name); return kindOf(p && p.Bindings && p.Bindings.AuxButtons ? p.Bindings.AuxButtons[i] : null) }
+    function keyChoicesFor(name) { return keyChoices.concat(modeOf(name) === "artist" ? [] : clickChoices, noChoice) }
+    function setKey(name, i, kind) { const artist = modeOf(name) === "artist"; change(name, p => { p.Bindings.AuxButtons[i] = makeBinding(kind, artist) }) }
 
     function refresh() { if (!scan.running) scan.running = true }
 
