@@ -15,6 +15,7 @@ Item {
 
     readonly property var stashWs: rawWorkspaces.find(w => w.name === Compositor.stash) ?? null
     readonly property var focusedWs: rawWorkspaces.find(w => w.is_focused) ?? null
+    readonly property string focusedOutput: focusedWs && focusedWs.output ? focusedWs.output : ""
 
     readonly property var windows: rawWindows.map(w => ({
         id: w.id,

@@ -12,6 +12,10 @@ end)
 -- take the lock over again instead of leaving the session stuck.
 hl.config({ misc = { allow_session_lock_restore = true } })
 
+-- While the shell starts, show a plain dark colour instead of Hyprland's logo
+-- and mascot wallpapers. voidline-settings.lua sets it to the theme's colour.
+hl.config({ misc = { disable_hyprland_logo = true, disable_splash_rendering = true, force_default_wallpaper = 0, background_color = 0xff141218 } })
+
 -- Gaps, borders, input and Voidline's keyboard shortcuts come from Voidline
 -- Settings (Keyboard shortcuts page).
 pcall(require, "voidline-settings")

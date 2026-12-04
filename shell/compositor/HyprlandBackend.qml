@@ -34,6 +34,8 @@ QtObject {
         return list
     }
 
+    readonly property string focusedOutput: Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
+
     function sel(id) { return "address:0x" + String(id).replace(/^0x/, "") }
     function dsp(lua) { Hyprland.dispatch(lua) }
 

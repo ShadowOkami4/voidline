@@ -577,6 +577,46 @@ ColumnLayout {
         }
     }
 
+    // ---- several screens -------------------------------------------------------------
+    SegGroup {
+        visible: Quickshell.screens.length > 1
+        title: Lang.t("Several screens")
+        SegItem {
+            icon: "star"
+            hue: 1
+            lobes: 8
+            title: Lang.t("Main screen")
+            description: Lang.t("Notifications appear here. Panels and the launcher open on the screen you are working on.")
+            Dropdown {
+                width: 260
+                value: Shell.mainScreen ? Shell.mainScreen.name : ""
+                options: Quickshell.screens.map(s => ({ value: s.name, label: s.name + (s.model ? "  ·  " + s.model : "") }))
+                onPicked: v => Config.mainScreen = v
+            }
+        }
+        Repeater {
+            model: Quickshell.screens
+            SegItem {
+                required property var modelData
+                icon: "toolbar"
+                hue: 3
+                lobes: 4
+                title: Lang.t("Bar on %1", modelData.name)
+                description: (modelData.model ? modelData.model + "  ·  " : "") + Lang.t("Turn off for a pen display or a screen for games and videos.")
+                Toggle {
+                    checked: !Config.barHidden.includes(modelData.name)
+                    // At least one screen keeps its bar.
+                    readonly property bool last: Quickshell.screens.filter(s => !Config.barHidden.includes(s.name)).length <= 1
+                    opacity: checked && last ? 0.4 : 1
+                    onToggled: v => {
+                        if (!v && last) return
+                        Config.barHidden = v ? Config.barHidden.filter(n => n !== modelData.name) : Config.barHidden.concat([modelData.name])
+                    }
+                }
+            }
+        }
+    }
+
     // ---- brightness -----------------------------------------------------------------
     SegGroup {
         visible: Brightness.available || Brightness.externals.length > 0 || page.cabled

@@ -140,6 +140,13 @@ Singleton {
     // The display setup of every set of screens seen so far, one JSON entry
     // each: { key, places, displays }. Kept up to date by WmConfig.
     property alias displayProfiles: data.displayProfiles
+    // Several screens: the one for notifications and for panels opened
+    // before any screen had the focus ("" = the first one).
+    property alias mainScreen: data.mainScreen
+    // Screens without bar (and dock), by name, e.g. a pen display.
+    property alias barHidden: data.barHidden
+    // The screen a drawing tablet's pen works on ("" = all screens).
+    property alias tabletScreen: data.tabletScreen
 
     // "default" is the bundled Orbit wallpaper, "" is none, "live:<id>" a live
     // wallpaper package, anything else an image path.
@@ -271,6 +278,9 @@ Singleton {
 
             property list<string> displays: []
             property list<string> displayProfiles: []
+            property string mainScreen: ""
+            property list<string> barHidden: []
+            property string tabletScreen: ""
             property list<string> liveOptions: []
             property bool livePauseOnBattery: true
             property bool livePauseWhenCovered: true

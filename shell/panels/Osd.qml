@@ -15,11 +15,14 @@ Scope {
     property string kind: "volume"
     property bool showing: false
     property bool armed: false      // ignore the values settling at startup
+    property var where: null
 
     function flash(what) {
         if (!armed || Shell.locked) return
         if ((what === "volume" || what === "brightness" || what === "screen") && Shell.panel === "quick") return
         kind = what
+        // On the screen you are working on.
+        if (!showing) where = Shell.here()
         showing = true
         hide.restart()
     }
@@ -64,6 +67,7 @@ Scope {
         active: root.showing || linger.running
 
         PanelWindow {
+            screen: root.where
             anchors { bottom: true }
             margins { bottom: 90 }
             implicitWidth: 300
