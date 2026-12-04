@@ -127,7 +127,8 @@ Singleton {
     property alias font: data.font
     // Game mode: effects off, live wallpaper paused, no popups.
     property alias gameMode: data.gameMode
-    // Where extra screens sit, one "name=left|right|up|down|mirror" entry each.
+    // Where each screen sits: "name=x,y", or "name=off" / "name=mirror",
+    // optionally with the place it had before: "name=off@x,y".
     property alias displayPlaces: data.displayPlaces
 
     // Window-manager settings. `desktop` is shared by every compositor so the
@@ -151,6 +152,9 @@ Singleton {
     property alias tabletDaemon: data.tabletDaemon
     // The full surface of each tablet seen, in mm: { name: [w, h] }.
     property alias tabletSizes: data.tabletSizes
+    // The screen each workspace belongs on: { "3": "HDMI-A-1" }. A workspace
+    // moved away because its screen went off goes back when it returns.
+    property alias screenHomes: data.screenHomes
 
     // "default" is the bundled Orbit wallpaper, "" is none, "live:<id>" a live
     // wallpaper package, anything else an image path.
@@ -287,6 +291,7 @@ Singleton {
             property string tabletScreen: ""
             property bool tabletDaemon: true
             property var tabletSizes: ({})
+            property var screenHomes: ({})
             property list<string> liveOptions: []
             property bool livePauseOnBattery: true
             property bool livePauseWhenCovered: true

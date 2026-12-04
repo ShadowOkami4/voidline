@@ -66,21 +66,50 @@ ColumnLayout {
         return list
     }
 
-    // Writes one state per screen: { name: "on" | "mirror" | "off" }. Positions
-    // of screens that stay on are kept. Asks to be confirmed, like a new mode.
+    // The size a screen has on the desktop, also while it is off (from its
+    // saved mode and scale).
+    function sizeOf(o) {
+        if (o.w > 1 && o.h > 1 && !o.disabled) return { w: o.w, h: o.h }
+        const saved = WmConfig.displays.find(d => d.name === o.name)
+        const m = (saved ? saved.mode : (o.modes[0] ?? "1920x1080@60")).match(/^(\d+)x(\d+)/)
+        const s = saved ? saved.scale : (o.scale > 0 ? o.scale : 1)
+        return m ? { w: Math.round(parseInt(m[1]) / s), h: Math.round(parseInt(m[2]) / s) } : { w: 1920, h: 1080 }
+    }
+    // Where a screen sits now or sat last: { x, y } or null.
+    function spotOf(o) {
+        const p = WmConfig.places[o.name]
+        if (p && typeof p === "object") return p
+        if (WmConfig.spots[o.name]) return WmConfig.spots[o.name]
+        return stateOf(o) === "on" ? { x: o.x, y: o.y } : null
+    }
+
+    // Writes one state per screen: { name: "on" | "mirror" | "off" }. Every
+    // screen that is on gets a fixed place: the one it has, or the one it had
+    // before it went off; a screen that goes off keeps its place written down
+    // for when it comes back. Asks to be confirmed, like a new mode.
     function useScreens(states) {
         if (!Object.values(states).includes("on")) return        // never all off
         rememberModes()
         const old = Config.displayPlaces.slice()
-        const entries = []
-        for (const o of outputs) {
+        const entries = [], taken = []
+        const free = (x, y, sz) => !taken.some(t => x < t.x + t.w && x + sz.w > t.x && y < t.y + t.h && y + sz.h > t.y)
+        // Screens that stay on first, then the ones that come back.
+        const ordered = outputs.slice().sort((a, b) => (stateOf(a) === "on" ? 0 : 1) - (stateOf(b) === "on" ? 0 : 1))
+        for (const o of ordered) {
             const want = states[o.name] ?? stateOf(o)
-            if (want === "mirror" || want === "off") { entries.push(o.name + "=" + want); continue }
-            const saved = Config.displayPlaces.find(e => e.startsWith(o.name + "=") && /=-?\d+,-?\d+$/.test(e))
-            if (saved && stateOf(o) === "on") entries.push(saved)
+            const spot = spotOf(o)
+            if (want === "mirror" || want === "off") {
+                entries.push(o.name + "=" + want + (spot ? "@" + spot.x + "," + spot.y : ""))
+                continue
+            }
+            const sz = sizeOf(o)
+            let at = spot && free(spot.x, spot.y, sz) ? spot : null
+            // No place, or it is taken now: right of everything else.
+            if (!at) at = { x: taken.reduce((m, t) => Math.max(m, t.x + t.w), 0), y: 0 }
+            taken.push({ x: at.x, y: at.y, w: sz.w, h: sz.h })
+            entries.push(o.name + "=" + at.x + "," + at.y)
         }
-        // Screens that come back are placed next to the others by the window manager.
-        Config.displayPlaces = entries.some(e => e.endsWith("=mirror") || e.endsWith("=off")) || entries.length === outputs.length ? entries : []
+        Config.displayPlaces = entries
         pending = { layout: true, old: old }
         secondsLeft = 15
         countdown.restart()
@@ -184,9 +213,12 @@ ColumnLayout {
             next[n] = { x: next[n].x - minX, y: next[n].y - minY }
             entries.push(n + "=" + next[n].x + "," + next[n].y)
         }
+        // Screens that are off or mirrored keep their entry, with the place
+        // they had before.
         for (const o of outputs) {
-            if (o.disabled) entries.push(o.name + "=off")
-            else if (o.mirror) entries.push(o.name + "=mirror")
+            if (!o.disabled && !o.mirror) continue
+            const saved = Config.displayPlaces.find(e => e.startsWith(o.name + "=") && /=(off|mirror)/.test(e))
+            entries.push(saved ?? (o.name + (o.disabled ? "=off" : "=mirror")))
         }
         rememberModes()
         draft = next

@@ -44,16 +44,23 @@ Singleton {
     // Where each screen sits: { name: { x, y } } in desktop pixels,
     // { name: "mirror" } to show the same picture as the main screen, or
     // { name: "off" } for a screen that is switched off.
-    readonly property var places: {
-        const out = {}
-        for (const e of Config.displayPlaces) {
+    readonly property var places: parsePlaces(Config.displayPlaces).places
+    // Where a screen that is off or mirrored sat before: { name: { x, y } }.
+    readonly property var spots: parsePlaces(Config.displayPlaces).spots
+    function parsePlaces(list) {
+        const out = {}, before = {}
+        for (const e of list) {
             const p = e.split("=")
             if (p.length !== 2 || !/^[\w.-]+$/.test(p[0])) continue
             const xy = p[1].match(/^(-?\d+),(-?\d+)$/)
+            const away = p[1].match(/^(off|mirror)(?:@(-?\d+),(-?\d+))?$/)
             if (xy) out[p[0]] = { x: parseInt(xy[1]), y: parseInt(xy[2]) }
-            else if (p[1] === "mirror" || p[1] === "off") out[p[0]] = p[1]
+            else if (away) {
+                out[p[0]] = away[1]
+                if (away[2] !== undefined) before[p[0]] = { x: parseInt(away[2]), y: parseInt(away[3]) }
+            }
         }
-        return out
+        return { places: out, spots: before }
     }
     // The screen that mirrored ones copy.
     readonly property string primary: {
@@ -175,12 +182,16 @@ Singleton {
 
     Timer { interval: 2500; running: true; onTriggered: Compositor.refreshOutputs() }
     onScreenSetChanged: if (screenSet.length > 0 && Config.loaded) settle.restart()
+    // The screens may be known before the saved settings are read.
+    readonly property bool configLoaded: Config.loaded
+    onConfigLoadedChanged: if (configLoaded && screenSet.length > 0) settle.restart()
     Timer {
         id: settle
         interval: 700
         onTriggered: {
             const key = root.screenSet
             if (key.length === 0 || key === root.profileSet) return
+            capture.restart()
             let found = null
             for (const e of Config.displayProfiles) {
                 try { const p = JSON.parse(e); if (p.key === key) { found = p; break } } catch (err) {}
@@ -196,6 +207,26 @@ Singleton {
                 Config.displayPlaces = Config.displayPlaces.filter(e => here.includes(e.split("=")[0]))
                 root.remember()
             }
+        }
+    }
+    // Screens the window manager placed by itself ("auto") get the place they
+    // have now written down, so the arrangement no longer depends on the
+    // order screens are found in. Done once a set of screens has settled.
+    Timer {
+        id: capture
+        interval: 2500
+        property int tries: 0
+        property bool looked: false
+        onTriggered: {
+            if (!root.placesReady || root.screenSet !== root.profileSet) { if (++tries < 6) restart(); return }
+            // A fresh look first: the places just applied must be the ones read.
+            if (!looked) { looked = true; Compositor.refreshOutputs(); restart(); return }
+            looked = false
+            tries = 0
+            const on = Compositor.outputs.filter(o => !o.disabled && !o.mirror && o.w > 1)
+            if (on.length < 2 || on.every(o => typeof root.places[o.name] === "object")) return
+            const away = Config.displayPlaces.filter(e => /=(off|mirror)/.test(e) && !on.some(o => e.startsWith(o.name + "=")))
+            Config.displayPlaces = on.map(o => o.name + "=" + o.x + "," + o.y).concat(away)
         }
     }
     function remember() {
