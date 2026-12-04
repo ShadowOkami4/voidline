@@ -147,6 +147,8 @@ Singleton {
     property alias barHidden: data.barHidden
     // The screen a drawing tablet's pen works on ("" = all screens).
     property alias tabletScreen: data.tabletScreen
+    // OpenTabletDriver, once installed, is kept running after every login.
+    property alias tabletDaemon: data.tabletDaemon
 
     // "default" is the bundled Orbit wallpaper, "" is none, "live:<id>" a live
     // wallpaper package, anything else an image path.
@@ -281,6 +283,7 @@ Singleton {
             property string mainScreen: ""
             property list<string> barHidden: []
             property string tabletScreen: ""
+            property bool tabletDaemon: true
             property list<string> liveOptions: []
             property bool livePauseOnBattery: true
             property bool livePauseWhenCovered: true
