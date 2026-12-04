@@ -22,7 +22,15 @@ Pressable {
 
     wheelEnabled: true
     onClicked: Shell.toggle("quick", screen)
-    onWheel: wheel => Audio.setVolume(Audio.volume + (wheel.angleDelta.y > 0 ? 0.05 : -0.05))
+    // 5 % per wheel notch; a touchpad's many small steps are added up first.
+    property real wheelSum: 0
+    onWheel: wheel => {
+        wheelSum += wheel.angleDelta.y
+        const notches = Math.trunc(wheelSum / 120)
+        if (notches === 0) return
+        wheelSum -= notches * 120
+        Audio.setVolume(Audio.volume + notches * 0.05)
+    }
 
     Row {
         id: row

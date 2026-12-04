@@ -178,6 +178,7 @@ var words = {
 "Launcher, minimise, styles": "App-Menü, Minimieren, Stile",
 "Default apps": "Standard-Apps",
 "Install apps": "Apps installieren",
+"Drag a screen to where it stands on your desk. Click one to change its settings.": "Zieh einen Bildschirm dorthin, wo er auf deinem Tisch steht. Klick einen an, um ihn einzustellen.",
 "Keys, StreamController, actions": "Tasten, StreamController, Aktionen",
 "stream deck elgato streamcontroller keys buttons macro pedal shortcut": "stream deck elgato streamcontroller tasten knöpfe makro pedal kürzel",
 "Devices": "Geräte",
