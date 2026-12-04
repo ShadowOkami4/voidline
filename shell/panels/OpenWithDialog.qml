@@ -39,7 +39,7 @@ Scope {
         else {
             cmd.push(path)
             if (app.runInTerminal) cmd = [Config.terminal, "-e"].concat(cmd)
-            Quickshell.execDetached(["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF"].concat(cmd))
+            Quickshell.execDetached(["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...Apps.appEnv].concat(cmd))
         }
         Shell.openWithPath = ""
     }

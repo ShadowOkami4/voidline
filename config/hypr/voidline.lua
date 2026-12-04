@@ -16,6 +16,14 @@ hl.config({ misc = { allow_session_lock_restore = true } })
 -- and mascot wallpapers. voidline-settings.lua sets it to the theme's colour.
 hl.config({ misc = { disable_hyprland_logo = true, disable_splash_rendering = true, force_default_wallpaper = 0, background_color = 0xff141218 } })
 
+-- Sharp apps on scaled screens (above 100 %). X11 apps such as Steam would be
+-- drawn small and blown up by Hyprland, which blurs text and pictures; they
+-- are now drawn at the screen's real pixels and told the scale themselves
+-- (Steam through STEAM_FORCE_DESKTOPUI_SCALING, which voidline-settings.lua
+-- sets with the screens). Electron and Chromium apps run on Wayland directly.
+hl.config({ xwayland = { force_zero_scaling = true } })
+hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
+
 -- Gaps, borders, input and Voidline's keyboard shortcuts come from Voidline
 -- Settings (Keyboard shortcuts page).
 pcall(require, "voidline-settings")
