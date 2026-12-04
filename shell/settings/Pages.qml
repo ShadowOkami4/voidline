@@ -16,6 +16,7 @@ Singleton {
         { section: Lang.t("Device") },
         { id: "display", icon: "monitor", lobes: 4, label: Lang.t("Display"), hint: Lang.t("Resolution, refresh rate, scale"), words: Lang.t("display monitor screen resolution refresh rate hz scale brightness"), view: "DisplayPage.qml" },
         { id: "tablet", icon: "stylus", lobes: 0, label: Lang.t("Drawing tablet"), hint: Lang.t("Pen, screen, OpenTabletDriver"), words: Lang.t("drawing tablet pen stylus wacom huion xp-pen opentabletdriver otd pressure pen display draw"), view: "TabletPage.qml" },
+        { id: "streamdeck", icon: "grid_view", lobes: 4, label: "Stream Deck", hint: Lang.t("Keys, StreamController, actions"), words: Lang.t("stream deck elgato streamcontroller keys buttons macro pedal shortcut"), view: "StreamDeckPage.qml" },
         { id: "sound", icon: "volume_up", lobes: 5, label: Lang.t("Sound"), hint: Lang.t("Volume, devices, apps"), words: Lang.t("sound audio volume speaker microphone output input mute"), view: "SoundPage.qml" },
         { id: "lock", icon: "lock", lobes: 0, label: Lang.t("Lock & sleep"), hint: Lang.t("Auto lock, screen off"), words: Lang.t("lock screen sleep idle timeout suspend lid password automatic"), view: "LockPage.qml" },
         { id: "power", icon: "battery_full", lobes: 8, label: Lang.t("Battery & power"), hint: Lang.t("Power mode, sleep, shut down"), words: Lang.t("battery power mode performance saver sleep suspend restart shutdown logout"), view: "PowerPage.qml" },
