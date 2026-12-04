@@ -11,6 +11,12 @@ Singleton {
     // "" | "launcher" | "quick" | "calendar" | "clipboard" | "switcher" | "emoji" | "tray" | "snap" | "keys" | "workspace"
     property string panel: ""
     property var screen: null
+    // The output with the keyboard focus, set from the compositor (shell.qml).
+    property string focusedOutput: ""
+    readonly property var mainScreen: Quickshell.screens.find(s => s.name === Config.mainScreen) ?? Quickshell.screens[0] ?? null
+    // Where something opened from the keyboard should appear: the screen you
+    // are working on.
+    function here() { return Quickshell.screens.find(s => s.name === focusedOutput) ?? mainScreen }
     property bool settingsOpen: false
     readonly property string version: "0.4.0-dev"
 
@@ -23,6 +29,13 @@ Singleton {
     // Session lock. Set through lock(); only a correct password clears it.
     property bool locked: false
     function lock() { panel = ""; locked = true }
+
+    // Lock screen PREVIEW for screenshots, demos and recordings: the same lock
+    // screen in a normal overlay window. Nothing is locked and nothing typed
+    // into it is checked or kept (see panels/LockScreen.qml). Never set while
+    // really locked.
+    property bool previewLock: false
+    function lockPreview() { if (!locked) { panel = ""; previewLock = true } }
 
     // A shell that goes down while locked (a crash, an update, a restart)
     // takes its lock screen with it. A marker in the session's private
@@ -48,7 +61,7 @@ Singleton {
 
     function toggle(name, onScreen) {
         if (panel === name) { panel = ""; return }
-        screen = onScreen || screen || Quickshell.screens[0]
+        screen = onScreen || here()
         panel = name
     }
     function close() { panel = "" }
@@ -87,7 +100,7 @@ Singleton {
     function openTray(item, onScreen) {
         if (panel === "tray" && trayItem === item) { panel = ""; return }
         trayItem = item
-        screen = onScreen || screen || Quickshell.screens[0]
+        screen = onScreen || here()
         panel = "tray"
     }
 
@@ -97,7 +110,7 @@ Singleton {
         if (!ws) return
         if (panel === "workspace" && workspaceTarget && workspaceTarget.id === ws.id) { panel = ""; return }
         workspaceTarget = ws
-        screen = onScreen || screen || Quickshell.screens[0]
+        screen = onScreen || here()
         panel = "workspace"
     }
 
@@ -105,6 +118,6 @@ Singleton {
     signal switcherStep()
     function switcher() {
         if (panel === "switcher") switcherStep()
-        else { screen = screen || Quickshell.screens[0]; panel = "switcher" }
+        else { screen = here(); panel = "switcher" }
     }
 }

@@ -25,6 +25,8 @@ Singleton {
     // An app is capturing the screen (a call, a recorder). Hyprland only.
     readonly property bool sharing: backend && backend.sharing === true
     readonly property var focusedWindow: windows.find(w => w.focused) ?? null
+    // Name of the output with the keyboard focus, e.g. "DP-2".
+    readonly property string focusedOutput: backend && backend.focusedOutput ? backend.focusedOutput : ""
     readonly property var minimizedWindows: windows.filter(w => w.minimized)
 
     // Name of the hidden workspace that holds minimised windows.

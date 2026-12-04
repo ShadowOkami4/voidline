@@ -13,6 +13,7 @@ import qs.services
 
 // Voidline 0.4 - a Material 3 Expressive desktop shell for Hyprland and Niri.
 ShellRoot {
+    id: root
     // Quickshell reloads itself when one of its files changes. During an
     // update many files change at once and the reload in the middle of it
     // crashed, so the installer restarts the shell instead. Developers who
@@ -31,30 +32,48 @@ ShellRoot {
                 Wallpaper { screen: perScreen.modelData }
             }
 
-            Bar { screen: perScreen.modelData }
+            // A screen can go without bar, e.g. a pen display.
+            readonly property bool withBar: !Config.barHidden.includes(modelData.name)
 
             LazyLoader {
-                active: Style.framed
+                active: perScreen.withBar
+                Bar { screen: perScreen.modelData }
+            }
+
+            LazyLoader {
+                active: Style.framed && perScreen.withBar
                 Frame { screen: perScreen.modelData }
             }
 
             LazyLoader {
-                active: Style.dock
+                active: Style.dock && perScreen.withBar
                 Dock { screen: perScreen.modelData }
             }
-
-            PanelHost { screen: perScreen.modelData }
         }
     }
 
-    NotificationPopups { screen: Quickshell.screens[0] }
-    AuthDialog {}
-    PairDialog {}
-    OpenWithDialog {}
-    SharePicker {}
-    Keyboard {}
+    // First the wallpaper and the bar, so something is on screen quickly;
+    // everything that is only needed later comes a moment after.
+    property bool settled: false
+    Timer { interval: 400; running: true; onTriggered: root.settled = true }
+
+    // One host for the panels, on the screen they are opened on (it moves
+    // there). One per screen cost start time and memory for every monitor.
+    LazyLoader {
+        active: root.settled
+        PanelHost { screen: Shell.screen || Shell.mainScreen }
+    }
+
+    Binding { target: Shell; property: "focusedOutput"; value: Compositor.focusedOutput }
+
+    NotificationPopups { screen: Shell.mainScreen }
     LockScreen {}
-    Osd {}
+    LazyLoader { active: root.settled; AuthDialog {} }
+    LazyLoader { active: root.settled; PairDialog {} }
+    LazyLoader { active: root.settled; OpenWithDialog {} }
+    LazyLoader { active: root.settled; SharePicker {} }
+    LazyLoader { active: root.settled; Keyboard {} }
+    LazyLoader { active: root.settled; Osd {} }
 
     LazyLoader {
         active: Config.loaded && !Config.welcomed
@@ -62,7 +81,7 @@ ShellRoot {
     }
 
     // Background services start by being mentioned once.
-    readonly property var services: [Idle.hasSwayidle, Clipboard.available, Appearance.available, Autostart.launched, Capture.canShoot, Access.ready, Events.ready, Drives.ready, Packages.available, Schedule.ready, LockKeys.ready, Clocks.ready]
+    readonly property var services: !settled ? [] : [Tablet.ready, Idle.hasSwayidle, Clipboard.available, Appearance.available, Autostart.launched, Capture.canShoot, Access.ready, Events.ready, Drives.ready, Packages.available, Schedule.ready, LockKeys.ready, Clocks.ready]
 
     LazyLoader {
         active: Shell.settingsOpen
@@ -109,6 +128,8 @@ ShellRoot {
             return "ok"
         }
         function lock(): void { Shell.lock() }
+        // The lock screen as a preview (nothing locked, no password check) – for demos and screenshots.
+        function lockPreview(): void { Shell.lockPreview() }
         // Put the active window somewhere, for scripts and own shortcuts:
         //   snap left | right | top-left | top-right | bottom-left | bottom-right | centre | fill | tile
         function snap(where: string): string {

@@ -6,19 +6,22 @@ cfg="${XDG_CONFIG_HOME:-$HOME/.config}/voidline/config.json"
 scale=$(awk -F: '/"uiScale"/ { gsub(/[^0-9.]/, "", $2); v = $2 + 0; if (v < 0.5) v = 0.5; if (v > 1.5) v = 1.5; print v; exit }' "$cfg" 2>/dev/null)
 [ -n "$scale" ] || scale=0.75
 
-qs kill -c voidline >/dev/null 2>&1 && sleep 0.3
-# A shell that is busy or hung does not answer that request, and helpers it
-# started can outlive it. Anything still running from an earlier start is
-# recognised by the variable set below and stopped, so there is never a second
-# bar on screen.
-# The launcher process ("qs") goes first and without a chance to react:
-# stopped any other way it takes its shell for crashed and starts it again.
-sleep 0.4
-for p in $(pgrep -x qs) $(pgrep -x quickshell) $(pgrep -x dbus-monitor) $(pgrep -x wl-paste) $(pgrep -x bluetoothctl); do
-    [ "$p" = "$$" ] && continue
-    grep -qz '^VOIDLINE_UI_SCALE=' "/proc/$p/environ" 2>/dev/null && kill -9 "$p" 2>/dev/null
-done
-sleep 0.2
+# Right after logging in nothing runs yet, so nothing is waited for.
+if pgrep -x qs >/dev/null || pgrep -x quickshell >/dev/null; then
+    qs kill -c voidline >/dev/null 2>&1 && sleep 0.3
+    # A shell that is busy or hung does not answer that request, and helpers it
+    # started can outlive it. Anything still running from an earlier start is
+    # recognised by the variable set below and stopped, so there is never a
+    # second bar on screen.
+    # The launcher process ("qs") goes first and without a chance to react:
+    # stopped any other way it takes its shell for crashed and starts it again.
+    sleep 0.4
+    for p in $(pgrep -x qs) $(pgrep -x quickshell) $(pgrep -x dbus-monitor) $(pgrep -x wl-paste) $(pgrep -x bluetoothctl); do
+        [ "$p" = "$$" ] && continue
+        grep -qz '^VOIDLINE_UI_SCALE=' "/proc/$p/environ" 2>/dev/null && kill -9 "$p" 2>/dev/null
+    done
+    sleep 0.2
+fi
 
 # Voidline shows the notifications itself. Another notification program that
 # the system started in the meantime (it does so by itself when an app sends

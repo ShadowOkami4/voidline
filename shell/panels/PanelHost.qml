@@ -11,7 +11,8 @@ import qs.core
 PanelWindow {
     id: host
 
-    readonly property bool mine: Shell.screen === screen || (!Shell.screen && screen === Quickshell.screens[0])
+    // There is one host; it sits on the screen the panel is opened on.
+    readonly property bool mine: true
     readonly property bool wanted: mine && Shell.panel !== ""
 
     anchors { top: true; bottom: true; left: true; right: true }

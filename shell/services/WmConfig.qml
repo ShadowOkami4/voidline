@@ -71,6 +71,9 @@ Singleton {
         const anyOn = displays.some(o => places[o.name] !== "off")
         for (const o of displays)
             monitors += `hl.monitor({ output = "${o.name}", mode = "${o.mode}", position = "${where(o.name)}", scale = ${o.scale}${mirror(o.name)}, disabled = ${anyOn && places[o.name] === "off"} })\n`
+        // The colour behind everything while the shell starts, and the
+        // screen a drawing tablet's pen works on ("" = all of them).
+        monitors += `hl.config({ misc = { background_color = 0xff${String(Theme.surface).substring(1, 7)} }, input = { tablet = { output = "${word(Config.tabletScreen)}" } } })\n`
         return monitors
     }
 
@@ -115,7 +118,8 @@ Singleton {
         for (const name of Object.keys(places))
             if (!displays.some(o => o.name === name) && at(name))
                 outputs += `output "${name}" {\n${at(name)}}\n`
-        if (!managed) return header + outputs
+        const tablet = word(Config.tabletScreen).length > 0 ? `    tablet {\n        map-to-output "${word(Config.tabletScreen)}"\n    }\n` : ""
+        if (!managed) return header + outputs + (tablet.length > 0 ? "input {\n" + tablet + "}\n" : "")
         const n = Config.niri
         const border = clamp(d.border, 0, 10)
         const center = ["never", "always", "on-overflow"].includes(n.centerColumn) ? n.centerColumn : "never"
@@ -144,6 +148,7 @@ Singleton {
         input += `    mouse {\n        accel-speed ${speed}\n    }\n`
         input += `    touchpad {\n        accel-speed ${speed}\n${d.tapToClick ? "        tap\n" : ""}${d.naturalScroll ? "        natural-scroll\n" : ""}    }\n`
         if (d.focusFollowsMouse) input += "    focus-follows-mouse\n"
+        input += tablet
         return out + "input {\n" + input + "}\n"
     }
 
