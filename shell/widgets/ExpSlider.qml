@@ -66,6 +66,25 @@ Item {
         function apply(mouseX) { root.moved(Math.max(0, Math.min(1, mouseX / width))) }
         onPressed: mouse => apply(mouse.x)
         onPositionChanged: mouse => { if (pressed) apply(mouse.x) }
-        onWheel: wheel => root.moved(Math.max(0, Math.min(1, root.value + (wheel.angleDelta.y > 0 ? 0.05 : -0.05))))
+        // In a page that scrolls the wheel scrolls the page: a slider passed
+        // on the way must not catch it. Elsewhere (quick settings, the bar's
+        // popups) the wheel moves it 5 % per notch; a touchpad sends many
+        // small steps, which are added up to notches first.
+        property real wheelSum: 0
+        onWheel: wheel => {
+            if (root.inScroller) { wheel.accepted = false; return }
+            wheelSum += wheel.angleDelta.y
+            const notches = Math.trunc(wheelSum / 120)
+            if (notches === 0) return
+            wheelSum -= notches * 120
+            root.moved(Math.max(0, Math.min(1, root.value + notches * 0.05)))
+        }
+    }
+
+    // Inside something that scrolls (a settings page).
+    property bool inScroller: false
+    Component.onCompleted: {
+        for (let p = parent; p; p = p.parent)
+            if (p.contentY !== undefined && p.flickableDirection !== undefined) { inScroller = true; break }
     }
 }

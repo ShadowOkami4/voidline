@@ -1,3 +1,4 @@
+import Quickshell
 import QtQuick
 import QtQuick.Layouts
 import qs.core
@@ -240,179 +241,299 @@ ColumnLayout {
         }
     }
 
-    // ---- extend / duplicate / only one --------------------------------------------------
-    GridLayout {
-        Layout.fillWidth: true
-        visible: page.several
-        columns: Math.min(4, page.layouts.length)
-        columnSpacing: 8
-        rowSpacing: 8
-
-        Repeater {
-            model: page.layouts
-            Pressable {
-                id: tile
-                required property var modelData
-                readonly property bool current: page.layout === modelData.value
-                Layout.fillWidth: true
-                Layout.preferredWidth: 1
-                implicitHeight: 108
-                enabledInput: !page.pending
-                color: current ? Theme.primary : Theme.surfaceContainerHigh
-                tint: current ? Theme.inkOnPrimary : Theme.ink
-                restRadius: current ? Theme.cornerXXL : Theme.cornerXL
-                pressedRadius: Theme.cornerL
-                Behavior on color { Tint {} }
-                onClicked: if (!current) page.setLayout(modelData.value)
-
-                Column {
-                    anchors.centerIn: parent
-                    width: parent.width - 20
-                    spacing: 4
-                    MIcon {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        icon: tile.modelData.icon
-                        filled: tile.current
-                        size: 30
-                        color: tile.current ? Theme.inkOnPrimary : Theme.primary
-                    }
-                    Label {
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        elide: Text.ElideRight
-                        text: tile.modelData.label
-                        font.weight: Font.Bold
-                        color: tile.current ? Theme.inkOnPrimary : Theme.ink
-                    }
-                    Label {
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        elide: Text.ElideRight
-                        text: tile.modelData.hint
-                        font.pixelSize: Theme.textLabelS
-                        color: tile.current ? Theme.inkOnPrimary : Theme.inkMuted
-                        opacity: 0.9
-                    }
-                }
-            }
-        }
+    // ---- the screens: a picture of the desk, and how they are used ----------------------
+    readonly property string mainName: Config.mainScreen.length > 0 && Quickshell.screens.some(s => s.name === Config.mainScreen)
+        ? Config.mainScreen : (Quickshell.screens.length > 0 ? Quickshell.screens[0].name : "")
+    function isLaptop(o) { return /^(eDP|LVDS|DSI)/.test(o.name) }
+    function modelOf(o) {
+        const s = Quickshell.screens.find(x => x.name === o.name)
+        return s && s.model ? s.model : (o.description || "")
+    }
+    function facts(o) {
+        const rate = Math.round(rateOf(o.mode) || 0)
+        return resolutionOf(o.mode).replace("x", " × ") + (rate > 0 ? "  ·  " + rate + " Hz" : "") + "  ·  " + Math.round((o.scale || 1) * 100) + " %"
     }
 
-    // ---- the picture of the screens ---------------------------------------------------
     Rectangle {
         id: stage
         Layout.fillWidth: true
-        implicitHeight: 300
+        implicitHeight: page.several ? 400 : 330
         radius: Theme.cornerXXL
-        color: Theme.surfaceContainerHigh
+        color: Theme.surfaceContainer
         clip: true
 
-        // Bounding box of all screens and the factor that fits it in here.
-        readonly property var box: {
-            let x0 = 0, y0 = 0, x1 = 1, y1 = 1, first = true
-            for (const o of page.placed) {
-                const r = page.rectOf(o)
-                if (first) { x0 = r.x; y0 = r.y; x1 = r.x + r.w; y1 = r.y + r.h; first = false }
-                else { x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h) }
+        // The desk the screens stand on.
+        Rectangle {
+            id: desk
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
+            height: parent.height - (page.several ? 96 : 54)
+            radius: Theme.cornerXL
+            color: Theme.surfaceContainerLow
+
+            // Bounding box of all screens and the factor that fits it in here
+            // (room is left under it for stands).
+            readonly property var box: {
+                let x0 = 0, y0 = 0, x1 = 1, y1 = 1, first = true
+                for (const o of page.placed) {
+                    const r = page.rectOf(o)
+                    if (first) { x0 = r.x; y0 = r.y; x1 = r.x + r.w; y1 = r.y + r.h; first = false }
+                    else { x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h) }
+                }
+                return { x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0) }
             }
-            return { x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0) }
-        }
-        readonly property real k: Math.min((width - 140) / box.w, (height - 96) / box.h, 0.16)
-        readonly property real ox: (width - box.w * k) / 2 - box.x * k
-        readonly property real oy: (height - 30 - box.h * k) / 2 - box.y * k
+            readonly property real k: Math.min((width - 120) / box.w, (height - 90) / box.h, 0.2)
+            readonly property real ox: (width - box.w * k) / 2 - box.x * k
+            readonly property real oy: (height - 26 - box.h * k) / 2 - box.y * k
 
-        Label {
-            visible: page.outputs.length === 0
-            anchors.centerIn: parent
-            text: Compositor.supported ? Lang.t("Looking for displays…") : Lang.t("No supported window manager is running.")
-            color: Theme.inkMuted
-        }
+            Label {
+                visible: page.outputs.length === 0
+                anchors.centerIn: parent
+                text: Compositor.supported ? Lang.t("Looking for displays…") : Lang.t("No supported window manager is running.")
+                color: Theme.inkMuted
+            }
 
-        Repeater {
-            model: page.placedNames.length > 0 ? page.placedNames.split("\n") : []
+            Repeater {
+                model: page.placedNames.length > 0 ? page.placedNames.split("\n") : []
 
-            Rectangle {
-                id: screen
-                required property int index
-                readonly property string name: page.placedNames.split("\n")[index] ?? ""
-                readonly property var modelData: page.byName(name)
-                readonly property var r: page.rectOf(modelData)
-                readonly property bool current: page.current && page.current.name === modelData.name
-                property real dx: 0
-                property real dy: 0
+                Item {
+                    id: screen
+                    required property int index
+                    readonly property string name: page.placedNames.split("\n")[index] ?? ""
+                    readonly property var modelData: page.byName(name)
+                    readonly property var r: page.rectOf(modelData)
+                    readonly property bool current: page.current && page.current.name === modelData.name
+                    readonly property bool laptop: page.isLaptop(modelData)
+                    // A screen with no other one under it stands on the desk.
+                    readonly property bool standing: !page.placed.some(o => {
+                        if (o.name === modelData.name) return false
+                        const q = page.rectOf(o)
+                        return q.y >= r.y + r.h - 2 && q.x < r.x + r.w && q.x + q.w > r.x
+                    })
+                    property real dx: 0
+                    property real dy: 0
 
-                x: stage.ox + r.x * stage.k + dx
-                y: stage.oy + r.y * stage.k + dy
-                width: r.w * stage.k
-                height: r.h * stage.k
-                z: grip.pressed ? 10 : (current ? 2 : 1)
-                radius: Theme.cornerM
-                color: current ? Theme.primary : Theme.surfaceContainerHighest
-                border.width: 2
-                border.color: current ? Theme.primary : Theme.outline
-                scale: grip.pressed ? 1.04 : 1
-                Behavior on scale { Spring {} }
-                Behavior on x { enabled: !grip.pressed; Spring {} }
-                Behavior on y { enabled: !grip.pressed; Spring {} }
-                Behavior on color { Tint {} }
+                    x: desk.ox + r.x * desk.k + dx
+                    y: desk.oy + r.y * desk.k + dy
+                    width: r.w * desk.k
+                    height: r.h * desk.k
+                    z: grip.pressed ? 10 : (current ? 2 : 1)
+                    scale: grip.pressed ? 1.04 : 1
+                    Behavior on scale { Spring {} }
+                    Behavior on x { enabled: !grip.pressed; Spring {} }
+                    Behavior on y { enabled: !grip.pressed; Spring {} }
 
-                Column {
-                    anchors.centerIn: parent
-                    width: parent.width - 12
-                    spacing: 2
-                    Label {
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        elide: Text.ElideRight
-                        text: screen.modelData.name
-                        font.weight: Font.Black
-                        font.pixelSize: Theme.textTitle
-                        color: screen.current ? Theme.inkOnPrimary : Theme.ink
+                    // Stand (monitor) or keyboard half (laptop).
+                    Rectangle {
+                        visible: screen.standing && !screen.laptop
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: parent.height - 2
+                        width: Math.max(10, parent.width * 0.09)
+                        height: 16
+                        color: Theme.outlineVariant
                     }
-                    Label {
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        elide: Text.ElideRight
-                        text: page.resolutionOf(screen.modelData.mode).replace("x", " × ")
-                        font.pixelSize: Theme.textLabelS
-                        color: screen.current ? Theme.inkOnPrimary : Theme.inkMuted
-                        opacity: 0.9
+                    Rectangle {
+                        visible: screen.standing && !screen.laptop
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: parent.height + 12
+                        width: parent.width * 0.34
+                        height: 6
+                        radius: 3
+                        color: Theme.outlineVariant
+                    }
+                    Rectangle {
+                        visible: screen.standing && screen.laptop
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: parent.height + 2
+                        width: parent.width * 1.12
+                        height: 10
+                        radius: 5
+                        bottomLeftRadius: 8
+                        bottomRightRadius: 8
+                        color: Theme.outlineVariant
+                        Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 0; width: parent.width * 0.16; height: 4; radius: 2; color: Theme.outline }
+                    }
+
+                    // The screen itself: a frame and the picture inside.
+                    Rectangle {
+                        id: frame
+                        anchors.fill: parent
+                        radius: Theme.cornerM
+                        color: screen.current ? Theme.primary : Theme.surfaceContainerHighest
+                        Behavior on color { Tint {} }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            anchors.margins: screen.current ? 4 : 3
+                            radius: Theme.cornerS
+                            gradient: Gradient {
+                                GradientStop { position: 0; color: screen.current ? Theme.primaryContainer : Theme.surfaceContainerHigh }
+                                GradientStop { position: 1; color: screen.current ? Qt.darker(Theme.primaryContainer, 1.25) : Theme.surfaceContainer }
+                            }
+
+                            Column {
+                                anchors.centerIn: parent
+                                width: parent.width - 16
+                                spacing: 2
+                                MIcon {
+                                    visible: screen.height > 92
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    icon: screen.laptop ? "laptop_chromebook" : "desktop_windows"
+                                    filled: screen.current
+                                    size: 22
+                                    color: screen.current ? Theme.inkOnPrimaryContainer : Theme.primary
+                                }
+                                Label {
+                                    width: parent.width
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: screen.laptop ? Lang.t("Laptop screen") : (page.modelOf(screen.modelData) || screen.modelData.name)
+                                    font.weight: Font.Black
+                                    font.pixelSize: Theme.textTitle
+                                    color: screen.current ? Theme.inkOnPrimaryContainer : Theme.ink
+                                }
+                                Label {
+                                    width: parent.width
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: screen.modelData.name
+                                    font.pixelSize: Theme.textLabelS
+                                    font.weight: Font.DemiBold
+                                    color: screen.current ? Theme.inkOnPrimaryContainer : Theme.inkMuted
+                                }
+                                Label {
+                                    visible: screen.height > 72
+                                    width: parent.width
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: page.facts(screen.modelData)
+                                    font.pixelSize: Theme.textLabelS
+                                    color: screen.current ? Theme.inkOnPrimaryContainer : Theme.inkMuted
+                                    opacity: 0.85
+                                }
+                            }
+
+                            // What this screen is for: main screen, the pen's screen, no bar.
+                            Row {
+                                anchors { top: parent.top; right: parent.right; margins: 6 }
+                                spacing: 4
+                                Repeater {
+                                    model: [
+                                        { on: page.several && page.mainName === screen.modelData.name, icon: "star" },
+                                        { on: Config.tabletScreen === screen.modelData.name, icon: "stylus" },
+                                        { on: Config.barHidden.includes(screen.modelData.name), icon: "toolbar" }
+                                    ].filter(b => b.on)
+                                    Rectangle {
+                                        required property var modelData
+                                        width: 24
+                                        height: 24
+                                        radius: 12
+                                        color: screen.current ? Theme.primary : Theme.secondaryContainer
+                                        MIcon {
+                                            anchors.centerIn: parent
+                                            icon: parent.modelData.icon
+                                            filled: true
+                                            size: 14
+                                            color: screen.current ? Theme.inkOnPrimary : Theme.inkOnSecondaryContainer
+                                            opacity: parent.modelData.icon === "toolbar" ? 0.5 : 1
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    MouseArea {
+                        id: grip
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: page.several ? (pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : Qt.PointingHandCursor
+                        property point start
+                        onPressed: mouse => { page.selected = screen.modelData.name; start = mapToItem(desk, mouse.x, mouse.y) }
+                        onPositionChanged: mouse => {
+                            if (!pressed || !page.several) return
+                            const now = mapToItem(desk, mouse.x, mouse.y)
+                            screen.dx = now.x - start.x
+                            screen.dy = now.y - start.y
+                        }
+                        onReleased: {
+                            const moved = Math.abs(screen.dx) + Math.abs(screen.dy) > 6
+                            const x = screen.r.x + screen.dx / desk.k, y = screen.r.y + screen.dy / desk.k
+                            screen.dx = 0
+                            screen.dy = 0
+                            if (moved && page.several) page.place(screen.modelData.name, x, y)
+                        }
                     }
                 }
+            }
 
-                MouseArea {
-                    id: grip
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: page.several ? (pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : Qt.PointingHandCursor
-                    property point start
-                    onPressed: mouse => { page.selected = screen.modelData.name; start = mapToItem(stage, mouse.x, mouse.y) }
-                    onPositionChanged: mouse => {
-                        if (!pressed || !page.several) return
-                        const now = mapToItem(stage, mouse.x, mouse.y)
-                        screen.dx = now.x - start.x
-                        screen.dy = now.y - start.y
-                    }
-                    onReleased: {
-                        const moved = Math.abs(screen.dx) + Math.abs(screen.dy) > 6
-                        const x = screen.r.x + screen.dx / stage.k, y = screen.r.y + screen.dy / stage.k
-                        screen.dx = 0
-                        screen.dy = 0
-                        if (moved && page.several) page.place(screen.modelData.name, x, y)
-                    }
-                }
+            Label {
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 12 }
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
+                visible: page.outputs.length > 0
+                text: page.placed.length > 1 ? Lang.t("Drag a screen to where it stands on your desk. Click one to change its settings.")
+                    : (page.several ? Lang.t("Only this screen carries the desktop. The others are listed below.") : Lang.t("One screen connected."))
+                font.pixelSize: Theme.textLabelS
+                color: Theme.inkMuted
             }
         }
 
-        Label {
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 14
-            visible: page.outputs.length > 0
-            text: page.placed.length > 1 ? Lang.t("Drag a screen to where it stands on your desk. Click one to change its settings. The setup is remembered for this set of screens.")
-                : (page.several ? Lang.t("Only this screen carries the desktop. The others are listed below.") : Lang.t("One screen connected."))
-            font.pixelSize: Theme.textLabel
-            color: Theme.inkMuted
+        // Extend / duplicate / only one: one connected group under the desk.
+        Rectangle {
+            visible: page.several
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 14 }
+            height: 64
+            radius: Theme.cornerFull
+            color: Theme.surfaceContainerHighest
+
+            Row {
+                anchors.fill: parent
+                anchors.margins: 5
+                spacing: 4
+                Repeater {
+                    model: page.layouts
+                    Pressable {
+                        id: tile
+                        required property var modelData
+                        required property int index
+                        readonly property bool current: page.layout === modelData.value
+                        width: (parent.width - 4 * (page.layouts.length - 1)) / page.layouts.length
+                        height: parent.height
+                        enabledInput: !page.pending
+                        color: current ? Theme.primary : "transparent"
+                        tint: current ? Theme.inkOnPrimary : Theme.ink
+                        restRadius: current ? Theme.cornerFull : Theme.cornerM
+                        pressedRadius: Theme.cornerS
+                        Behavior on color { Tint {} }
+                        onClicked: if (!current) page.setLayout(modelData.value)
+
+                        Row {
+                            anchors.centerIn: parent
+                            spacing: 10
+                            MIcon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                icon: tile.modelData.icon
+                                filled: tile.current
+                                size: 22
+                                color: tile.current ? Theme.inkOnPrimary : Theme.primary
+                            }
+                            Column {
+                                anchors.verticalCenter: parent.verticalCenter
+                                Label {
+                                    width: Math.min(implicitWidth, tile.width - 60)
+                                    text: tile.modelData.label
+                                    font.weight: Font.Bold
+                                    color: tile.current ? Theme.inkOnPrimary : Theme.ink
+                                }
+                                Label {
+                                    width: Math.min(implicitWidth, tile.width - 60)
+                                    text: tile.modelData.hint
+                                    font.pixelSize: Theme.textLabelS
+                                    color: tile.current ? Theme.inkOnPrimary : Theme.inkMuted
+                                    opacity: 0.9
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -589,7 +710,7 @@ ColumnLayout {
             description: Lang.t("Notifications appear here. Panels and the launcher open on the screen you are working on.")
             Dropdown {
                 width: 260
-                value: Shell.mainScreen ? Shell.mainScreen.name : ""
+                value: page.mainName
                 options: Quickshell.screens.map(s => ({ value: s.name, label: s.name + (s.model ? "  ·  " + s.model : "") }))
                 onPicked: v => Config.mainScreen = v
             }
