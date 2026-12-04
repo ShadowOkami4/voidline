@@ -33,7 +33,143 @@ Singleton {
 
     readonly property string artistMode: (modes.find(m => /artist/i.test(m.name)) ?? { path: "" }).path
     readonly property string absoluteMode: (modes.find(m => /^absolute/i.test(m.name)) ?? { path: "" }).path
+    readonly property string relativeMode: (modes.find(m => /^relative/i.test(m.name)) ?? { path: "" }).path
     function isArtist(t) { return /artist/i.test(t.mode || "") }
+
+    // ---- OTD's own settings file -----------------------------------------------------
+    // Everything a normal user changes lives in one profile per tablet in
+    // settings.json. Voidline edits a copy and hands it to the daemon
+    // ("otd loadsettings"), which applies it at once and saves it; with the
+    // daemon stopped the file is written directly.
+    readonly property string settingsPath: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/OpenTabletDriver/settings.json"
+    property var settings: null
+    FileView {
+        id: settingsFile
+        path: root.installed ? root.settingsPath : ""
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            try { root.settings = JSON.parse(text()) } catch (e) { return }
+            root.rememberSizes()
+        }
+    }
+    function profile(name) { return settings && settings.Profiles ? (settings.Profiles.find(p => p.Tablet === name) ?? null) : null }
+
+    property string pending: ""
+    function change(name, edit) {
+        if (!settings) return
+        const s = JSON.parse(JSON.stringify(settings))
+        const p = (s.Profiles || []).find(p => p.Tablet === name)
+        if (!p) return
+        edit(p)
+        settings = s
+        pending = JSON.stringify(s, null, 2)
+        applyLater.restart()
+    }
+    Timer { id: applyLater; interval: 400; onTriggered: root.applyNow() }
+    function applyNow() {
+        if (pending.length === 0) return
+        if (busy) { applyLater.restart(); return }
+        const text = pending
+        pending = ""
+        run(`f="\${XDG_RUNTIME_DIR:-/tmp}/voidline-otd.json"
+printf '%s\\n' "$1" > "$f"
+timeout 10 otd loadsettings "$f" >/dev/null 2>&1 || { mkdir -p "\${2%/*}"; cp "$f" "$2"; }
+rm -f "$f"`, [text, settingsPath])
+    }
+
+    // Output: "artist" (pen with pressure), "absolute" (pen without pressure,
+    // apps see a mouse), "relative" (moves the pointer like a touchpad).
+    function modeOf(name) {
+        const p = profile(name)
+        const path = p && p.OutputMode ? p.OutputMode.Path : ""
+        return /Artist/.test(path) ? "artist" : (/Relative/.test(path) ? "relative" : (/Absolute/.test(path) ? "absolute" : ""))
+    }
+    function setMode(name, kind) {
+        const path = kind === "artist" ? artistMode : (kind === "relative" ? relativeMode : absoluteMode)
+        if (path.length > 0) change(name, p => p.OutputMode = { Path: path, Settings: [], Enable: true })
+    }
+
+    // How hard the tip has to press before it draws, in percent.
+    function tipThreshold(name) { const p = profile(name); return p && p.Bindings ? Number(p.Bindings.TipActivationThreshold || 0) : 0 }
+    function setTipThreshold(name, v) { change(name, p => p.Bindings.TipActivationThreshold = v) }
+
+    // Pointer speed in relative mode (pixels per millimetre).
+    function speed(name) { const p = profile(name); return p && p.RelativeModeSettings ? Number(p.RelativeModeSettings.XSensitivity || 10) : 10 }
+    function setSpeed(name, v) { change(name, p => { p.RelativeModeSettings.XSensitivity = v; p.RelativeModeSettings.YSensitivity = v }) }
+
+    // Left-handed: the tablet turned around, buttons on the other side.
+    function leftHanded(name) { const p = profile(name); return !!p && Math.round(Number(p.AbsoluteModeSettings.Tablet.Rotation || 0)) === 180 }
+    function setLeftHanded(name, on) {
+        change(name, p => { p.AbsoluteModeSettings.Tablet.Rotation = on ? 180 : 0; p.RelativeModeSettings.RelativeRotation = on ? 180 : 0 })
+    }
+
+    // The whole surface, or a part shaped like the screen so circles stay
+    // round. OTD starts with the whole surface; its size is kept here the
+    // first time a tablet is seen, as OTD does not tell it otherwise.
+    function rememberSizes() {
+        if (!settings || !settings.Profiles) return
+        const known = Object.assign({}, Config.tabletSizes)
+        let changed = false
+        for (const p of settings.Profiles) {
+            const t = p.AbsoluteModeSettings ? p.AbsoluteModeSettings.Tablet : null
+            if (!t || !(t.Width > 0) || !(t.Height > 0)) continue
+            const centred = Math.abs(t.X - t.Width / 2) < 0.2 && Math.abs(t.Y - t.Height / 2) < 0.2
+            const had = known[p.Tablet]
+            if (centred && (!had || t.Width * t.Height > had[0] * had[1] + 0.01)) { known[p.Tablet] = [t.Width, t.Height]; changed = true }
+        }
+        if (changed) Config.tabletSizes = known
+    }
+    function fullSize(name) { return Config.tabletSizes[name] ?? null }
+    function areaKind(name) {
+        const p = profile(name), full = fullSize(name)
+        if (!p || !full) return "whole"
+        const t = p.AbsoluteModeSettings.Tablet
+        return Math.abs(t.Width - full[0]) < 0.5 && Math.abs(t.Height - full[1]) < 0.5 ? "whole" : "screen"
+    }
+    // The pen's screen (or all of them) decides the shape.
+    function screenShape() {
+        const ss = Quickshell.screens.filter(s => Config.tabletScreen.length === 0 || s.name === Config.tabletScreen)
+        if (ss.length === 0) return 16 / 9
+        const x0 = Math.min(...ss.map(s => s.x)), y0 = Math.min(...ss.map(s => s.y))
+        const x1 = Math.max(...ss.map(s => s.x + s.width)), y1 = Math.max(...ss.map(s => s.y + s.height))
+        return (x1 - x0) / Math.max(1, y1 - y0)
+    }
+    function setArea(name, kind) {
+        const full = fullSize(name)
+        if (!full) return
+        let w = full[0], h = full[1]
+        if (kind === "screen") {
+            const shape = screenShape()
+            if (w / h > shape) w = h * shape
+            else h = w / shape
+        }
+        change(name, p => {
+            const t = p.AbsoluteModeSettings.Tablet
+            t.Width = Number(w.toFixed(2)); t.Height = Number(h.toFixed(2))
+            t.X = Number((full[0] / 2).toFixed(2)); t.Y = Number((full[1] / 2).toFixed(2))
+        })
+    }
+
+    // Pen buttons: "pen" (passed on as the pen's own button, apps decide),
+    // "right", "middle", "eraser", "none"; "other" for anything set in OTD.
+    function buttonCount(name) { const p = profile(name); return p && p.Bindings && p.Bindings.PenButtons ? p.Bindings.PenButtons.length : 0 }
+    function buttonKind(name, i) {
+        const p = profile(name)
+        const b = p && p.Bindings && p.Bindings.PenButtons ? p.Bindings.PenButtons[i] : null
+        if (!b) return "none"
+        const v = ((b.Settings || []).find(x => x.Property === "Binding" || x.Property === "Button") ?? { Value: "" }).Value
+        if (/AdaptiveBinding$/.test(b.Path)) return v === "Eraser" ? "eraser" : (/^Button \d/.test(v) ? "pen" : "other")
+        if (/\.MouseBinding$/.test(b.Path)) return v === "Right" ? "right" : (v === "Middle" ? "middle" : (v === "Left" ? "left" : "other"))
+        return "other"
+    }
+    function setButton(name, i, kind) {
+        const adaptive = v => ({ Path: "OpenTabletDriver.Desktop.Binding.AdaptiveBinding", Settings: [{ Property: "Binding", Value: v }], Enable: true })
+        const mouse = v => ({ Path: "OpenTabletDriver.Desktop.Binding.MouseBinding", Settings: [{ Property: "Button", Value: v }], Enable: true })
+        const b = kind === "pen" ? adaptive("Button " + (i + 1)) : (kind === "eraser" ? adaptive("Eraser")
+            : (kind === "right" ? mouse("Right") : (kind === "middle" ? mouse("Middle") : (kind === "left" ? mouse("Left") : null))))
+        change(name, p => { p.Bindings.PenButtons[i] = b })
+    }
 
     function refresh() { if (!scan.running) scan.running = true }
 
@@ -122,10 +258,8 @@ systemctl --user restart opentabletdriver.service && sleep 3 && systemctl --user
     }
     function openApp() { Quickshell.execDetached(["otd-gui"]) }
     // Pressure works with OTD's "Artist" mode on Linux.
-    function setArtist(t, on) {
-        const mode = on ? artistMode : absoluteMode
-        if (mode.length > 0) run('timeout 10 otd setoutputmode "$1" "$2"', [t.name, mode])
-    }
+    function setArtist(t, on) { setMode(t.name, on ? "artist" : "absolute") }
+    function restartDaemon() { run("systemctl --user restart opentabletdriver.service && sleep 3") }
     // OTD's whole display area: the compositor decides where the pen goes.
     // OTD counts in the same logical pixels as the screens; the area is
     // given as its size and its centre.
