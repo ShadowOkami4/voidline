@@ -78,6 +78,10 @@ Singleton {
         const anyOn = displays.some(o => places[o.name] !== "off")
         for (const o of displays)
             monitors += `hl.monitor({ output = "${o.name}", mode = "${o.mode}", position = "${where(o.name)}", scale = ${o.scale}${mirror(o.name)}, disabled = ${anyOn && places[o.name] === "off"} })\n`
+        // A screen with a place but no saved mode keeps the mode it has.
+        for (const o of Compositor.outputs)
+            if (!displays.some(d => d.name === o.name) && typeof places[o.name] === "object" && /^\d+x\d+@[\d.]+$/.test(o.mode) && !o.disabled)
+                monitors += `hl.monitor({ output = "${o.name}", mode = "${o.mode}", position = "${where(o.name)}", scale = ${o.scale} })\n`
         // The colour behind everything while the shell starts, and the
         // screen a drawing tablet's pen works on ("" = all of them).
         monitors += `hl.config({ misc = { background_color = 0xff${String(Theme.surface).substring(1, 7)} }, input = { tablet = { output = "${word(Config.tabletScreen)}" } } })\n`
@@ -178,7 +182,15 @@ Singleton {
         .map(o => (o.identity && o.identity.length > 0 ? o.identity : (o.description || o.name))).sort().join(" + ")
     // The set the settings in Config belong to right now.
     property string profileSet: ""
-    readonly property string profileNow: JSON.stringify({ key: profileSet, places: Config.displayPlaces, displays: Config.displays })
+    // Which socket each screen of the set was on: { identity: name }, so a
+    // screen plugged into another socket still gets its place back.
+    function idOf(o) { return o.identity && o.identity.length > 0 ? o.identity : (o.description || o.name) }
+    readonly property var socketsNow: {
+        const out = {}
+        for (const o of Compositor.outputs) out[idOf(o)] = o.name
+        return out
+    }
+    readonly property string profileNow: JSON.stringify({ key: profileSet, places: Config.displayPlaces, displays: Config.displays, sockets: socketsNow })
 
     Timer { interval: 2500; running: true; onTriggered: Compositor.refreshOutputs() }
     onScreenSetChanged: if (screenSet.length > 0 && Config.loaded) settle.restart()
@@ -198,9 +210,16 @@ Singleton {
             }
             root.profileSet = key
             if (found) {
-                // Back at a known set of screens: bring its setup back.
-                if (JSON.stringify(found.places) !== JSON.stringify(Config.displayPlaces)) Config.displayPlaces = found.places
-                if (JSON.stringify(found.displays) !== JSON.stringify(Config.displays)) Config.displays = found.displays
+                // Back at a known set of screens: bring its setup back, with
+                // each screen's entries moved to the socket it is on now.
+                const rename = {}
+                for (const id of Object.keys(found.sockets || {}))
+                    if (root.socketsNow[id] && root.socketsNow[id] !== found.sockets[id]) rename[found.sockets[id]] = root.socketsNow[id]
+                const move = (e, sep) => { const i = e.indexOf(sep); const n = e.slice(0, i); return (rename[n] ?? n) + e.slice(i) }
+                const places = (found.places || []).map(e => move(e, "="))
+                const displays = (found.displays || []).map(e => move(e, "|"))
+                if (JSON.stringify(places) !== JSON.stringify(Config.displayPlaces)) Config.displayPlaces = places
+                if (JSON.stringify(displays) !== JSON.stringify(Config.displays)) Config.displays = displays
             } else {
                 // A new set: start from what is there, minus screens that are gone.
                 const here = Compositor.outputs.map(o => o.name)
@@ -209,9 +228,14 @@ Singleton {
             }
         }
     }
-    // Screens the window manager placed by itself ("auto") get the place they
-    // have now written down, so the arrangement no longer depends on the
-    // order screens are found in. Done once a set of screens has settled.
+    // Once a set of screens has settled, what the window manager shows is
+    // checked against what is saved:
+    //   - screens it placed by itself ("auto") get the place they have now
+    //     written down, so the arrangement no longer depends on the order
+    //     screens are found in;
+    //   - saved places it does not show (they were set while the shell was
+    //     still starting, or a screen came back with the old rules) are
+    //     applied again.
     Timer {
         id: capture
         interval: 2500
@@ -224,7 +248,12 @@ Singleton {
             looked = false
             tries = 0
             const on = Compositor.outputs.filter(o => !o.disabled && !o.mirror && o.w > 1)
-            if (on.length < 2 || on.every(o => typeof root.places[o.name] === "object")) return
+            if (on.length < 2) return
+            if (on.every(o => typeof root.places[o.name] === "object")) {
+                const off = on.some(o => root.places[o.name].x !== o.x || root.places[o.name].y !== o.y)
+                if (off && root.wm === "hyprland") placeNow.restart()
+                return
+            }
             const away = Config.displayPlaces.filter(e => /=(off|mirror)/.test(e) && !on.some(o => e.startsWith(o.name + "=")))
             Config.displayPlaces = on.map(o => o.name + "=" + o.x + "," + o.y).concat(away)
         }
@@ -241,7 +270,7 @@ Singleton {
 
     // Screen arrangement takes effect at once on Hyprland (Niri reloads the file).
     property bool placesReady: false
-    Timer { interval: 3000; running: true; onTriggered: root.placesReady = true }
+    Timer { interval: 3000; running: true; onTriggered: { root.placesReady = true; capture.restart() } }
     onHyprMonitorsChanged: if (placesReady && wm === "hyprland" && hyprMonitors.length > 0) placeNow.restart()
     Timer {
         id: placeNow
