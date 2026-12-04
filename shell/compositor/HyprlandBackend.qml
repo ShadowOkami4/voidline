@@ -105,7 +105,8 @@ QtObject {
     property Connections plug: Connections {
         target: Hyprland
         function onRawEvent(event) {
-            if (event.name.startsWith("monitoradded") || event.name.startsWith("monitorremoved")) root.refreshLater.restart()
+            if (event.name.startsWith("monitoradded") || event.name.startsWith("monitorremoved")) { root.refreshLater.restart(); root.lookLater.restart() }
+            else if (/^(moveworkspace|createworkspace|destroyworkspace|configreloaded)/.test(event.name)) root.lookLater.restart()
             // "screencast>>1,0": an app started (1) or stopped (0) capturing.
             else if (event.name === "screencast") root.sharing = String(event.data).split(",")[0] === "1"
         }
@@ -131,7 +132,83 @@ QtObject {
                         disabled: !!m.disabled
                     }))
                 } catch (e) { console.warn("hyprctl monitors:", e) }
+                root.lookLater.restart()
             }
         }
+    }
+
+    // ---- screens that go away and come back ------------------------------------------
+    // When a screen is switched off, mirrored or unplugged, Hyprland moves its
+    // workspaces to another screen and leaves them there when it returns.
+    // Each workspace's home screen is written down (Config.screenHomes) and
+    // kept while that screen is away, so its workspaces and their windows
+    // go back. A floating window left outside its screen (Settings, say) is
+    // brought back into view, and Settings itself is fetched to the screen
+    // in front, so its "Keep" button can be reached.
+    property var screensOn: null        // names in the last look; null before the first
+    property Timer lookLater: Timer {
+        interval: 700
+        onTriggered: { if (root.look.running) restart(); else root.look.running = true }
+    }
+    property Process look: Process {
+        command: ["sh", "-c", "hyprctl -j monitors; echo @@; hyprctl -j workspaces; echo @@; hyprctl -j clients"]
+        stdout: StdioCollector { onStreamFinished: root.settleScreens(text) }
+    }
+    function settleScreens(text) {
+        const parts = text.split("\n@@\n")
+        let mons, spaces, wins
+        try { mons = JSON.parse(parts[0]); spaces = JSON.parse(parts[1]); wins = JSON.parse(parts[2]) } catch (e) { return }
+        const on = mons.filter(m => !m.disabled && !(m.mirrorOf && m.mirrorOf !== "none"))
+        const names = on.map(m => m.name)
+        if (names.length === 0 || !Config.loaded) return
+        const before = screensOn
+        screensOn = names
+        // After a restart every screen counts as just come back.
+        const back = before ? names.filter(n => !before.includes(n)) : names
+        const gone = before ? before.filter(n => !names.includes(n)) : []
+
+        const oldHomes = Config.screenHomes || {}
+        const homes = {}, moves = []
+        for (const w of spaces) {
+            if (w.id <= 0) continue
+            const home = oldHomes[w.id]
+            if (home && home !== w.monitor && back.includes(home)) { moves.push({ id: w.id, to: home }); homes[w.id] = home }
+            else if (home && !names.includes(home)) homes[w.id] = home      // its screen is away: wait for it
+            else homes[w.id] = w.monitor
+        }
+        if (JSON.stringify(homes) !== JSON.stringify(oldHomes)) Config.screenHomes = homes
+
+        for (const m of moves) dsp(`hl.dsp.workspace.move({ workspace = ${m.id}, monitor = "${m.to}" })`)
+        // Windows are looked at again once the moves are done.
+        if (moves.length > 0) { lookLater.restart(); return }
+
+        const shown = on.map(m => m.activeWorkspace ? m.activeWorkspace.id : 0)
+        const front = on.find(m => m.focused) ?? on[0]
+        const area = m => {
+            const turned = m.transform % 2 === 1
+            return { x: m.x, y: m.y, w: (turned ? m.height : m.width) / m.scale, h: (turned ? m.width : m.height) / m.scale }
+        }
+        let again = false
+        for (const c of wins) {
+            if (!c.mapped || c.hidden || !c.workspace || c.workspace.id <= 0) continue
+            const settings = c.class === "org.quickshell" && String(c.title).includes("Voidline Settings")
+            // Settings was on a screen that went away and is now out of sight.
+            if (settings && gone.length > 0 && gone.includes(oldHomes[c.workspace.id]) && !shown.includes(c.workspace.id) && front.activeWorkspace) {
+                dsp(`hl.dsp.window.move({ window = "${sel(c.address)}", workspace = ${front.activeWorkspace.id}, follow = false })`)
+                focusWindow(c.address)
+                again = true
+                continue
+            }
+            if (!c.floating) continue
+            const space = spaces.find(w => w.id === c.workspace.id)
+            const m = on.find(x => space && x.name === space.monitor)
+            if (!m) continue
+            const a = area(m)
+            const cx = c.at[0] + c.size[0] / 2, cy = c.at[1] + c.size[1] / 2
+            if (cx >= a.x && cx < a.x + a.w && cy >= a.y && cy < a.y + a.h) continue
+            const x = a.x + Math.max(0, (a.w - c.size[0]) / 2), y = a.y + Math.max(0, (a.h - c.size[1]) / 2)
+            dsp(`hl.dsp.window.move({ window = "${sel(c.address)}", x = ${Math.round(x)}, y = ${Math.round(y)} })`)
+        }
+        if (again) lookLater.restart()
     }
 }
