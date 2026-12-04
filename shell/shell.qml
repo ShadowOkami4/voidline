@@ -221,6 +221,12 @@ ShellRoot {
             else if (action === "previous") Media.previous()
             else Media.toggle()
         }
+        // volume up | down | mute (for keys on a Stream Deck and the like)
+        function volume(how: string): void {
+            if (how === "mute") Audio.toggleMute()
+            else Audio.setVolume(Audio.volume + (how === "down" ? -0.05 : 0.05))
+        }
+        function mic(): void { Audio.toggleMic() }
         function minimize(): void { Compositor.minimizeFocused() }
         function restore(): void { Compositor.restoreLast() }
         function compositor(): string { return Compositor.name }
