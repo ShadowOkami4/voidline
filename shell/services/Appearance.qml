@@ -12,6 +12,7 @@ Singleton {
     id: root
 
     property bool available: false          // gsettings present
+    property bool read: false               // the settings below have been read
     property string iconTheme: ""
     property string cursorTheme: ""
     property int cursorSize: 24
@@ -34,15 +35,50 @@ Singleton {
         cursorSize = size
         gset("cursor-theme", name)
         gset("cursor-size", size)
-        // Hyprland applies a new pointer at once; others pick it up for new windows.
+        keepCursor()
+    }
+    // gsettings alone does not last: the window manager starts with its own
+    // pointer and goes back to it on every config reload, and X11 apps read
+    // ~/.icons/default. So the pointer is put everywhere it is looked for:
+    // the window manager's config (WmConfig), the session's environment
+    // for apps started later, and the X11 default theme. The latter only
+    // when there is none yet or Voidline wrote it.
+    readonly property bool cursorSet: cursorTheme.length > 0 && cursorTheme !== "default"
+    function keepCursor() {
+        if (!cursorSet) return
+        const name = cursorTheme, size = String(cursorSize)
         if (Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE"))
-            Quickshell.execDetached(["hyprctl", "setcursor", name, String(size)])
+            Quickshell.execDetached(["hyprctl", "setcursor", name, size])
+        Quickshell.execDetached(["sh", "-c", `
+d="$HOME/.icons/default"
+if [ ! -e "$d/index.theme" ] || grep -q "Voidline" "$d/index.theme"; then
+    mkdir -p "$d" && printf '[Icon Theme]\\nName=Default\\nComment=Written by Voidline (Settings > Apps & startup)\\nInherits=%s\\n' "$1" > "$d/index.theme"
+fi
+systemctl --user set-environment XCURSOR_THEME="$1" XCURSOR_SIZE="$2" 2>/dev/null
+command -v dbus-update-activation-environment >/dev/null && dbus-update-activation-environment XCURSOR_THEME="$1" XCURSOR_SIZE="$2" 2>/dev/null
+exit 0`, "sh", name, size])
     }
 
-    // Dark / light follows the shell.
+    // Dark / light follows the shell. libadwaita apps read the colour scheme.
+    // GTK 3 does not: that includes the file chooser and "Open with" dialogs
+    // every app shows, which come from xdg-desktop-portal-gtk. GTK 3 takes
+    // dark from its own settings.ini (only that key is touched), and the
+    // portal reads it at start, so it is restarted when the value changes.
     readonly property bool wantDark: Config.dark
     function applyScheme() {
-        if (available && Config.loaded && Config.syncAppTheme) gset("color-scheme", Config.dark ? "prefer-dark" : "prefer-light")
+        if (!available || !Config.loaded || !Config.syncAppTheme) return
+        gset("color-scheme", Config.dark ? "prefer-dark" : "prefer-light")
+        Quickshell.execDetached(["sh", "-c", `
+f="\${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0/settings.ini"
+key=gtk-application-prefer-dark-theme
+old=$(sed -n "s/^$key *= *//p" "$f" 2>/dev/null | head -n 1)
+[ "$old" = "$1" ] && exit 0
+mkdir -p "\${f%/*}"
+if [ -n "$old" ]; then sed -i "s/^$key *=.*/$key=$1/" "$f"
+elif grep -q '^\\[Settings\\]' "$f" 2>/dev/null; then sed -i "/^\\[Settings\\]/a $key=$1" "$f"
+else printf '[Settings]\\n%s=%s\\n' "$key" "$1" >> "$f"; fi
+systemctl --user try-restart xdg-desktop-portal-gtk.service 2>/dev/null
+exit 0`, "sh", Config.dark ? "1" : "0"])
     }
     onWantDarkChanged: applyScheme()
     onAvailableChanged: applyScheme()
@@ -58,8 +94,7 @@ Singleton {
 command -v gsettings >/dev/null || exit 0
 echo "ok=1"
 g() { gsettings get org.gnome.desktop.interface "$1" 2>/dev/null | tr -d "'"; }
-echo "icon=$(g icon-theme)"; echo "cursor=$(g cursor-theme)"; echo "size=$(g cursor-size)"
-for d in /usr/share/icons "$HOME/.local/share/icons" "$HOME/.icons"; do
+echo "icon=$(g icon-theme)"; echo "cursor=$(g cursor-theme)"; echo "size=$(g cursor-size)"for d in /usr/share/icons "$HOME/.local/share/icons" "$HOME/.icons"; do
     for t in "$d"/*/; do
         [ -d "$t" ] || continue
         n=$(basename "$t")
@@ -73,12 +108,12 @@ exit 0`]
         stdout: StdioCollector {
             onStreamFinished: {
                 const icons = [], cursors = []
-                let night = ""
+                let night = "", ok = false
                 for (const line of text.split("\n")) {
                     const i = line.indexOf("=")
                     if (i < 0) continue
                     const k = line.slice(0, i), v = line.slice(i + 1).trim()
-                    if (k === "ok") root.available = true
+                    if (k === "ok") ok = true
                     else if (k === "icon") root.iconTheme = v
                     else if (k === "cursor") root.cursorTheme = v
                     else if (k === "size") root.cursorSize = parseInt(v) || 24
@@ -86,12 +121,13 @@ exit 0`]
                     else if (k === "c" && !cursors.includes(v)) cursors.push(v)
                     else if (k === "night" && (night === "" || (v === "hyprsunset" && Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")))) night = v
                 }
-                // Hyprland forgets the pointer between sessions; set it again.
-                if (root.cursorTheme.length > 0 && root.cursorTheme !== "default" && Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE"))
-                    Quickshell.execDetached(["hyprctl", "setcursor", root.cursorTheme, String(root.cursorSize)])
+                // The pointer again everywhere, for a session that started without it.
+                root.keepCursor()
                 root.iconThemes = icons.sort()
                 root.cursorThemes = cursors.sort()
                 root.nightTool = night
+                root.available = ok
+                root.read = true
             }
         }
     }
