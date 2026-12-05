@@ -34,6 +34,7 @@ Item {
             text: (root.name || "?").charAt(0).toUpperCase()
             color: Theme.inkOnTertiaryContainer
             font.family: Theme.font
+            font.features: ({ "liga": 0, "clig": 0 })
             font.pixelSize: root.size * 0.5
             font.weight: Font.Bold
         }

@@ -204,6 +204,7 @@ cp "$f" "$out" && echo "$out"`, "sh", target, Lang.t("Choose an icon")]
                 selectionColor: Theme.primaryContainer
                 selectByMouse: true
                 font.family: field.mono ? "monospace" : Theme.font
+                font.features: ({ "liga": 0, "clig": 0 })
                 font.pixelSize: Theme.textBody
                 clip: true
                 onTextEdited: field.changed(text)
@@ -373,6 +374,7 @@ cp "$f" "$out" && echo "$out"`, "sh", target, Lang.t("Choose an icon")]
             color: Theme.ink
             selectionColor: Theme.primaryContainer
             font.family: Theme.font
+            font.features: ({ "liga": 0, "clig": 0 })
             font.pixelSize: Theme.textBody
             clip: true
             onTextChanged: page.query = text
