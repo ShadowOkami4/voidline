@@ -165,6 +165,86 @@ exit 0`]
             + shapes
     }
 
+    // GTK 3 knows none of the colour names above: its Adwaita has the colours
+    // written into every rule. These rules repaint what GTK 3 apps show most,
+    // above all the file chooser and "Open with" dialogs every app opens
+    // (xdg-desktop-portal-gtk). Only written for GTK 3: libadwaita has its
+    // own names for all of it.
+    readonly property string gtk3Css: gtkCss + `
+/* ---- GTK 3: file chooser, "Open with", older apps ------------------------ */
+window.background, dialog.background, .background, messagedialog.background { background-color: @window_bg_color; color: @window_fg_color; }
+headerbar, .titlebar, headerbar:backdrop, .titlebar:backdrop {
+    background: @headerbar_bg_color; color: @window_fg_color; border-color: transparent; box-shadow: none; }
+headerbar .title, headerbar .subtitle, headerbar label { color: @window_fg_color; text-shadow: none; }
+label, image { text-shadow: none; -gtk-icon-shadow: none; }
+label:disabled { color: alpha(@window_fg_color, 0.45); }
+.dim-label, headerbar .subtitle { color: @voidline_muted; }
+separator { background-color: alpha(@voidline_outline, 0.6); min-width: 1px; min-height: 1px; }
+
+/* lists and the file view */
+.view, iconview, treeview.view, textview text, list, .view:backdrop, treeview.view:backdrop {
+    background-color: @view_bg_color; color: @view_fg_color; }
+filechooser .view, filechooser treeview.view { background-color: @view_bg_color; }
+treeview.view:hover { background-color: alpha(@window_fg_color, 0.06); }
+.view:selected, iconview:selected, treeview.view:selected, treeview.view:selected:focus, treeview.view:selected:backdrop,
+list row:selected, row:selected, row:selected:backdrop {
+    background-color: @voidline_selected; color: @voidline_on_selected; border-radius: 12px; }
+row:hover { background-color: alpha(@window_fg_color, 0.06); }
+treeview header button, treeview header button:hover, treeview header button:backdrop {
+    background: @view_bg_color; color: @voidline_muted; border: none; box-shadow: none; font-weight: 700; }
+treeview.view.separator { color: @voidline_outline; }
+filechooser paned > separator, paned > separator { background: @window_bg_color; }
+filechooser .dialog-action-box, filechooser actionbar, actionbar, .action-bar {
+    background-color: @window_bg_color; border-color: alpha(@voidline_outline, 0.6); }
+
+/* the places on the left */
+placessidebar, placessidebar list, .sidebar, stacksidebar, stacksidebar list, .sidebar:backdrop {
+    background-color: @window_bg_color; color: @window_fg_color; border: none; }
+placessidebar row { border-radius: 9999px; margin: 1px 8px; min-height: 38px; }
+placessidebar row:hover { background-color: alpha(@window_fg_color, 0.07); }
+placessidebar row:selected, placessidebar row:selected:backdrop { background-color: @voidline_selected; color: @voidline_on_selected; }
+placessidebar row:selected label, placessidebar row:selected image { color: @voidline_on_selected; }
+
+/* buttons */
+button, button:backdrop, .path-bar button, headerbar button {
+    background: @voidline_container; color: @window_fg_color; border: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; }
+button:hover { background: @voidline_container_high; }
+button:active, button:checked { background: @voidline_tonal; color: @voidline_on_tonal; }
+button:disabled, button:disabled:backdrop { background: alpha(@voidline_container, 0.5); color: alpha(@window_fg_color, 0.4); }
+button.suggested-action, button.default, button.suggested-action:backdrop { background: @accent_bg_color; color: @accent_fg_color; }
+button.suggested-action:hover { background: shade(@accent_bg_color, 1.08); }
+button.suggested-action:disabled { background: alpha(@accent_bg_color, 0.35); color: alpha(@accent_fg_color, 0.6); }
+button.destructive-action { background: @destructive_bg_color; color: @destructive_fg_color; }
+button.flat, button.flat:backdrop, button.image-button.flat { background: transparent; }
+button.flat:hover { background: alpha(@window_fg_color, 0.08); }
+.path-bar button:checked, .path-bar button:checked:backdrop { background: @voidline_tonal; color: @voidline_on_tonal; font-weight: 800; }
+.linked > button { border-radius: 9999px; margin: 0 2px; }
+
+/* text fields */
+entry, entry:backdrop, spinbutton, spinbutton:not(.vertical) {
+    background: @voidline_container; color: @window_fg_color; border: none; box-shadow: none; border-radius: 9999px; min-height: 36px; padding: 0 14px; }
+entry:focus { box-shadow: inset 0 0 0 2px @accent_bg_color; }
+entry selection, label selection, textview text selection, selection { background-color: alpha(@accent_bg_color, 0.45); color: @window_fg_color; }
+entry image { color: @voidline_muted; }
+
+/* checks, switches, combo boxes */
+check, radio { background: @voidline_container_high; border: none; box-shadow: none; color: @accent_fg_color; }
+check:checked, radio:checked, check:indeterminate { background: @accent_bg_color; color: @accent_fg_color; }
+check { border-radius: 6px; }
+combobox button, combobox button:backdrop { background: @voidline_container; border-radius: 9999px; }
+
+/* menus and popovers */
+menu, .menu, .context-menu, popover, popover.background, popover:backdrop {
+    background-color: @popover_bg_color; color: @popover_fg_color; border: none; box-shadow: 0 6px 18px alpha(black, 0.35); }
+menuitem:hover, modelbutton:hover, popover modelbutton:hover { background-color: alpha(@window_fg_color, 0.08); }
+tooltip, tooltip.background { background-color: @voidline_container_high; color: @window_fg_color; text-shadow: none; }
+
+/* scrollbars and the search bar */
+scrollbar, scrollbar:backdrop { background: transparent; border: none; }
+searchbar, searchbar > revealer > box { background: @window_bg_color; border: none; box-shadow: none; }
+infobar, infobar > revealer > box { background: @voidline_tonal; color: @voidline_on_tonal; border: none; }
+`
+
     // Shapes and details, the same for every colour scheme. The first part
     // applies to all GTK 4 apps, the second is written for Files (Nautilus)
     // and uses the names from its own stylesheet.
@@ -240,7 +320,7 @@ button.star:hover, button.star.interacted.starred image { color: @accent_color; 
 `
 
     readonly property bool gtkWanted: Config.loaded && Config.appColors
-    onGtkCssChanged: gtkWrite.restart()
+    onGtk3CssChanged: gtkWrite.restart()
     onGtkWantedChanged: gtkWrite.restart()
     Timer {
         id: gtkWrite
@@ -249,19 +329,24 @@ button.star:hover, button.star.interacted.starred image { color: @accent_color; 
             if (!Config.loaded) return
             const script = `
 line='@import "voidline.css";'
+portal=$(cat "\${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0/voidline.css" 2>/dev/null | md5sum)
 for v in gtk-4.0 gtk-3.0; do
     dir="\${XDG_CONFIG_HOME:-$HOME/.config}/$v"
     if [ "$1" = on ]; then
         mkdir -p "$dir"
-        printf '%s' "$2" > "$dir/voidline.css"
+        if [ "$v" = gtk-3.0 ]; then printf '%s' "$3" > "$dir/voidline.css"; else printf '%s' "$2" > "$dir/voidline.css"; fi
         [ -f "$dir/gtk.css" ] || : > "$dir/gtk.css"
         grep -qxF "$line" "$dir/gtk.css" || { printf '%s\n' "$line"; cat "$dir/gtk.css"; } > "$dir/gtk.css.voidline-new" && [ -f "$dir/gtk.css.voidline-new" ] && mv "$dir/gtk.css.voidline-new" "$dir/gtk.css"
     elif [ -f "$dir/gtk.css" ]; then
         grep -vxF "$line" "$dir/gtk.css" > "$dir/gtk.css.voidline-new"; mv "$dir/gtk.css.voidline-new" "$dir/gtk.css"
         rm -f "$dir/voidline.css"
     fi
-done`
-            Quickshell.execDetached(["sh", "-c", script, "sh", root.gtkWanted ? "on" : "off", root.gtkCss])
+done
+# The dialogs (xdg-desktop-portal-gtk) read their style only at start.
+[ "$(cat "\${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0/voidline.css" 2>/dev/null | md5sum)" = "$portal" ] ||
+    systemctl --user try-restart xdg-desktop-portal-gtk.service 2>/dev/null
+exit 0`
+            Quickshell.execDetached(["sh", "-c", script, "sh", root.gtkWanted ? "on" : "off", root.gtkCss, root.gtk3Css])
         }
     }
 
