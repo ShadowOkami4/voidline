@@ -22,7 +22,13 @@ Singleton {
     function gset(key, value) {
         Quickshell.execDetached(["gsettings", "set", "org.gnome.desktop.interface", key, String(value)])
     }
-    function setIconTheme(name) { iconTheme = name; gset("icon-theme", name) }
+    // The shell's own app icons follow too: Qt takes the theme only at start,
+    // so the shell restarts briefly (start.sh reads the new one).
+    function setIconTheme(name) {
+        iconTheme = name
+        Quickshell.execDetached(["sh", "-c", "gsettings set org.gnome.desktop.interface icon-theme \"$1\" && sleep 0.3 && exec sh \"$2\"",
+            "sh", String(name), Quickshell.shellDir + "/start.sh"])
+    }
     function setCursor(name, size) {
         cursorTheme = name
         cursorSize = size
