@@ -31,6 +31,19 @@ ColumnLayout {
     }
     Timer { id: typed; interval: 450; onTriggered: Packages.search(field.text) }
 
+    // The app's logo for a search result: an installed app's own icon, the
+    // icon theme by its package name or app ID (Voidline and Papirus know
+    // most apps), or Flathub's icon. "" when there is none: the row keeps
+    // its plain symbol.
+    function logo(r) {
+        const names = [r.id, String(r.name).toLowerCase(), String(r.id).replace(/-(bin|git|appimage|nightly|beta|stable)$/, "")]
+        const app = DesktopEntries.applications.values.find(e => names.includes(e.id) || names.includes(String(e.id).toLowerCase()))
+        if (app && app.icon && Quickshell.iconPath(app.icon, true).length > 0) return app.icon
+        for (const n of names) if (n && Quickshell.iconPath(n, true).length > 0) return n
+        if (r.source === "flatpak" && Packages.flathubIcons.length > 0) return Packages.flathubIcons + "/" + r.id + ".png"
+        return ""
+    }
+
     Label {
         Layout.fillWidth: true
         visible: !Packages.available
@@ -214,7 +227,9 @@ ColumnLayout {
                 readonly property string key: modelData.source + ":" + modelData.id
                 readonly property bool working: Packages.busy === modelData.name
                 readonly property bool hot: page.armed === key
-                icon: modelData.installed ? "check_circle" : (modelData.source === "flatpak" ? "deployed_code" : (modelData.source === "aur" ? "construction" : "package_2"))
+                readonly property string logo: page.logo(modelData)
+                appIcon: logo
+                icon: logo.length > 0 ? "" : (modelData.installed ? "check_circle" : (modelData.source === "flatpak" ? "deployed_code" : (modelData.source === "aur" ? "construction" : "package_2")))
                 hue: index % 6
                 lobes: [8, 0, 4, 5][index % 4]
                 title: modelData.name

@@ -28,9 +28,14 @@ Singleton {
             id: store
             property list<string> counts: []      // "firefox=12"
             property list<string> pinned: []
+            property list<string> hiddenGames: []  // "steam:123", "app:id"
         }
     }
     readonly property var pinned: store.pinned
+    readonly property var hiddenGames: store.hiddenGames
+    function toggleGame(key) {
+        store.hiddenGames = hiddenGames.includes(key) ? store.hiddenGames.filter(k => k !== key) : store.hiddenGames.concat([key])
+    }
     readonly property var counts: {
         const out = {}
         for (const e of store.counts) { const i = e.lastIndexOf("="); if (i > 0) out[e.slice(0, i)] = Number(e.slice(i + 1)) || 0 }

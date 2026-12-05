@@ -24,6 +24,8 @@ Singleton {
     // { source: "pacman" | "flatpak" | "aur", id, name, summary, version, repo, installed }
     // AUR results also carry votes, outOfDate and base (the package base).
     property var results: []
+    // Folder with Flathub's app icons (128 px, named by app ID), once known.
+    property string flathubIcons: ""
     property bool searching: false
     property string query: ""
 
@@ -119,6 +121,8 @@ if command -v pacman >/dev/null; then echo "@@pacman"; pacman -Ss -- "$1" 2>/dev
 if command -v flatpak >/dev/null; then
     echo "@@installed"; flatpak list --app --columns=application 2>/dev/null
     echo "@@flatpak"; flatpak search --columns=application,name,description,version -- "$1" 2>/dev/null | head -n 40
+    # Where Flathub's app icons are kept, for the logos in the list.
+    echo "@@icons"; for d in "$HOME"/.local/share/flatpak/appstream/flathub/*/active/icons/128x128 /var/lib/flatpak/appstream/flathub/*/active/icons/128x128; do [ -d "$d" ] && echo "$d"; done
 fi
 if [ "$2" = aur ] && command -v pacman >/dev/null; then
     echo "@@foreign"; pacman -Qmq 2>/dev/null
@@ -159,6 +163,8 @@ true`, "sh", q, Config.aurSearch ? "aur" : ""]
                         for (const r of found)
                             out.push({ source: "aur", repo: "AUR", id: r.Name, base: r.PackageBase || r.Name, name: r.Name, summary: r.Description || "",
                                 version: r.Version || "", votes: r.NumVotes || 0, outOfDate: !!r.OutOfDate, installed: !!have["aur:" + r.Name] })
+                    } else if (part === "icons") {
+                        if (line.startsWith("/") && root.flathubIcons.length === 0) root.flathubIcons = line.trim()
                     } else if (part === "flatpak") {
                         const p = line.split("\t")
                         if (p.length >= 3 && /^[A-Za-z0-9._-]+$/.test(p[0]) && p[0].includes("."))

@@ -25,9 +25,17 @@ Singleton {
             && !String(e.execString || "").includes("steam://") && !steam.some(g => g.name === e.name))
         .sort((a, b) => a.name.localeCompare(b.name))
 
-    // Everything in one list for the launcher: { kind, name, poster, last, entry, game }.
-    readonly property var all: steam.map(g => ({ kind: "steam", name: g.name, poster: g.poster, icon: "", last: g.last, game: g, entry: null }))
-        .concat(apps.map(e => ({ kind: "app", name: e.name, poster: "", icon: e.icon || "", last: 0, game: null, entry: e })))
+    // Everything in one list for the launcher: { key, kind, name, poster, last, entry, game, hidden }.
+    // A game is hidden by a right click in the launcher, or when its Steam
+    // shortcut is hidden from the menu (Settings > Start menu).
+    // Quickshell leaves hidden entries out, so the scan reads them from the files.
+    property var shortcutHidden: []
+    readonly property var everything: steam.map(g => ({ key: "steam:" + g.id, kind: "steam", name: g.name, poster: g.poster, icon: "", last: g.last, game: g, entry: null,
+            hidden: Apps.hiddenGames.includes("steam:" + g.id) || shortcutHidden.includes(g.id) }))
+        .concat(apps.map(e => ({ key: "app:" + e.id, kind: "app", name: e.name, poster: "", icon: e.icon || "", last: 0, game: null, entry: e,
+            hidden: Apps.hiddenGames.includes("app:" + e.id) })))
+    readonly property var all: everything.filter(g => !g.hidden)
+    readonly property int hiddenCount: everything.length - all.length
 
     function play(g) { Apps.openUrl("steam://rungameid/" + g.id) }
     function start(item) {
@@ -56,11 +64,15 @@ for root in "$HOME/.local/share/Steam" "$HOME/.steam/steam" "$HOME/.var/app/com.
     done
 done
 for t in gamemoderun mangohud gamescope; do command -v $t >/dev/null && echo "@@tool $t"; done
+for f in "\${XDG_DATA_HOME:-$HOME/.local/share}"/applications/*.desktop; do
+    [ -f "$f" ] && grep -q '^NoDisplay=true' "$f" && sed -nE 's|^Exec=.*steam://rungameid/([0-9]+).*|@@hidden \\1|p' "$f"
+done
 true`]
         stdout: StdioCollector {
             onStreamFinished: {
-                const seen = {}, games = [], tools = {}
+                const seen = {}, games = [], tools = {}, hidden = []
                 for (const line of text.split("\n")) {
+                    if (line.startsWith("@@hidden ")) { hidden.push(line.slice(9).trim()); continue }
                     if (line.startsWith("@@tool ")) { tools[line.slice(7).replace("run", "")] = true; continue }
                     if (!line.startsWith("@@game ")) continue
                     const p = line.slice(7).split("\t")
@@ -71,6 +83,7 @@ true`]
                 }
                 root.steam = games.sort((a, b) => (b.last - a.last) || a.name.localeCompare(b.name))
                 root.tools = tools
+                root.shortcutHidden = hidden
                 root.scanned = true
             }
         }
