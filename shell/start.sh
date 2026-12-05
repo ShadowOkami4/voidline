@@ -57,6 +57,10 @@ for other in dunst mako swaync; do pkill -x "$other" 2>/dev/null; done
 icons=$(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null | tr -d "'")
 [ -n "$icons" ] && [ "$icons" != "Adwaita" ] || icons=Voidline
 [ -n "${QS_ICON_THEME:-}" ] || export QS_ICON_THEME="$icons"
+# Apps installed since last time get their own logo in the Voidline shape.
+# Only what changed is redone, in the background.
+adapt="${XDG_DATA_HOME:-$HOME/.local/share}/icons/Voidline/adapt.sh"
+[ -f "$adapt" ] && (nice sh "$adapt" >/dev/null 2>&1 &)
 
 export VOIDLINE_UI_SCALE="$scale"
 export QT_SCALE_FACTOR="$scale"
