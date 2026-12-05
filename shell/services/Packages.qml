@@ -24,8 +24,6 @@ Singleton {
     // { source: "pacman" | "flatpak" | "aur", id, name, summary, version, repo, installed }
     // AUR results also carry votes, outOfDate and base (the package base).
     property var results: []
-    // Folder with Flathub's app icons (128 px, named by app ID), once known.
-    property string flathubIcons: ""
     property bool searching: false
     property string query: ""
 
@@ -117,18 +115,26 @@ Singleton {
         // The words go in as data, never as part of the command.
         find.command = ["sh", "-c", `
 export LC_ALL=C
-if command -v pacman >/dev/null; then echo "@@pacman"; pacman -Ss -- "$1" 2>/dev/null | head -n 600; fi
+if command -v pacman >/dev/null; then echo "@@pacman"; pacman -Ss -- "$3" 2>/dev/null | head -n 600; fi
 if command -v flatpak >/dev/null; then
     echo "@@installed"; flatpak list --app --columns=application 2>/dev/null
-    echo "@@flatpak"; flatpak search --columns=application,name,description,version -- "$1" 2>/dev/null | head -n 40
-    # Where Flathub's app icons are kept, for the logos in the list.
-    echo "@@icons"; for d in "$HOME"/.local/share/flatpak/appstream/flathub/*/active/icons/128x128 /var/lib/flatpak/appstream/flathub/*/active/icons/128x128; do [ -d "$d" ] && echo "$d"; done
+    fl=$(flatpak search --columns=application,name,description,version -- "$1" 2>/dev/null | head -n 40)
+    echo "@@flatpak"; printf '%s\\n' "$fl"
+    # The logo of each one found, from Flathub's app data.
+    echo "@@icons"
+    printf '%s\\n' "$fl" | cut -f1 | while read -r id; do
+        [ -n "$id" ] || continue
+        for d in "$HOME"/.local/share/flatpak/appstream/flathub/*/active/icons/128x128 /var/lib/flatpak/appstream/flathub/*/active/icons/128x128 \\
+                 "$HOME"/.local/share/flatpak/appstream/flathub/*/active/icons/64x64 /var/lib/flatpak/appstream/flathub/*/active/icons/64x64; do
+            [ -s "$d/$id.png" ] && { printf '%s\\t%s\\n' "$id" "$d/$id.png"; break; }
+        done
+    done
 fi
 if [ "$2" = aur ] && command -v pacman >/dev/null; then
     echo "@@foreign"; pacman -Qmq 2>/dev/null
     echo "@@aur"; curl -fsS --max-time 10 --get --data-urlencode "arg=$1" --data "v=5&type=search&by=name-desc" https://aur.archlinux.org/rpc/ 2>/dev/null; echo
 fi
-true`, "sh", q, Config.aurSearch ? "aur" : ""]
+true`, "sh", q, Config.aurSearch ? "aur" : "", q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")]   // pacman searches with a regex
         find.running = true
     }
     Timer { id: later; interval: 300; onTriggered: root.search(root.query) }
@@ -139,7 +145,7 @@ true`, "sh", q, Config.aurSearch ? "aur" : ""]
             onStreamFinished: {
                 const q = find.asked.toLowerCase()
                 const out = []
-                const have = {}
+                const have = {}, logos = {}
                 let part = ""
                 let cur = null
                 for (const line of text.split("\n")) {
@@ -164,7 +170,8 @@ true`, "sh", q, Config.aurSearch ? "aur" : ""]
                             out.push({ source: "aur", repo: "AUR", id: r.Name, base: r.PackageBase || r.Name, name: r.Name, summary: r.Description || "",
                                 version: r.Version || "", votes: r.NumVotes || 0, outOfDate: !!r.OutOfDate, installed: !!have["aur:" + r.Name] })
                     } else if (part === "icons") {
-                        if (line.startsWith("/") && root.flathubIcons.length === 0) root.flathubIcons = line.trim()
+                        const p = line.split("\t")
+                        if (p.length === 2 && p[1].startsWith("/")) logos[p[0]] = p[1]
                     } else if (part === "flatpak") {
                         const p = line.split("\t")
                         if (p.length >= 3 && /^[A-Za-z0-9._-]+$/.test(p[0]) && p[0].includes("."))
@@ -185,6 +192,7 @@ true`, "sh", q, Config.aurSearch ? "aur" : ""]
                 if (root.hasPacman && !root.hasMultilib && q.length >= 3 && ("steam".startsWith(q) || q.includes("steam") || q === "valve") && !out.some(p => p.id === "steam"))
                     out.push({ source: "pacman", repo: "multilib", id: "steam", name: "steam", version: "", installed: false, needsMultilib: true,
                         summary: Lang.t("Valve's game store. Installing switches on the 32-bit package source and updates the system first.") })
+                for (const p of out) if (p.source === "flatpak") p.logo = logos[p.id] || ""
                 out.sort((a, b) => rank(a) - rank(b) || a.name.length - b.name.length || a.name.localeCompare(b.name))
                 root.results = out.slice(0, 40)
                 root.searching = false

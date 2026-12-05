@@ -22,7 +22,8 @@ PanelSurface {
     // "> something" runs it as a command instead of searching apps.
     readonly property bool commandMode: search.text.startsWith(">")
     readonly property string commandText: commandMode ? search.text.slice(1).trim() : ""
-    property var results: commandMode ? [] : Apps.search(search.text)
+    // Games have a tab of their own; typing still finds them here too.
+    property var results: commandMode ? [] : (search.text.trim().length === 0 ? Apps.search("").filter(e => !Games.isGame(e)) : Apps.search(search.text))
     function run() {
         if (commandText.length === 0) return
         Quickshell.execDetached(["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...Apps.appEnv, "sh", "-c", commandText])
@@ -40,10 +41,10 @@ PanelSurface {
         if (!/^[\d.+\-*\/^%()]+$/.test(src) || !/[+\-*\/^%]/.test(src.slice(1))) return ""
         let i = 0
         const fail = () => { throw new Error("no sum") }
-        const atom = () => {
+        function atom() {
             if (src[i] === "(") { ++i; const v = sum(); if (src[i] !== ")") fail(); ++i; return v }
-            if (src[i] === "-") { ++i; return -power() }
-            if (src[i] === "+") { ++i; return power() }
+            if (src[i] === "-") { ++i; return -raised() }
+            if (src[i] === "+") { ++i; return raised() }
             const m = src.slice(i).match(/^(\d+\.?\d*|\.\d+)/)
             if (!m) fail()
             i += m[0].length
@@ -51,11 +52,11 @@ PanelSurface {
             if (src[i] === "%" && !/[\d(.]/.test(src[i + 1] || "")) { ++i; v /= 100 }
             return v
         }
-        const power = () => { const base = atom(); if (src[i] === "^") { ++i; return Math.pow(base, power()) } return base }
-        const product = () => {
-            let v = power()
+        function raised() { const base = atom(); if (src[i] === "^") { ++i; return Math.pow(base, raised()) } return base }
+        function product() {
+            let v = raised()
             while (src[i] === "*" || src[i] === "/" || src[i] === "%") {
-                const op = src[i++]; const r = power()
+                const op = src[i++]; const r = raised()
                 v = op === "*" ? v * r : (op === "/" ? v / r : v % r)
             }
             return v
@@ -83,7 +84,8 @@ PanelSurface {
             if (finder.running) { restart(); return }
             finder.asked = root.words
             // The words go in as data, never as part of the command.
-            finder.command = ["sh", "-c", "find \"$HOME\" -maxdepth 5 \\( -name '.*' -o -name node_modules -o -name __pycache__ \\) -prune -o -iname \"*$1*\" -print 2>/dev/null | head -n 4", "sh", root.words.replace(/[*?\[\]\\]/g, "")]
+            // A big home folder must not keep the search busy: two seconds at most.
+            finder.command = ["sh", "-c", "timeout 2 find \"$HOME\" -maxdepth 5 \\( -name '.*' -o -name node_modules -o -name __pycache__ \\) -prune -o -iname \"*$1*\" -print 2>/dev/null | head -n 4", "sh", root.words.replace(/[*?\[\]\\]/g, "")]
             finder.running = true
         }
     }
@@ -178,6 +180,25 @@ PanelSurface {
     property string tab: "apps"
     // Hidden games (right click) show up again, greyed out, while this is on.
     property bool showHidden: false
+    // The game whose small menu (right click) is open.
+    property string gameMenu: ""
+    function gameDo(item, what) {
+        gameMenu = ""
+        if (what === "hide") Apps.toggleGame(item.key)
+        else if (what === "page") { Shell.close(); Apps.openUrl("steam://nav/games/details/" + item.game.id) }
+        else if (what === "folder") { Shell.close(); Apps.openUrl("file://" + item.game.dir) }
+    }
+    // "Played today", "3 days ago", from Steam's last played time.
+    function played(t) {
+        if (!t) return Lang.t("Not played yet")
+        const day = 86400000
+        const start = new Date(); start.setHours(0, 0, 0, 0)
+        const days = Math.ceil((start.getTime() - t * 1000) / day)
+        if (days <= 0) return Lang.t("Played today")
+        if (days === 1) return Lang.t("Played yesterday")
+        if (days < 30) return Lang.t("%1 days ago").arg(days)
+        return new Date(t * 1000).toLocaleDateString(Lang.locale, "d MMM yyyy")
+    }
     readonly property var gameResults: {
         const q = words.toLowerCase()
         const list = showHidden ? Games.everything : Games.all
@@ -186,6 +207,7 @@ PanelSurface {
     function switchTab(name) {
         tab = name
         pick = -1
+        gameMenu = ""
         if (name === "games") { Games.refresh(); games.currentIndex = 0 }
         search.forceActiveFocus()
     }
@@ -221,7 +243,7 @@ true`]
 
     onOpenChanged: {
         if (open) {
-            search.text = ""; grid.currentIndex = 0; tab = "apps"; armed = ""; showHidden = false; powerBtn.selected = false
+            search.text = ""; grid.currentIndex = 0; tab = "apps"; armed = ""; showHidden = false; gameMenu = ""; powerBtn.selected = false
             search.forceActiveFocus()
             who.running = true
         }
@@ -324,7 +346,7 @@ true`]
                 font.pixelSize: Theme.textTitle
                 clip: true
 
-                Keys.onEscapePressed: Shell.close()
+                Keys.onEscapePressed: { if (root.gameMenu.length > 0) root.gameMenu = ""; else Shell.close() }
                 Keys.onReturnPressed: root.enter()
                 Keys.onEnterPressed: root.enter()
                 Keys.onRightPressed: (root.tab === "games" ? games : grid).moveCurrentIndexRight()
@@ -374,7 +396,7 @@ true`]
             }
             Label {
                 text: root.tab === "games"
-                    ? (Games.all.length > 0 ? Lang.t("Right click hides a game") : "")
+                    ? (Games.all.length > 0 ? Lang.t("Right click for more") : "")
                     : (root.words.length > 0 ? Lang.t("%1 apps").arg(root.results.length) : Lang.t("Right click pins an app"))
                 font.pixelSize: Theme.textLabelS
                 color: Theme.inkMuted
@@ -527,7 +549,7 @@ true`]
             visible: root.tab === "games"
             clip: true
             cellWidth: Math.floor(width / perRow)
-            cellHeight: Math.round((cellWidth - 12) * 1.5) + 40
+            cellHeight: Math.round((cellWidth - 12) * 1.5) + 58
             model: root.tab === "games" ? root.gameResults : []
             boundsBehavior: Flickable.StopAtBounds
             currentIndex: 0
@@ -543,9 +565,14 @@ true`]
                 restRadius: Theme.cornerL
                 opacity: modelData.hidden ? 0.4 : 1
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
-                // Right click hides the game from this list, or brings it back.
+                readonly property bool menu: root.gameMenu === modelData.key
+                // Right click opens a small menu on the cover: hide, Steam page, folder.
+                readonly property var actions: [{ id: "hide", icon: modelData.hidden ? "visibility" : "visibility_off", label: modelData.hidden ? Lang.t("Show again") : Lang.t("Hide") }]
+                    .concat(modelData.kind === "steam" ? [{ id: "page", icon: "info", label: Lang.t("Steam page") }] : [])
+                    .concat(modelData.kind === "steam" && modelData.game.dir ? [{ id: "folder", icon: "folder_open", label: Lang.t("Game folder") }] : [])
                 onClicked: mouse => {
-                    if (mouse.button === Qt.RightButton) Apps.toggleGame(modelData.key)
+                    if (mouse.button === Qt.RightButton) root.gameMenu = menu ? "" : modelData.key
+                    else if (menu || root.gameMenu.length > 0) root.gameMenu = ""
                     else { Shell.close(); Games.start(modelData) }
                 }
                 onHoveredChanged: if (hovered) games.currentIndex = index
@@ -602,14 +629,50 @@ true`]
                         height: 38
                         radius: 19
                         color: Theme.primary
-                        opacity: game.on ? 1 : 0
+                        opacity: game.on && !game.menu ? 1 : 0
                         Behavior on opacity { Fade {} }
                         MIcon { anchors.centerIn: parent; icon: "play_arrow"; filled: true; size: 24; color: Theme.inkOnPrimary }
                     }
+                    // The menu.
+                    Rectangle {
+                        anchors.fill: parent
+                        visible: game.menu
+                        color: Qt.rgba(0, 0, 0, 0.62)
+                        Column {
+                            anchors.centerIn: parent
+                            width: parent.width - 16
+                            spacing: 6
+                            Repeater {
+                                model: game.actions
+                                Pressable {
+                                    id: act
+                                    required property var modelData
+                                    width: parent.width
+                                    implicitHeight: 34
+                                    color: Theme.surfaceContainerHighest
+                                    restRadius: Theme.cornerFull
+                                    onClicked: root.gameDo(game.modelData, modelData.id)
+                                    Row {
+                                        anchors.centerIn: parent
+                                        spacing: 6
+                                        MIcon { anchors.verticalCenter: parent.verticalCenter; icon: act.modelData.icon; size: 16; color: Theme.ink }
+                                        Label {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: act.modelData.label
+                                            font.pixelSize: Theme.textLabelS
+                                            font.weight: Font.DemiBold
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 Label {
+                    id: gameTitle
                     anchors.top: poster.bottom
                     anchors.topMargin: 8
+                    elide: Text.ElideRight
                     x: 8
                     width: parent.width - 16
                     horizontalAlignment: Text.AlignHCenter
@@ -617,6 +680,16 @@ true`]
                     font.pixelSize: Theme.textLabel
                     font.weight: game.on ? Font.Bold : Font.Medium
                     color: game.on ? Theme.ink : Theme.inkMuted
+                }
+                Label {
+                    visible: game.modelData.kind === "steam"
+                    anchors.top: gameTitle.bottom
+                    x: 8
+                    width: parent.width - 16
+                    horizontalAlignment: Text.AlignHCenter
+                    text: root.played(game.modelData.last)
+                    font.pixelSize: Theme.textLabelS
+                    color: Theme.inkMuted
                 }
             }
 
