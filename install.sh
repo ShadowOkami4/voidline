@@ -184,6 +184,16 @@ if command -v Hyprland >/dev/null || command -v hyprland >/dev/null; then
             systemctl --user try-restart xdg-desktop-portal-hyprland.service >/dev/null 2>&1 || true
             say "Screen sharing now asks through Voidline ($xdph)"
         fi
+        # Remote control (RustDesk and others) needs a RemoteDesktop portal,
+        # which the Hyprland one does not have. With luminous installed, it
+        # takes screen sharing and remote control; a choice you made is kept.
+        portals=$config/xdg-desktop-portal/hyprland-portals.conf
+        if [[ -f /usr/share/xdg-desktop-portal/portals/luminous.portal && ! -f $portals ]]; then
+            mkdir -p "$(dirname "$portals")"
+            printf '# Added by Voidline: remote control (RustDesk) through luminous.\n[preferred]\ndefault=hyprland;gtk\norg.freedesktop.impl.portal.ScreenCast=luminous\norg.freedesktop.impl.portal.RemoteDesktop=luminous\norg.freedesktop.impl.portal.Clipboard=luminous\n' > "$portals"
+            systemctl --user try-restart xdg-desktop-portal.service >/dev/null 2>&1 || true
+            say "Remote control now works through xdg-desktop-portal-luminous ($portals)"
+        fi
     else
         warn "Hyprland found but $hypr_main does not exist (Voidline needs the Lua config, Hyprland 0.55+). Start Hyprland once, then re-run."
     fi
