@@ -14,6 +14,9 @@ Rectangle {
     property string title: ""
     property string description: ""
     property bool clickable: false
+    property string appIcon: ""     // show an app icon instead (with appName as fallback letter)
+    property string appName: ""
+    property bool dimmed: false
     default property alias control: slot.data
     property alias extra: below.data
     signal clicked()
@@ -67,6 +70,15 @@ Rectangle {
         RowLayout {
             Layout.fillWidth: true
             spacing: 16
+
+            // An app's own icon instead of the shaped symbol.
+            AppIcon {
+                visible: root.appIcon.length > 0 || root.appName.length > 0
+                size: 42
+                icon: root.appIcon
+                name: root.appName
+                opacity: root.dimmed ? 0.45 : 1
+            }
 
             Item {
                 visible: root.icon.length > 0
