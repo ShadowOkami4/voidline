@@ -115,9 +115,16 @@ QtObject {
             if (event.name.startsWith("monitoradded") || event.name.startsWith("monitorremoved")) { root.refreshLater.restart(); root.lookLater.restart() }
             else if (/^(moveworkspace|createworkspace|destroyworkspace|configreloaded)/.test(event.name)) root.lookLater.restart()
             // "screencast>>1,0": an app started (1) or stopped (0) capturing.
-            else if (event.name === "screencast") root.sharing = String(event.data).split(",")[0] === "1"
+            // Some capture one frame at a time (luminous, for remote control), which
+            // is a start and a stop for every frame: it only counts as stopped
+            // once no frame came for a moment, so the sign in the bar stays still.
+            else if (event.name === "screencast") {
+                if (String(event.data).split(",")[0] === "1") { root.sharing = true; root.shareEnded.stop() }
+                else root.shareEnded.restart()
+            }
         }
     }
+    property Timer shareEnded: Timer { interval: 2000; onTriggered: root.sharing = false }
     property Process monitors: Process {
         // "all" also lists screens that mirror another one.
         command: ["hyprctl", "-j", "monitors", "all"]
