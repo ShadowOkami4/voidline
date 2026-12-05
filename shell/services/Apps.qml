@@ -96,6 +96,9 @@ Singleton {
     readonly property var appEnv: [
         "ELECTRON_OZONE_PLATFORM_HINT=" + (Quickshell.env("ELECTRON_OZONE_PLATFORM_HINT") || "auto")
     ].concat(Compositor.name === "hyprland" ? ["STEAM_FORCE_DESKTOPUI_SCALING=" + WmConfig.appScale] : [])
+        // The pointer picked in Settings, also for apps that only read it at start.
+        .concat(Appearance.cursorTheme.length > 0 && Appearance.cursorTheme !== "default"
+            ? ["XCURSOR_THEME=" + Appearance.cursorTheme, "XCURSOR_SIZE=" + Appearance.cursorSize] : [])
 
     // The terminal chosen in Settings > Default apps, in the home folder.
     function openTerminal() {
