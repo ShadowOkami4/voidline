@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Builds the Voidline icon theme.
 
-Voidline draws the icons you see most in a file manager itself: folders, the
-special folders (Downloads, Music, ...), drives, the bin and the common file
-types. Everything else (app icons and the long tail) comes from the themes it
-inherits: Papirus-Dark, then Adwaita.
+Voidline draws the icons you see most itself: folders, the special folders
+(Downloads, Music, ...), drives, the bin, the common file types, and about
+200 common Linux apps (apps.py) under all the names they go by. Everything
+else (the long tail) comes from the themes it inherits: Papirus-Dark, then
+Adwaita.
 
 The icons are written as SVG text, so this needs nothing but Python:
 
@@ -153,8 +154,12 @@ MIMES = {
     "package-x-generic": (sheet("download", BACK), ["application-zip", "application-x-tar", "application-x-compressed-tar", "application-x-7z-compressed", "application-gzip", "application-x-archive"]),
     "application-pdf": (sheet("documents", RED), ["application-x-pdf", "gnome-mime-application-pdf"]),
 }
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from apps import APPS as APP_TILES  # noqa: E402
+
 APPS = {
     "voidline-settings": (settings(), ["voidline"]),
+    **APP_TILES,
 }
 GROUPS = (("places", "Places", PLACES), ("devices", "Devices", DEVICES), ("mimetypes", "MimeTypes", MIMES), ("apps", "Applications", APPS))
 

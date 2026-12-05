@@ -51,6 +51,13 @@ fi
 # a notification and nobody is there to take it) would keep them all.
 for other in dunst mako swaync; do pkill -x "$other" 2>/dev/null; done
 
+# The shell's own app icons (launcher, dock, taskbar) come from the icon theme
+# picked in Settings > Apps & startup, the same one apps use. Qt would
+# otherwise only look in "hicolor", where each app's own logo sits.
+icons=$(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null | tr -d "'")
+[ -n "$icons" ] && [ "$icons" != "Adwaita" ] || icons=Voidline
+[ -n "${QS_ICON_THEME:-}" ] || export QS_ICON_THEME="$icons"
+
 export VOIDLINE_UI_SCALE="$scale"
 export QT_SCALE_FACTOR="$scale"
 # Quickshell's allocator (jemalloc) keeps a separate pool per CPU core and holds

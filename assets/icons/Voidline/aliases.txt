@@ -24,3 +24,189 @@ scalable/mimetypes text-x-script.svg application-x-shellscript.svg text-x-python
 scalable/mimetypes package-x-generic.svg application-zip.svg application-x-tar.svg application-x-compressed-tar.svg application-x-7z-compressed.svg application-gzip.svg application-x-archive.svg
 scalable/mimetypes application-pdf.svg application-x-pdf.svg gnome-mime-application-pdf.svg
 scalable/apps voidline-settings.svg voidline.svg
+scalable/apps firefox.svg org.mozilla.firefox.svg firefox-esr.svg firefox-developer-edition.svg firefox-nightly.svg
+scalable/apps chromium.svg chromium-browser.svg org.chromium.Chromium.svg ungoogled-chromium.svg io.github.ungoogled_software.ungoogled_chromium.svg
+scalable/apps google-chrome.svg com.google.Chrome.svg google-chrome-stable.svg google-chrome-unstable.svg
+scalable/apps brave-browser.svg com.brave.Browser.svg brave.svg brave-desktop.svg
+scalable/apps vivaldi.svg com.vivaldi.Vivaldi.svg vivaldi-stable.svg
+scalable/apps librewolf.svg io.gitlab.librewolf-community.svg
+scalable/apps zen-browser.svg app.zen_browser.zen.svg
+scalable/apps microsoft-edge.svg com.microsoft.Edge.svg microsoft-edge-stable.svg
+scalable/apps epiphany.svg org.gnome.Epiphany.svg
+scalable/apps falkon.svg org.kde.falkon.svg
+scalable/apps qutebrowser.svg org.qutebrowser.qutebrowser.svg
+scalable/apps web-browser.svg internet-web-browser.svg preferences-web-browser-shortcuts.svg
+scalable/apps tor-browser.svg torbrowser.svg org.torproject.torbrowser-launcher.svg torbrowser-launcher.svg
+scalable/apps discord.svg com.discordapp.Discord.svg discord-canary.svg discord-ptb.svg webcord.svg io.github.spacingbat3.webcord.svg
+scalable/apps vesktop.svg dev.vencord.Vesktop.svg armcord.svg xyz.armcord.ArmCord.svg
+scalable/apps telegram.svg org.telegram.desktop.svg telegram-desktop.svg telegramdesktop.svg
+scalable/apps signal-desktop.svg org.signal.Signal.svg signal.svg
+scalable/apps thunderbird.svg org.mozilla.Thunderbird.svg net.thunderbird.Thunderbird.svg thunderbird-beta.svg
+scalable/apps evolution.svg org.gnome.Evolution.svg
+scalable/apps geary.svg org.gnome.Geary.svg
+scalable/apps mail-client.svg internet-mail.svg kmail.svg org.kde.kmail2.svg mailspring.svg com.getmailspring.Mailspring.svg
+scalable/apps slack.svg com.slack.Slack.svg
+scalable/apps element-desktop.svg im.riot.Riot.svg element.svg io.element.Element.svg
+scalable/apps zoom.svg us.zoom.Zoom.svg Zoom.svg
+scalable/apps teams-for-linux.svg com.github.IsmaelMartinez.teams_for_linux.svg teams.svg microsoft-teams.svg
+scalable/apps skype.svg com.skype.Client.svg skypeforlinux.svg
+scalable/apps whatsapp.svg whatsapp-for-linux.svg com.github.eneshecan.WhatsAppForLinux.svg io.github.mimbrero.WhatsAppDesktop.svg zapzap.svg com.rtosta.zapzap.svg
+scalable/apps rustdesk.svg com.rustdesk.RustDesk.svg
+scalable/apps anydesk.svg com.anydesk.Anydesk.svg
+scalable/apps remmina.svg org.remmina.Remmina.svg
+scalable/apps vlc.svg org.videolan.VLC.svg vlc-qt.svg
+scalable/apps mpv.svg io.mpv.Mpv.svg
+scalable/apps celluloid.svg io.github.celluloid_player.Celluloid.svg
+scalable/apps totem.svg org.gnome.Totem.svg video-player.svg multimedia-video-player.svg
+scalable/apps haruna.svg org.kde.haruna.svg
+scalable/apps kodi.svg tv.kodi.Kodi.svg
+scalable/apps stremio.svg com.stremio.Stremio.svg
+scalable/apps spotify.svg com.spotify.Client.svg spotify-client.svg spotify-launcher.svg spotify-qt.svg
+scalable/apps rhythmbox.svg org.gnome.Rhythmbox3.svg org.gnome.Rhythmbox.svg
+scalable/apps elisa.svg org.kde.elisa.svg
+scalable/apps lollypop.svg org.gnome.Lollypop.svg
+scalable/apps strawberry.svg org.strawberrymusicplayer.strawberry.svg
+scalable/apps amberol.svg io.bassi.Amberol.svg
+scalable/apps audio-player.svg multimedia-audio-player.svg
+scalable/apps obs.svg com.obsproject.Studio.svg obs-studio.svg
+scalable/apps audacity.svg org.audacityteam.Audacity.svg
+scalable/apps ardour.svg ardour8.svg ardour7.svg
+scalable/apps kdenlive.svg org.kde.kdenlive.svg
+scalable/apps shotcut.svg org.shotcut.Shotcut.svg
+scalable/apps openshot-qt.svg org.openshot.OpenShot.svg openshot.svg
+scalable/apps davinci-resolve.svg resolve.svg DaVinci Resolve.svg
+scalable/apps handbrake.svg fr.handbrake.ghb.svg ghb.svg
+scalable/apps easyeffects.svg com.github.wwmm.easyeffects.svg
+scalable/apps pavucontrol.svg org.pulseaudio.pavucontrol.svg multimedia-volume-control.svg pwvucontrol.svg com.saivert.pwvucontrol.svg
+scalable/apps helvum.svg org.pipewire.Helvum.svg qpwgraph.svg org.rncbc.qpwgraph.svg
+scalable/apps qv4l2.svg qvidcap.svg
+scalable/apps cheese.svg org.gnome.Cheese.svg org.gnome.Snapshot.svg kamoso.svg org.kde.kamoso.svg camera-app.svg accessories-camera.svg
+scalable/apps gimp.svg org.gimp.GIMP.svg gimp-2.10.svg gimp-3.0.svg
+scalable/apps inkscape.svg org.inkscape.Inkscape.svg
+scalable/apps krita.svg org.kde.krita.svg
+scalable/apps blender.svg org.blender.Blender.svg
+scalable/apps darktable.svg org.darktable.Darktable.svg
+scalable/apps rawtherapee.svg com.rawtherapee.RawTherapee.svg
+scalable/apps digikam.svg org.kde.digikam.svg
+scalable/apps kolourpaint.svg org.kde.kolourpaint.svg
+scalable/apps pinta.svg com.github.PintaProject.Pinta.svg
+scalable/apps drawing.svg com.github.maoschanz.drawing.svg
+scalable/apps mypaint.svg org.mypaint.MyPaint.svg
+scalable/apps eog.svg org.gnome.eog.svg org.gnome.Loupe.svg loupe.svg image-viewer.svg multimedia-photo-viewer.svg imv.svg feh.svg ristretto.svg org.xfce.ristretto.svg nomacs.svg org.nomacs.ImageLounge.svg qimgv.svg
+scalable/apps gwenview.svg org.kde.gwenview.svg
+scalable/apps shotwell.svg org.gnome.Shotwell.svg
+scalable/apps color-picker.svg nl.hjdskes.gcolor3.svg gcolor3.svg com.github.finefindus.eyedropper.svg eyedropper.svg hyprpicker.svg
+scalable/apps libreoffice-startcenter.svg libreoffice.svg org.libreoffice.LibreOffice.svg libreoffice-main.svg libreoffice-fresh.svg libreoffice-still.svg
+scalable/apps libreoffice-writer.svg org.libreoffice.LibreOffice.writer.svg libreoffice-oasis-text.svg x-office-document-app.svg
+scalable/apps libreoffice-calc.svg org.libreoffice.LibreOffice.calc.svg libreoffice-oasis-spreadsheet.svg
+scalable/apps libreoffice-impress.svg org.libreoffice.LibreOffice.impress.svg libreoffice-oasis-presentation.svg
+scalable/apps libreoffice-draw.svg org.libreoffice.LibreOffice.draw.svg libreoffice-oasis-drawing.svg
+scalable/apps libreoffice-base.svg org.libreoffice.LibreOffice.base.svg libreoffice-oasis-database.svg
+scalable/apps libreoffice-math.svg org.libreoffice.LibreOffice.math.svg libreoffice-oasis-formula.svg
+scalable/apps onlyoffice-desktopeditors.svg org.onlyoffice.desktopeditors.svg onlyoffice.svg
+scalable/apps wps-office2019-kprometheus.svg wps-office.svg com.wps.Office.svg
+scalable/apps okular.svg org.kde.okular.svg
+scalable/apps evince.svg org.gnome.Evince.svg org.gnome.Papers.svg atril.svg xreader.svg document-viewer.svg zathura.svg org.pwmt.zathura.svg qpdfview.svg pdfarranger.svg com.github.jeromerobert.pdfarranger.svg
+scalable/apps xournalpp.svg com.github.xournalpp.xournalpp.svg xournal.svg
+scalable/apps rnote.svg com.github.flxzt.rnote.svg
+scalable/apps obsidian.svg md.obsidian.Obsidian.svg
+scalable/apps joplin.svg net.cozic.joplin_desktop.svg joplin-desktop.svg
+scalable/apps logseq.svg com.logseq.Logseq.svg
+scalable/apps notion-app.svg notion-app-enhanced.svg notion.svg
+scalable/apps anki.svg net.ankiweb.Anki.svg
+scalable/apps calibre-gui.svg com.calibre_ebook.calibre.svg calibre-ebook-viewer.svg foliate.svg com.github.johnfactotum.Foliate.svg
+scalable/apps simple-scan.svg org.gnome.SimpleScan.svg skanlite.svg org.kde.skanlite.svg skanpage.svg org.kde.skanpage.svg xsane.svg
+scalable/apps code.svg visual-studio-code.svg vscode.svg com.visualstudio.code.svg code-oss.svg code-insiders.svg visual-studio-code-insiders.svg
+scalable/apps vscodium.svg com.vscodium.codium.svg codium.svg
+scalable/apps cursor.svg cursor-ai.svg
+scalable/apps zed.svg dev.zed.Zed.svg zed-editor.svg zed-preview.svg
+scalable/apps sublime-text.svg sublime_text.svg com.sublimetext.three.svg sublime-text-4.svg
+scalable/apps nvim.svg neovim.svg io.neovim.nvim.svg
+scalable/apps gvim.svg vim.svg
+scalable/apps emacs.svg org.gnu.emacs.svg emacs-gtk.svg emacs29.svg emacs30.svg
+scalable/apps jetbrains-idea.svg intellij-idea-community-edition.svg com.jetbrains.IntelliJ-IDEA-Community.svg com.jetbrains.IntelliJ-IDEA-Ultimate.svg jetbrains-idea-ce.svg
+scalable/apps pycharm.svg com.jetbrains.PyCharm-Community.svg pycharm-community.svg jetbrains-pycharm-ce.svg jetbrains-pycharm.svg
+scalable/apps android-studio.svg com.google.AndroidStudio.svg
+scalable/apps github-desktop.svg io.github.shiftey.Desktop.svg
+scalable/apps gitg.svg org.gnome.gitg.svg gitkraken.svg com.axosoft.GitKraken.svg git-cola.svg
+scalable/apps meld.svg org.gnome.Meld.svg kompare.svg org.kde.kompare.svg
+scalable/apps kate.svg org.kde.kate.svg kwrite.svg org.kde.kwrite.svg
+scalable/apps gedit.svg org.gnome.gedit.svg org.gnome.TextEditor.svg gnome-text-editor.svg mousepad.svg org.xfce.mousepad.svg featherpad.svg xed.svg pluma.svg accessories-text-editor.svg text-editor.svg
+scalable/apps virt-manager.svg org.virt_manager.virt-manager.svg virtualbox.svg org.virtualbox.VirtualBox.svg VirtualBox.svg org.gnome.Boxes.svg gnome-boxes.svg vmware-workstation.svg quickemu.svg quickgui.svg
+scalable/apps dbeaver.svg io.dbeaver.DBeaverCommunity.svg dbeaver-ce.svg
+scalable/apps postman.svg com.getpostman.Postman.svg
+scalable/apps insomnia.svg rest.insomnia.Insomnia.svg
+scalable/apps godot.svg org.godotengine.Godot.svg godot4.svg
+scalable/apps cmake-gui.svg CMakeSetup.svg
+scalable/apps alacritty.svg Alacritty.svg org.alacritty.Alacritty.svg
+scalable/apps foot.svg org.codeberg.dnkl.foot.svg
+scalable/apps wezterm.svg org.wezfurlong.wezterm.svg
+scalable/apps com.mitchellh.ghostty.svg ghostty.svg
+scalable/apps konsole.svg org.kde.konsole.svg yakuake.svg org.kde.yakuake.svg
+scalable/apps org.gnome.Terminal.svg gnome-terminal.svg org.gnome.Console.svg org.gnome.Ptyxis.svg ptyxis.svg kgx.svg terminator.svg tilix.svg com.gexperts.Tilix.svg xfce4-terminal.svg org.xfce.terminal.svg xterm.svg urxvt.svg utilities-terminal.svg blackbox.svg com.raggesilver.BlackBox.svg
+scalable/apps org.gnome.Nautilus.svg nautilus.svg system-file-manager.svg file-manager.svg folder-manager.svg
+scalable/apps org.kde.dolphin.svg dolphin.svg system-file-manager-dolphin.svg
+scalable/apps thunar.svg Thunar.svg org.xfce.thunar.svg
+scalable/apps nemo.svg nemo-app.svg
+scalable/apps pcmanfm.svg pcmanfm-qt.svg caja.svg spacefm.svg doublecmd.svg krusader.svg org.kde.krusader.svg
+scalable/apps org.gnome.FileRoller.svg file-roller.svg ark.svg org.kde.ark.svg engrampa.svg xarchiver.svg peazip.svg io.github.peazip.PeaZip.svg utilities-file-archiver.svg
+scalable/apps baobab.svg org.gnome.baobab.svg filelight.svg org.kde.filelight.svg qdirstat.svg disk-usage-analyzer.svg
+scalable/apps htop.svg btop.svg btop++.svg nvtop.svg glances.svg
+scalable/apps org.gnome.SystemMonitor.svg gnome-system-monitor.svg utilities-system-monitor.svg plasma-systemmonitor.svg org.kde.plasma-systemmonitor.svg ksysguard.svg missioncenter.svg io.missioncenter.MissionCenter.svg net.nokyan.Resources.svg xfce4-taskmanager.svg lxtask.svg qps.svg
+scalable/apps gparted.svg org.gnome.DiskUtility.svg gnome-disks.svg partitionmanager.svg org.kde.partitionmanager.svg drive-harddisk-app.svg
+scalable/apps timeshift.svg timeshift-gtk.svg org.gnome.DejaDup.svg deja-dup.svg pika-backup.svg org.gnome.World.PikaBackup.svg vorta.svg com.borgbase.Vorta.svg snapper-gui.svg
+scalable/apps org.gnome.Software.svg gnome-software.svg system-software-install.svg system-software-update.svg software-store.svg plasmadiscover.svg org.kde.discover.svg pamac.svg pamac-manager.svg pamac-updater.svg octopi.svg bauh.svg io.github.flattool.Warehouse.svg warehouse.svg softwarecenter.svg get-hot-new-stuff.svg
+scalable/apps com.github.tchx84.Flatseal.svg flatseal.svg
+scalable/apps preferences-system.svg applications-system.svg systemsettings.svg org.kde.systemsettings.svg gnome-control-center.svg org.gnome.Settings.svg xfce4-settings-manager.svg lxqt-config.svg preferences-desktop.svg gnome-tweaks.svg org.gnome.tweaks.svg dconf-editor.svg ca.desrt.dconf-editor.svg nwg-look.svg qt5ct.svg qt6ct.svg kvantum.svg kvantummanager.svg lxappearance.svg
+scalable/apps preferences-system-network.svg nm-connection-editor.svg preferences-system-network-connection.svg network-manager.svg nm-applet.svg networkmanager.svg preferences-system-network-proxy.svg
+scalable/apps blueman.svg blueman-manager.svg preferences-system-bluetooth.svg blueberry.svg bluedevil.svg overskride.svg io.github.kaii_lb.Overskride.svg
+scalable/apps printer.svg system-config-printer.svg cups.svg printer-network.svg org.gnome.Settings-printers.svg print-manager.svg
+scalable/apps nvidia-settings.svg corectrl.svg org.corectrl.CoreCtrl.svg lact.svg io.github.ilya_zlobintsev.LACT.svg hwloc.svg cpu-x.svg io.github.thetumultuousunicornofdarkness.cpu-x.svg hardinfo.svg hardinfo2.svg kinfocenter.svg org.kde.kinfocenter.svg hwinfo.svg
+scalable/apps openrgb.svg org.openrgb.OpenRGB.svg coolercontrol.svg org.coolercontrol.CoolerControl.svg fancontrol.svg
+scalable/apps tuned.svg tuned-gui.svg power-profiles.svg power-statistics.svg org.gnome.PowerStats.svg gnome-power-statistics.svg auto-cpufreq.svg tlpui.svg com.github.d4nj1.tlpui.svg
+scalable/apps seahorse.svg org.gnome.seahorse.Application.svg kwalletmanager.svg kwalletmanager5.svg org.kde.kwalletmanager.svg kleopatra.svg org.kde.kleopatra.svg dialog-password.svg pinentry.svg password-manager.svg gcr-prompter.svg
+scalable/apps keepassxc.svg org.keepassxc.KeePassXC.svg keepass.svg keepass2.svg
+scalable/apps bitwarden.svg com.bitwarden.desktop.svg bitwarden-desktop.svg
+scalable/apps proton-pass.svg me.proton.Pass.svg proton-vpn.svg protonvpn.svg com.protonvpn.www.svg protonvpn-app.svg proton-mail.svg me.proton.Mail.svg
+scalable/apps 1password.svg com.1password.1Password.svg
+scalable/apps nextcloud.svg com.nextcloud.desktopclient.nextcloud.svg Nextcloud.svg
+scalable/apps syncthing.svg syncthing-gtk.svg syncthingtray.svg me.kozec.syncthingtk.svg io.github.martchus.syncthingtray.svg
+scalable/apps dropbox.svg com.dropbox.Client.svg
+scalable/apps megasync.svg nz.mega.MEGAsync.svg
+scalable/apps kdeconnect.svg org.kde.kdeconnect.app.svg kdeconnect-app.svg kdeconnect-indicator.svg org.kde.kdeconnect.svg gsconnect.svg valent.svg ca.andyholmes.Valent.svg
+scalable/apps localsend.svg org.localsend.localsend_app.svg localsend_app.svg app.drey.Warp.svg com.github.blackhole89.warpinator.svg warpinator.svg org.x.Warpinator.svg
+scalable/apps qbittorrent.svg org.qbittorrent.qBittorrent.svg transmission.svg transmission-gtk.svg transmission-qt.svg com.transmissionbt.Transmission.svg deluge.svg org.deluge_torrent.deluge.svg fragments.svg de.haeckerfelix.Fragments.svg ktorrent.svg org.kde.ktorrent.svg motrix.svg persepolis.svg
+scalable/apps gnome-calculator.svg org.gnome.Calculator.svg kcalc.svg org.kde.kcalc.svg qalculate-gtk.svg qalculate.svg io.github.Qalculate.svg galculator.svg accessories-calculator.svg speedcrunch.svg
+scalable/apps org.gnome.Calendar.svg gnome-calendar.svg korganizer.svg org.kde.korganizer.svg merkuro-calendar.svg office-calendar.svg evolution-calendar.svg
+scalable/apps org.gnome.clocks.svg gnome-clocks.svg kclock.svg org.kde.kclock.svg alarm-clock.svg preferences-system-time.svg time-admin.svg
+scalable/apps org.gnome.Weather.svg gnome-weather.svg kweather.svg org.kde.kweather.svg com.gitlab.bitseater.meteo.svg
+scalable/apps org.gnome.Maps.svg gnome-maps.svg marble.svg org.kde.marble.svg map-globe.svg
+scalable/apps org.gnome.Contacts.svg gnome-contacts.svg kaddressbook.svg org.kde.kaddressbook.svg x-office-address-book.svg
+scalable/apps font-manager.svg org.gnome.font-viewer.svg gnome-font-viewer.svg org.gnome.FontManager.svg fontmatrix.svg kfontview.svg org.gnome.Characters.svg gnome-characters.svg kcharselect.svg org.kde.kcharselect.svg gucharmap.svg accessories-character-map.svg
+scalable/apps flameshot.svg org.flameshot.Flameshot.svg spectacle.svg org.kde.spectacle.svg gnome-screenshot.svg org.gnome.Screenshot.svg ksnip.svg org.ksnip.ksnip.svg swappy.svg satty.svg com.gabm.satty.svg accessories-screenshot.svg applets-screenshooter.svg kooha.svg io.github.seadve.Kooha.svg com.uploadedlobster.peek.svg gpu-screen-recorder.svg com.dec05eba.gpu_screen_recorder.svg simplescreenrecorder.svg
+scalable/apps orca.svg preferences-desktop-accessibility.svg onboard.svg org.gnome.Orca.svg
+scalable/apps help-browser.svg yelp.svg org.gnome.Yelp.svg khelpcenter.svg org.kde.khelpcenter.svg
+scalable/apps org.gnome.Logs.svg gnome-logs.svg ksystemlog.svg org.kde.ksystemlog.svg catfish.svg org.xfce.catfish.svg fsearch.svg io.github.cboxdoerfer.FSearch.svg recoll.svg
+scalable/apps lock-screen.svg system-lock-screen.svg xscreensaver.svg light-locker.svg hyprlock.svg swaylock.svg
+scalable/apps nwg-displays.svg wdisplays.svg arandr.svg kanshi.svg preferences-desktop-display.svg
+scalable/apps steam.svg com.valvesoftware.Steam.svg steam-native.svg steam-runtime.svg steamlink.svg com.valvesoftware.SteamLink.svg
+scalable/apps lutris.svg net.lutris.Lutris.svg
+scalable/apps heroic.svg com.heroicgameslauncher.hgl.svg heroic-games-launcher.svg
+scalable/apps bottles.svg com.usebottles.bottles.svg
+scalable/apps wine.svg wine-winecfg.svg winecfg.svg winetricks.svg protontricks.svg com.github.Matoking.protontricks.svg q4wine.svg
+scalable/apps net.davidotek.pupgui2.svg protonup-qt.svg protonplus.svg com.vysp3r.ProtonPlus.svg
+scalable/apps org.prismlauncher.PrismLauncher.svg prismlauncher.svg minecraft-launcher.svg com.mojang.Minecraft.svg multimc.svg org.polymc.PolyMC.svg atlauncher.svg modrinth-app.svg com.modrinth.ModrinthApp.svg
+scalable/apps retroarch.svg org.libretro.RetroArch.svg
+scalable/apps dolphin-emu.svg org.DolphinEmu.dolphin-emu.svg
+scalable/apps pcsx2.svg net.pcsx2.PCSX2.svg PCSX2.svg rpcs3.svg net.rpcs3.RPCS3.svg ppsspp.svg org.ppsspp.PPSSPP.svg duckstation.svg org.duckstation.DuckStation.svg
+scalable/apps ryujinx.svg org.ryujinx.Ryujinx.svg yuzu.svg suyu.svg citra.svg melonDS.svg net.kuribo64.melonDS.svg cemu.svg info.cemu.Cemu.svg xemu.svg app.xemu.xemu.svg mgba.svg io.mgba.mGBA.svg dosbox.svg dosbox-staging.svg scummvm.svg org.scummvm.ScummVM.svg
+scalable/apps itch.svg io.itch.itch.svg
+scalable/apps gamehub.svg com.github.tkashkin.gamehub.svg cartridges.svg page.kramo.Cartridges.svg playnite.svg minigalaxy.svg io.github.sharkwouter.Minigalaxy.svg gamemode.svg mangohud.svg goverlay.svg io.github.benjamimgois.goverlay.svg gamescope.svg
+scalable/apps opentabletdriver.svg otd.svg otd-gui.svg net.opentabletdriver.OpenTabletDriver.svg wacom.svg kcm_wacomtablet.svg xp-pen.svg pentablet.svg huion.svg huiontablet.svg
+scalable/apps com.core447.StreamController.svg streamcontroller.svg streamdeck.svg com.elgato.StreamDeck.svg streamdeck-ui.svg boatswain.svg com.feaneron.Boatswain.svg
+scalable/apps piper.svg org.freedesktop.Piper.svg solaar.svg oversteer.svg org.berarma.Oversteer.svg
+scalable/apps input-keyboard.svg preferences-desktop-keyboard.svg keymapp.svg input-remapper.svg input-remapper-gtk.svg
+scalable/apps wireshark.svg org.wireshark.Wireshark.svg
+scalable/apps nmap.svg zenmap.svg
+scalable/apps ventoy.svg ventoygui.svg balena-etcher.svg balenaEtcher.svg io.gitlab.adhami3310.Impression.svg usb-creator-gtk.svg fedora-media-writer.svg org.fedoraproject.MediaWriter.svg
+scalable/apps gnome-tweaks-wrench.svg utilities-system-tools.svg
