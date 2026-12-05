@@ -216,7 +216,6 @@ Singleton {
             for (const e of Config.displayProfiles) {
                 try { const p = JSON.parse(e); if (p.key === key) { found = p; break } } catch (err) {}
             }
-            console.info("displays: set", key, found ? "known " + JSON.stringify(found.places) : "new", "had", JSON.stringify(Config.displayPlaces))
             root.profileSet = key
             if (found) {
                 // Back at a known set of screens: bring its setup back, with
@@ -251,17 +250,15 @@ Singleton {
         property int tries: 0
         property bool looked: false
         onTriggered: {
-            if (!root.placesReady || root.screenSet !== root.profileSet) { if (++tries < 6) restart(); else console.info("displays: gave up waiting", root.placesReady, root.screenSet, "/", root.profileSet); return }
+            if (!root.placesReady || root.screenSet !== root.profileSet) { if (++tries < 6) restart(); return }
             // A fresh look first: the places just applied must be the ones read.
             if (!looked) { looked = true; Compositor.refreshOutputs(); restart(); return }
             looked = false
             tries = 0
             const on = Compositor.outputs.filter(o => !o.disabled && !o.mirror && o.w > 1)
-            console.info("displays: check", on.map(o => o.name + "@" + o.x + "," + o.y).join(" "), "saved", JSON.stringify(Config.displayPlaces))
             if (on.length < 2) return
             if (on.every(o => typeof root.places[o.name] === "object")) {
                 const off = on.some(o => root.places[o.name].x !== o.x || root.places[o.name].y !== o.y)
-                if (off) console.info("displays: applying saved places again")
                 if (off && root.wm === "hyprland") placeNow.restart()
                 return
             }
@@ -286,11 +283,7 @@ Singleton {
     Timer {
         id: placeNow
         interval: 200
-        onTriggered: {
-            console.info("displays: apply", root.hyprMonitors.split("\n").filter(l => l.startsWith("hl.monitor"))
-                .map(l => (l.match(/output = "([^"]+)".*position = "([^"]+)"/) || []).slice(1).join("@")).join(" "))
-            Quickshell.execDetached(["hyprctl", "eval", root.hyprMonitors.split("\n").join(" ")])
-        }
+        onTriggered: Quickshell.execDetached(["hyprctl", "eval", root.hyprMonitors.split("\n").join(" ")])
     }
 
     // What is in the file: read once at start, so an unchanged config costs
