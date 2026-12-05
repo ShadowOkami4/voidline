@@ -358,8 +358,15 @@ ColumnLayout {
                 icon: "lan"
                 hue: 4
                 lobes: 4
-                title: modelData.name
-                description: modelData.connected ? Lang.t("Connected") : Lang.t("Not connected")
+                // "enp100s0f3u1c2" means little to anyone: say what it is,
+                // and keep the name for those who need it.
+                readonly property bool usb: /^en.*u\d/.test(modelData.name)
+                readonly property bool main: page.link.dev === modelData.name
+                title: (usb ? Lang.t("Ethernet (USB adapter)") : Lang.t("Ethernet"))
+                description: (modelData.connected ? Lang.t("Connected") : Lang.t("Not connected"))
+                    + (main && page.link.ip ? "  ·  " + page.link.ip : "")
+                    + (main && Number(page.link.speed) > 0 ? "  ·  " + (Number(page.link.speed) >= 1000 ? Number(page.link.speed) / 1000 + " Gbit/s" : page.link.speed + " Mbit/s") : "")
+                    + "  ·  " + modelData.name
             }
         }
     }

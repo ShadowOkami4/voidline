@@ -1,5 +1,6 @@
 import Quickshell
 import Quickshell.Io
+import Quickshell.Widgets
 import QtQuick
 import QtQuick.Layouts
 import qs.core
@@ -31,7 +32,7 @@ ColumnLayout {
     Process {
         id: read
         running: true
-        command: ["sh", "-c", "echo \"user=$USER\"; echo \"name=$(getent passwd \"$USER\" | cut -d: -f5 | cut -d, -f1)\"; echo \"host=$(cat /etc/hostname 2>/dev/null)\"; echo \"admin=$(id -nG | tr ' ' '\\n' | grep -cx wheel)\"; echo \"lang=$(localectl status 2>/dev/null | sed -n 's/.*LANG=//p' | head -n 1)\"; echo \"printers=$(command -v system-config-printer >/dev/null && echo yes)\"; echo \"scanapp=$(command -v simple-scan >/dev/null && echo yes)\"; echo \"cups=$(systemctl is-active cups.service cups.socket 2>/dev/null | grep -c '^active')\"; locale -a 2>/dev/null | grep -i 'utf' | sed 's/^/locale=/'"]
+        command: ["sh", "-c", "echo \"user=$USER\"; echo \"name=$(getent passwd \"$USER\" | cut -d: -f5 | cut -d, -f1)\"; echo \"host=$(cat /etc/hostname 2>/dev/null)\"; p=$(busctl --system get-property org.freedesktop.Accounts /org/freedesktop/Accounts/User$(id -u) org.freedesktop.Accounts.User IconFile 2>/dev/null | cut -d'\"' -f2); [ -f \"$p\" ] && echo \"picture=$p\"; [ -f \"$HOME/.face\" ] && echo \"face=$HOME/.face\"; echo \"admin=$(id -nG | tr ' ' '\\n' | grep -cx wheel)\"; echo \"lang=$(localectl status 2>/dev/null | sed -n 's/.*LANG=//p' | head -n 1)\"; echo \"printers=$(command -v system-config-printer >/dev/null && echo yes)\"; echo \"scanapp=$(command -v simple-scan >/dev/null && echo yes)\"; echo \"cups=$(systemctl is-active cups.service cups.socket 2>/dev/null | grep -c '^active')\"; locale -a 2>/dev/null | grep -i 'utf' | sed 's/^/locale=/'"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const out = {}, list = []
@@ -43,6 +44,9 @@ ColumnLayout {
                     else out[k] = v
                 }
                 page.facts = out
+                // A new picture under the same name must be read again.
+                face.source = ""
+                face.source = Qt.binding(() => page.picture.length > 0 ? "file://" + page.picture : "")
                 page.locales = list.filter(l => !l.startsWith("C.") && !l.startsWith("POSIX"))
             }
         }
@@ -61,7 +65,8 @@ ColumnLayout {
                     const m = line.match(/^device `[^']*' is an? (.+)$/)
                     if (m) found.push(m[1].replace(/ (flatbed|multi-function|sheetfed|virtual) ?(scanner|peripheral|device)?$/i, "").trim())
                 }
-                page.scanners = found
+                // Webcams show up as scanners too; they are not.
+                page.scanners = found.filter((n, i) => !/camera|webcam|video/i.test(n) && found.indexOf(n) === i)
                 page.scanLooking = false
             }
         }
@@ -75,43 +80,154 @@ ColumnLayout {
         }
     }
 
+    // The account's picture: the one the login screen shows, or ~/.face.
+    readonly property string picture: page.facts.picture || page.facts.face || ""
+    property bool naming: false
+    // Changing your own picture and name needs no password (AccountsService).
+    Process {
+        id: account
+        onExited: code => {
+            page.problem = code === 0 ? "" : Lang.t("That did not work.")
+            page.refresh()
+        }
+    }
+    function setAccount(method, value) {
+        account.command = ["sh", "-c", "busctl --system call org.freedesktop.Accounts /org/freedesktop/Accounts/User$(id -u) org.freedesktop.Accounts.User \"$1\" s \"$2\"", "sh", method, value]
+        account.running = true
+    }
+    Process {
+        id: pickPicture
+        command: ["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", ...Apps.appEnv, "sh", "-c",
+            "f=$(zenity --file-selection --title=\"$1\" --file-filter=\"$2 | *.png *.jpg *.jpeg *.webp *.PNG *.JPG *.JPEG *.WEBP\") || exit 1\n"
+            + "cp -f \"$f\" \"$HOME/.face\" && echo \"$HOME/.face\"",
+            "sh", Lang.t("Choose your picture"), Lang.t("Pictures")]
+        stdout: StdioCollector { onStreamFinished: if (text.trim().length > 0) page.setAccount("SetIconFile", text.trim()) }
+    }
+
     Rectangle {
         Layout.fillWidth: true
-        implicitHeight: 132
+        implicitHeight: 148
         radius: Theme.cornerXXL
         color: Theme.primaryContainer
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: 28
             anchors.rightMargin: 28
-            spacing: 22
+            spacing: 24
+            // Click to choose a picture.
             Item {
-                implicitWidth: 76
-                implicitHeight: 76
-                Blob { anchors.fill: parent; lobes: 9; fill: Theme.primary }
+                id: avatar
+                Layout.preferredWidth: 92
+                Layout.preferredHeight: 92
+                Blob { anchors.fill: parent; lobes: 9; fill: Theme.primary; visible: face.status !== Image.Ready }
                 Label {
+                    visible: face.status !== Image.Ready
                     anchors.centerIn: parent
                     text: (page.facts.name || page.facts.user || "?").charAt(0).toUpperCase()
-                    font.pixelSize: 34
+                    font.pixelSize: 40
                     font.weight: Font.Black
                     color: Theme.inkOnPrimary
+                }
+                ClippingRectangle {
+                    anchors.fill: parent
+                    radius: width / 2
+                    color: "transparent"
+                    visible: face.status === Image.Ready
+                    Image {
+                        id: face
+                        anchors.fill: parent
+                        source: page.picture.length > 0 ? "file://" + page.picture : ""
+                        sourceSize.width: 200
+                        fillMode: Image.PreserveAspectCrop
+                        cache: false
+                        asynchronous: true
+                    }
+                }
+                Rectangle {
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    width: 32
+                    height: 32
+                    radius: 16
+                    color: Theme.surface
+                    MIcon { anchors.centerIn: parent; icon: "photo_camera"; size: 18; color: Theme.ink }
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: if (!pickPicture.running) pickPicture.running = true
                 }
             }
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 0
-                Label {
-                    text: page.facts.name || page.facts.user || ""
-                    font.pixelSize: 30
-                    font.weight: Font.Black
-                    color: Theme.inkOnPrimaryContainer
+                spacing: 2
+                // The name; click the pen to change it.
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+                    Label {
+                        visible: !page.naming
+                        text: page.facts.name || page.facts.user || ""
+                        font.pixelSize: 30
+                        font.weight: Font.Black
+                        color: Theme.inkOnPrimaryContainer
+                    }
+                    Rectangle {
+                        visible: page.naming
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: 420
+                        implicitHeight: 48
+                        radius: Theme.cornerM
+                        color: Theme.surface
+                        border.width: 2
+                        border.color: Theme.primary
+                        TextInput {
+                            id: nameInput
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.margins: 16
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: Theme.ink
+                            selectionColor: Theme.primaryContainer
+                            font.family: Theme.font
+                            font.pixelSize: 22
+                            font.weight: Font.Bold
+                            clip: true
+                            onAccepted: {
+                                const name = text.replace(/[:,=\n]/g, "").trim()
+                                page.naming = false
+                                if (name.length > 0 && name !== page.facts.name) page.setAccount("SetRealName", name)
+                            }
+                            Keys.onEscapePressed: page.naming = false
+                        }
+                    }
+                    IconBtn {
+                        icon: page.naming ? "check" : "edit"
+                        size: 40
+                        tonal: true
+                        onClicked: {
+                            if (page.naming) { nameInput.accepted(); return }
+                            nameInput.text = page.facts.name || ""
+                            page.naming = true
+                            nameInput.forceActiveFocus()
+                            nameInput.selectAll()
+                        }
+                    }
                 }
                 Label {
+                    Layout.fillWidth: true
                     text: (page.facts.user || "") + (page.facts.host ? Lang.t(" on ") + page.facts.host : "")
                         + (page.facts.admin === "1" ? Lang.t("  ·  administrator") : "")
                     font.weight: Font.DemiBold
                     color: Theme.inkOnPrimaryContainer
                     opacity: 0.85
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: Lang.t("Click the picture to change it. It also shows on the lock screen.")
+                    font.pixelSize: Theme.textLabel
+                    color: Theme.inkOnPrimaryContainer
+                    opacity: 0.7
                 }
             }
         }

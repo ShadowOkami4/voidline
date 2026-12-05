@@ -1,3 +1,4 @@
+import Quickshell
 import QtQuick
 import QtQuick.Layouts
 import qs.core
@@ -187,11 +188,16 @@ ColumnLayout {
                 id: startItem
                 required property var modelData
                 required property int index
+                // The installed app this starts, for its real name: an entry
+                // an app wrote itself may only carry an ID like com.example.App.
+                readonly property var app: DesktopEntries.applications.values.find(e => e.id.length > 3
+                    && (e.id === modelData.name || String(modelData.exec).includes(e.id.replace(/\.desktop$/, "")))) ?? null
+                readonly property bool background: /(--daemon|--background|--minimized|--hidden|--tray|\s-b(\s|$))/.test(modelData.exec)
                 icon: "rocket_launch"
                 hue: index + 4
                 lobes: [8, 0, 4, 5][index % 4]
-                title: modelData.name
-                description: modelData.exec
+                title: app ? app.name : modelData.name
+                description: (background ? Lang.t("Starts in the background") + "  ·  " : "") + modelData.exec
                 IconBtn { icon: "delete"; size: 40; tonal: true; onClicked: Autostart.remove(startItem.modelData.file) }
             }
         }

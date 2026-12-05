@@ -58,6 +58,8 @@ Singleton {
         panel = ""
         settingsOpen = true
     }
+    // Scroll the open settings page, 0 to 1 (top to bottom): for scripts and tests.
+    signal settingsScrollAsked(real where)
 
     function toggle(name, onScreen) {
         if (panel === name) { panel = ""; return }

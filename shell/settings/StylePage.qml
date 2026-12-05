@@ -58,6 +58,15 @@ ColumnLayout {
                                 GradientStop { position: 1; color: Theme.surface }
                             }
                         }
+                        // Your own wallpaper, so the choice looks like your desktop.
+                        Image {
+                            anchors.fill: parent
+                            visible: Config.wallpaper.length > 0
+                            source: visible ? "file://" + Config.wallpaperPath : ""
+                            sourceSize.width: 600
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                        }
 
                         readonly property color bar: Theme.surfaceContainerLow
                         readonly property string kind: card.modelData.id

@@ -1,4 +1,5 @@
 import Quickshell
+import Quickshell.Io
 import Quickshell.Widgets
 import QtQuick
 import QtQuick.Layouts
@@ -12,29 +13,152 @@ ColumnLayout {
 
     readonly property bool fromWallpaper: Config.wallpaperColors && Config.wallpaper.length > 0
 
-    // ---- Light / dark: two large tonal buttons --------------------------------
+    // ---- Preview: the desktop as it looks with these choices ----------------------
+    ClippingRectangle {
+        Layout.fillWidth: true
+        implicitHeight: 260
+        radius: Theme.cornerXXL
+        color: Theme.surfaceContainer
+
+        Image {
+            anchors.fill: parent
+            visible: Config.wallpaper.length > 0
+            source: Config.wallpaper.length > 0 ? "file://" + Config.wallpaperPath : ""
+            sourceSize.width: 1400
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+        }
+        // The bar
+        Rectangle {
+            x: 14
+            y: 12
+            width: parent.width - 28
+            height: 34
+            radius: 17
+            color: Theme.alpha(Theme.surface, 0.88)
+            Row {
+                x: 14
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 6
+                Repeater {
+                    model: 4
+                    Rectangle {
+                        required property int index
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: index === 0 ? 26 : 10
+                        height: 10
+                        radius: 5
+                        color: index === 0 ? Theme.primary : Theme.outlineVariant
+                    }
+                }
+            }
+            Label {
+                anchors.centerIn: parent
+                text: Qt.formatTime(new Date(), Config.clock24h ? "HH:mm" : "h:mm AP")
+                font.weight: Font.Bold
+            }
+            Row {
+                anchors.right: parent.right
+                anchors.rightMargin: 14
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 8
+                MIcon { icon: "wifi"; size: 18; color: Theme.ink }
+                MIcon { icon: "volume_up"; size: 18; color: Theme.ink }
+                MIcon { icon: "battery_full"; size: 18; color: Theme.ink }
+            }
+        }
+        // A window
+        Rectangle {
+            x: 40
+            y: 66
+            width: Math.min(380, parent.width * 0.45)
+            height: parent.height - 92
+            radius: Theme.cornerXL
+            color: Theme.surfaceContainer
+            border.width: 2
+            border.color: Theme.primary
+            Column {
+                x: 20
+                y: 20
+                width: parent.width - 40
+                spacing: 12
+                Label { text: Lang.t("Sample window"); font.pixelSize: Theme.textTitle; font.weight: Font.Black }
+                Rectangle { width: parent.width; height: 10; radius: 5; color: Theme.surfaceContainerHighest }
+                Rectangle { width: parent.width * 0.7; height: 10; radius: 5; color: Theme.surfaceContainerHighest }
+                Row {
+                    spacing: 8
+                    Rectangle {
+                        width: 92; height: 36; radius: 18; color: Theme.primary
+                        Label { anchors.centerIn: parent; text: Lang.t("Button"); font.weight: Font.Bold; color: Theme.inkOnPrimary }
+                    }
+                    Rectangle {
+                        width: 92; height: 36; radius: 18; color: Theme.secondaryContainer
+                        Label { anchors.centerIn: parent; text: Lang.t("Other"); font.weight: Font.Bold; color: Theme.inkOnSecondaryContainer }
+                    }
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 46; height: 26; radius: 13; color: Theme.primary
+                        Rectangle { x: parent.width - 23; y: 3; width: 20; height: 20; radius: 10; color: Theme.inkOnPrimary }
+                    }
+                }
+            }
+        }
+        // The palette made from the wallpaper or the accent colour
+        Rectangle {
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.margins: 18
+            width: swatches.implicitWidth + 24
+            height: 60
+            radius: 30
+            color: Theme.alpha(Theme.surface, 0.88)
+            Row {
+                id: swatches
+                anchors.centerIn: parent
+                spacing: 6
+                Repeater {
+                    model: [Theme.primary, Theme.secondary, Theme.tertiary, Theme.primaryContainer, Theme.secondaryContainer, Theme.tertiaryContainer]
+                    Blob {
+                        required property color modelData
+                        required property int index
+                        width: 38
+                        height: 38
+                        lobes: [8, 4, 0, 5, 8, 4][index]
+                        fill: modelData
+                    }
+                }
+            }
+        }
+    }
+
+    // ---- Light / dark / by the clock ---------------------------------------------
     RowLayout {
         Layout.fillWidth: true
         spacing: 8
 
         Repeater {
             model: [
-                { dark: false, icon: "light_mode", label: Lang.t("Light") },
-                { dark: true, icon: "dark_mode", label: Lang.t("Dark") }
+                { mode: "light", icon: "light_mode", label: Lang.t("Light") },
+                { mode: "dark", icon: "dark_mode", label: Lang.t("Dark") },
+                { mode: "auto", icon: "brightness_auto", label: Lang.t("By the clock") }
             ]
             Pressable {
                 id: mode
                 required property var modelData
-                readonly property bool current: Config.dark === modelData.dark
+                readonly property bool current: modelData.mode === "auto" ? Config.autoTheme
+                    : (!Config.autoTheme && Config.dark === (modelData.mode === "dark"))
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
-                implicitHeight: 76
+                implicitHeight: 68
                 color: current ? Theme.primary : Theme.surfaceContainerHigh
                 tint: current ? Theme.inkOnPrimary : Theme.ink
                 restRadius: current ? Theme.cornerFull : Theme.cornerXL
                 pressedRadius: Theme.cornerL
                 Behavior on color { Tint {} }
-                onClicked: Config.dark = modelData.dark
+                onClicked: {
+                    Config.autoTheme = modelData.mode === "auto"
+                    if (modelData.mode !== "auto") Config.dark = modelData.mode === "dark"
+                }
 
                 Row {
                     anchors.centerIn: parent
@@ -54,6 +178,32 @@ ColumnLayout {
                         color: mode.current ? Theme.inkOnPrimary : Theme.ink
                     }
                 }
+            }
+        }
+    }
+    Label {
+        visible: Config.autoTheme
+        Layout.topMargin: -12
+        Layout.leftMargin: 8
+        text: Lang.t("Light from 7:00, dark from 19:00. Apps follow too when that is on under Apps & startup.")
+        font.pixelSize: Theme.textLabel
+        color: Theme.inkMuted
+    }
+
+    // Pick a picture anywhere and keep a copy with the other wallpapers.
+    Process {
+        id: addPicture
+        command: ["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", ...Apps.appEnv, "sh", "-c",
+            "f=$(zenity --file-selection --title=\"$2\" --file-filter=\"$3 | *.png *.jpg *.jpeg *.webp *.PNG *.JPG *.JPEG *.WEBP\") || exit 1\n"
+            + "mkdir -p \"$1\" && cp -f \"$f\" \"$1/\" && echo \"$1/$(basename \"$f\")\"",
+            "sh", Wallpapers.dataDir, Lang.t("Add a wallpaper"), Lang.t("Pictures")]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const path = text.trim()
+                if (path.length === 0) return
+                Wallpapers.refresh()
+                if (aim.screenName.length > 0) Config.setScreenWallpaper(aim.screenName, path)
+                else { Config.wallpaper = path; Config.screenWallpapers = [] }
             }
         }
     }
@@ -99,11 +249,11 @@ ColumnLayout {
             spacing: 8
             clip: true
             boundsBehavior: Flickable.StopAtBounds
-            model: [""].concat(Wallpapers.files)
+            model: [""].concat(Wallpapers.files).concat(["+"])
             // Start with the wallpaper in use in view.
             onCountChanged: {
                 const i = model.indexOf(Config.wallpaper.length > 0 ? Config.wallpaperPath : "")
-                if (i > 0) positionViewAtIndex(i, ListView.Center)
+                if (i > 0) positionViewAtIndex(i, ListView.Contain)
             }
 
             delegate: Item {
@@ -111,7 +261,8 @@ ColumnLayout {
                 required property string modelData
                 readonly property bool current: (Config.wallpaper.length > 0 ? Config.wallpaperPath : "") === modelData
                 // The selected item is wider, as in an M3 carousel.
-                width: current ? 250 : (modelData.length === 0 ? 110 : 180)
+                readonly property bool adder: modelData === "+"
+                width: current ? 250 : (modelData.length === 0 || adder ? 110 : 180)
                 height: carousel.height
                 Behavior on width { Spring { duration: Motion.spatial; easing.bezierCurve: Motion.spatialCurve } }
 
@@ -123,8 +274,8 @@ ColumnLayout {
 
                     Image {
                         anchors.fill: parent
-                        visible: paper.modelData.length > 0
-                        source: paper.modelData.length > 0 ? "file://" + paper.modelData : ""
+                        visible: paper.modelData.length > 0 && !paper.adder
+                        source: visible ? "file://" + paper.modelData : ""
                         sourceSize.width: 500
                         sourceSize.height: 300
                         fillMode: Image.PreserveAspectCrop
@@ -132,10 +283,10 @@ ColumnLayout {
                     }
                     Column {
                         anchors.centerIn: parent
-                        visible: paper.modelData.length === 0
+                        visible: paper.modelData.length === 0 || paper.adder
                         spacing: 4
-                        MIcon { anchors.horizontalCenter: parent.horizontalCenter; icon: "hide_image"; size: 26; color: Theme.inkMuted }
-                        Label { anchors.horizontalCenter: parent.horizontalCenter; text: Lang.t("None"); font.pixelSize: Theme.textLabel; color: Theme.inkMuted }
+                        MIcon { anchors.horizontalCenter: parent.horizontalCenter; icon: paper.adder ? "add_photo_alternate" : "hide_image"; size: 26; color: paper.adder ? Theme.primary : Theme.inkMuted }
+                        Label { anchors.horizontalCenter: parent.horizontalCenter; text: paper.adder ? Lang.t("Add") : Lang.t("None"); font.pixelSize: Theme.textLabel; color: paper.adder ? Theme.primary : Theme.inkMuted }
                     }
                     Rectangle {
                         anchors.fill: parent
@@ -161,6 +312,7 @@ ColumnLayout {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
+                        if (paper.adder) { if (!addPicture.running) addPicture.running = true; return }
                         if (aim.screenName.length > 0) Config.setScreenWallpaper(aim.screenName, paper.modelData)
                         else { Config.wallpaper = paper.modelData; Config.screenWallpapers = [] }
                     }
