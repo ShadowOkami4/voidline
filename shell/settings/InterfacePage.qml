@@ -5,7 +5,122 @@ import qs.compositor
 import qs.widgets
 
 ColumnLayout {
+    id: page
     spacing: 24
+
+    // ---- Preview: the bar at the chosen size, font and options ----------------------
+    // Sizes are worked out from the choice, so the preview changes before the
+    // shell restarts with it.
+    readonly property real k: Config.uiScale / 0.75
+    readonly property string face: Config.font || Theme.font
+    Rectangle {
+        Layout.fillWidth: true
+        implicitHeight: mockBar.y + mockBar.height + 14 + noteBox.height + 28
+        radius: Theme.cornerXXL
+        color: Theme.surfaceContainer
+        clip: true
+
+        Rectangle {
+            id: mockBar
+            x: 24
+            y: 28
+            width: parent.width - 48
+            height: 44 * page.k
+            radius: height / 2
+            color: Theme.surface
+            Behavior on height { Spring {} }
+
+            Row {
+                x: 14 * page.k
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 6 * page.k
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 30 * page.k; height: 30 * page.k; radius: width / 2
+                    color: Theme.primaryContainer
+                    MIcon { anchors.centerIn: parent; icon: "apps"; size: 18 * page.k; color: Theme.inkOnPrimaryContainer }
+                }
+                Repeater {
+                    model: Config.workspaceCount
+                    Rectangle {
+                        required property int index
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: (index === 0 ? 30 : 11) * page.k
+                        height: 11 * page.k
+                        radius: height / 2
+                        color: index === 0 ? Theme.primary : (index < 3 ? Theme.inkMuted : Theme.outlineVariant)
+                        Behavior on width { Spring {} }
+                    }
+                }
+            }
+            Label {
+                anchors.centerIn: parent
+                text: Qt.formatTime(new Date(), Config.clock24h ? "HH:mm" : "h:mm AP")
+                font.family: page.face
+                font.pixelSize: 15 * page.k
+                font.weight: Font.Bold
+            }
+            Row {
+                anchors.right: parent.right
+                anchors.rightMargin: 14 * page.k
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 10 * page.k
+                Row {
+                    visible: Config.windowButtons && Compositor.name === "hyprland"
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 4 * page.k
+                    Repeater {
+                        model: ["remove", "crop_square", "close"]
+                        Rectangle {
+                            required property string modelData
+                            width: 26 * page.k; height: 26 * page.k; radius: width / 2
+                            color: Theme.surfaceContainerHighest
+                            MIcon { anchors.centerIn: parent; icon: parent.modelData; size: 15 * page.k; color: Theme.ink }
+                        }
+                    }
+                }
+                Rectangle {
+                    visible: Config.windowButtons && Compositor.name === "hyprland"
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 1; height: 22 * page.k
+                    color: Theme.outlineVariant
+                }
+                Repeater {
+                    model: ["wifi", "volume_up", "battery_full"]
+                    MIcon { required property string modelData; anchors.verticalCenter: parent.verticalCenter; icon: modelData; size: 19 * page.k; color: Theme.ink }
+                }
+            }
+        }
+
+        // A notification under the bar, to show text at this size and font.
+        Rectangle {
+            id: noteBox
+            anchors.right: parent.right
+            anchors.rightMargin: 24
+            y: mockBar.y + mockBar.height + 14
+            width: Math.min(parent.width - 48, 340 * page.k)
+            height: note.implicitHeight + 24 * page.k
+            radius: Theme.cornerL
+            color: Theme.surfaceContainerHigh
+            Behavior on height { Spring {} }
+            Row {
+                id: note
+                x: 14 * page.k
+                y: 12 * page.k
+                spacing: 12 * page.k
+                Blob {
+                    width: 34 * page.k; height: 34 * page.k
+                    lobes: 8
+                    fill: Theme.primaryContainer
+                    MIcon { anchors.centerIn: parent; icon: "notifications"; size: 18 * page.k; color: Theme.inkOnPrimaryContainer }
+                }
+                Column {
+                    Label { text: Lang.t("Voidline"); font.family: page.face; font.pixelSize: 14 * page.k; font.weight: Font.Bold }
+                    Label { text: Lang.t("This is how text looks."); font.family: page.face; font.pixelSize: 13 * page.k; color: Theme.inkMuted }
+                }
+            }
+        }
+    }
 
     SegGroup {
         title: Lang.t("Size")
@@ -64,7 +179,7 @@ ColumnLayout {
     }
 
     SegGroup {
-        title: "Text"
+        title: Lang.t("Text")
         SegItem {
             icon: "font_download"
             hue: 1
@@ -132,6 +247,28 @@ ColumnLayout {
                 }
                 IconBtn { icon: "add"; size: 40; tonal: true; onClicked: Config.workspaceCount = Math.min(20, Config.workspaceCount + 1) }
             }
+        }
+    }
+
+    SegGroup {
+        title: Lang.t("Desktop")
+        SegItem {
+            icon: "desktop_windows"
+            hue: 3
+            lobes: 0
+            title: Lang.t("Desktop icons")
+            description: Lang.t("Files and folders from your Desktop folder, on the wallpaper.")
+            Toggle { checked: Config.desktopIcons; onToggled: v => Config.desktopIcons = v }
+        }
+        SegItem {
+            icon: "schedule"
+            hue: 5
+            lobes: 8
+            title: Lang.t("Clock in the bar")
+            description: Lang.t("24-hour time, seconds and more are on the Date & time page.")
+            clickable: true
+            onClicked: Shell.openSettings("datetime")
+            MIcon { icon: "chevron_right"; size: 22; color: Theme.inkMuted }
         }
     }
 

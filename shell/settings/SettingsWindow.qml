@@ -25,6 +25,7 @@ FloatingWindow {
     Connections {
         target: Shell
         function onSettingsPageChanged() { if (state.page !== Shell.settingsPage) state.page = Shell.settingsPage }
+        function onSettingsScrollAsked(where) { flick.contentY = Math.max(0, flick.contentHeight - flick.height) * Math.max(0, Math.min(1, where)) }
     }
     readonly property string wmName: Pages.wmName
     readonly property var pages: Pages.all

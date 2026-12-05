@@ -111,6 +111,8 @@ ShellRoot {
         }
         function settings(): void { Shell.openSettings() }
         function settingsPage(page: string): void { Shell.openSettings(page) }
+        // 0 = top of the page, 1 = bottom.
+        function settingsScroll(where: string): void { Shell.settingsScrollAsked(Number(where) || 0) }
         // Change one setting, e.g.  set desktop.gaps 16   or   set style macos
         function set(key: string, value: string): string {
             const parts = key.split(".")
