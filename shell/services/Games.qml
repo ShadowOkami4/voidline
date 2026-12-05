@@ -26,16 +26,18 @@ Singleton {
         .sort((a, b) => a.name.localeCompare(b.name))
 
     // Everything in one list for the launcher: { key, kind, name, poster, last, entry, game, hidden }.
-    // A game is hidden by a right click in the launcher, or when its Steam
-    // shortcut is hidden from the menu (Settings > Start menu).
-    // Quickshell leaves hidden entries out, so the scan reads them from the files.
-    property var shortcutHidden: []
+    // A game is hidden from this list by a right click in the launcher.
     readonly property var everything: steam.map(g => ({ key: "steam:" + g.id, kind: "steam", name: g.name, poster: g.poster, icon: "", last: g.last, game: g, entry: null,
-            hidden: Apps.hiddenGames.includes("steam:" + g.id) || shortcutHidden.includes(g.id) }))
+            hidden: Apps.hiddenGames.includes("steam:" + g.id) }))
         .concat(apps.map(e => ({ key: "app:" + e.id, kind: "app", name: e.name, poster: "", icon: e.icon || "", last: 0, game: null, entry: e,
             hidden: Apps.hiddenGames.includes("app:" + e.id) })))
     readonly property var all: everything.filter(g => !g.hidden)
     readonly property int hiddenCount: everything.length - all.length
+
+    // Shown in the Games tab, so the Apps tab can leave it out: Steam's game
+    // shortcuts and everything listed under apps above.
+    readonly property var appIds: apps.map(e => e.id)
+    function isGame(e) { return !!e && (String(e.execString || "").includes("steam://rungameid") || appIds.includes(e.id)) }
 
     function play(g) { Apps.openUrl("steam://rungameid/" + g.id) }
     function start(item) {
@@ -59,31 +61,26 @@ for root in "$HOME/.local/share/Steam" "$HOME/.steam/steam" "$HOME/.var/app/com.
             v() { sed -nE "s|^[[:space:]]*\\"$1\\"[[:space:]]*\\"(.*)\\"|\\\\1|p" "$f" | head -n 1; }
             id=$(v appid)
             art() { for n in "$@"; do p=$(find "$cache/$id" -name "$n" 2>/dev/null | head -n 1); [ -n "$p" ] && { echo "$p"; return; }; done; }
-            printf '@@game %s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n' "$id" "$(v name)" "$(v SizeOnDisk)" "$(v LastPlayed)" "$(art 'library_600x900*.jpg' library_capsule.jpg)" "$(art library_hero.jpg library_header.jpg header.jpg)" "$(art logo.png)"
+            dir="$lib/common/$(v installdir)"; [ -d "$dir" ] || dir=""
+            printf '@@game %s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n' "$id" "$(v name)" "$(v SizeOnDisk)" "$(v LastPlayed)" "$(art 'library_600x900*.jpg' library_capsule.jpg)" "$(art library_hero.jpg library_header.jpg header.jpg)" "$(art logo.png)" "$dir"
         done
     done
 done
-for t in gamemoderun mangohud gamescope; do command -v $t >/dev/null && echo "@@tool $t"; done
-for f in "\${XDG_DATA_HOME:-$HOME/.local/share}"/applications/*.desktop; do
-    [ -f "$f" ] && grep -q '^NoDisplay=true' "$f" && sed -nE 's|^Exec=.*steam://rungameid/([0-9]+).*|@@hidden \\1|p' "$f"
-done
-true`]
+for t in gamemoderun mangohud gamescope; do command -v $t >/dev/null && echo "@@tool $t"; donetrue`]
         stdout: StdioCollector {
             onStreamFinished: {
-                const seen = {}, games = [], tools = {}, hidden = []
+                const seen = {}, games = [], tools = {}
                 for (const line of text.split("\n")) {
-                    if (line.startsWith("@@hidden ")) { hidden.push(line.slice(9).trim()); continue }
                     if (line.startsWith("@@tool ")) { tools[line.slice(7).replace("run", "")] = true; continue }
                     if (!line.startsWith("@@game ")) continue
                     const p = line.slice(7).split("\t")
                     // Runtimes and tools are not games.
                     if (p.length < 7 || !p[0] || seen[p[0]] || /Proton|Steam Linux Runtime|Steamworks|Steam Runtime/.test(p[1])) continue
                     seen[p[0]] = true
-                    games.push({ id: p[0], name: p[1], size: Number(p[2]) || 0, last: Number(p[3]) || 0, poster: p[4], hero: p[5], logo: p[6] })
+                    games.push({ id: p[0], name: p[1], size: Number(p[2]) || 0, last: Number(p[3]) || 0, poster: p[4], hero: p[5], logo: p[6], dir: p[7] || "" })
                 }
                 root.steam = games.sort((a, b) => (b.last - a.last) || a.name.localeCompare(b.name))
                 root.tools = tools
-                root.shortcutHidden = hidden
                 root.scanned = true
             }
         }

@@ -37,10 +37,17 @@ ColumnLayout {
     // its plain symbol.
     function logo(r) {
         const names = [r.id, String(r.name).toLowerCase(), String(r.id).replace(/-(bin|git|appimage|nightly|beta|stable)$/, "")]
-        const app = DesktopEntries.applications.values.find(e => names.includes(e.id) || names.includes(String(e.id).toLowerCase()))
-        if (app && app.icon && Quickshell.iconPath(app.icon, true).length > 0) return app.icon
-        for (const n of names) if (n && Quickshell.iconPath(n, true).length > 0) return n
-        if (r.source === "flatpak" && Packages.flathubIcons.length > 0) return Packages.flathubIcons + "/" + r.id + ".png"
+        // Only an installed app, or an icon named exactly like the package: the icon
+        // lookup would otherwise hand "discord-rpc" the Discord logo.
+        if (r.installed) {
+            const app = DesktopEntries.applications.values.find(e => names.includes(e.id) || names.includes(String(e.id).toLowerCase()))
+            if (app && app.icon && Quickshell.iconPath(app.icon, true).length > 0) return app.icon
+        }
+        if (r.logo) return r.logo
+        for (const n of names) {
+            const path = n ? Quickshell.iconPath(n, true) : ""
+            if (path.replace(/^.*\//, "").replace(/\.[a-z]+$/, "") === n) return n
+        }
         return ""
     }
 
