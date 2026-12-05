@@ -5,6 +5,7 @@ import qs.core
 Text {
     color: Theme.ink
     font.family: Theme.font
+    font.features: ({ "liga": 0, "clig": 0 })
     font.pixelSize: Theme.textBody
     elide: Text.ElideRight
     // Native glyphs are the sharpest, but where a screen shows the shell at

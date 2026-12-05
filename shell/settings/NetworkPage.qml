@@ -274,6 +274,7 @@ ColumnLayout {
                             verticalAlignment: TextInput.AlignVCenter
                             color: Theme.ink
                             font.family: Theme.font
+                            font.features: ({ "liga": 0, "clig": 0 })
                             font.pixelSize: Theme.textBody
                             clip: true
                             onVisibleChanged: if (visible) forceActiveFocus()
@@ -304,6 +305,7 @@ ColumnLayout {
                             echoMode: TextInput.Password
                             color: Theme.ink
                             font.family: Theme.font
+                            font.features: ({ "liga": 0, "clig": 0 })
                             font.pixelSize: Theme.textBody
                             clip: true
                             focus: net.asking && !net.company
@@ -450,6 +452,7 @@ ColumnLayout {
                             color: Theme.ink
                             selectionColor: Theme.primaryContainer
                             font.family: Theme.font
+                            font.features: ({ "liga": 0, "clig": 0 })
                             font.pixelSize: Theme.textBody
                             clip: true
                             onTextChanged: box.modelData.id === "pass" ? (page.hiddenPass = text) : (page.hiddenName = text)
@@ -516,6 +519,7 @@ ColumnLayout {
                     color: Theme.ink
                     selectionColor: Theme.primaryContainer
                     font.family: Theme.font
+                    font.features: ({ "liga": 0, "clig": 0 })
                     font.pixelSize: Theme.textBody
                     clip: true
                     Label {

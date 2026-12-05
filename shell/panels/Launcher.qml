@@ -3,6 +3,7 @@ import Quickshell.Io
 import Quickshell.Widgets
 import QtQuick
 import QtQuick.Layouts
+import qs.compositor
 import qs.core
 import qs.services
 import qs.settings
@@ -154,26 +155,76 @@ PanelSurface {
     }
     function enter() {
         if (commandMode) run()
+        else if (tab === "games") { const g = gameResults[games.currentIndex]; if (g) { Shell.close(); Games.start(g) } }
         else if (chosen >= 0 && extras[chosen]) act(extras[chosen])
         else launch(results[grid.currentIndex])
     }
     // Down from the last row of apps goes on into the list underneath.
     function down() {
+        if (tab === "games") { games.moveCurrentIndexDown(); return }
         if (chosen >= 0) { pick = Math.min(extras.length - 1, chosen + 1); return }
         const before = grid.currentIndex
         grid.moveCurrentIndexDown()
         if (grid.currentIndex === before && extras.length > 0) pick = 0
     }
     function up() {
+        if (tab === "games") { games.moveCurrentIndexUp(); return }
         if (chosen > 0) pick = chosen - 1
         else if (chosen === 0 && results.length > 0) pick = -1
         else if (chosen < 0) grid.moveCurrentIndexUp()
     }
 
+    // ---- tabs: apps, games ----------------------------------------------------
+    property string tab: "apps"
+    readonly property var gameResults: {
+        const q = words.toLowerCase()
+        return q.length === 0 ? Games.all : Games.all.filter(g => g.name.toLowerCase().includes(q))
+    }
+    function switchTab(name) {
+        tab = name
+        pick = -1
+        if (name === "games") { Games.refresh(); games.currentIndex = 0 }
+        search.forceActiveFocus()
+    }
+
+    // ---- you, and the way out --------------------------------------------------
+    property string person: Quickshell.env("USER") || ""
+    property string picture: ""
+    property string armed: ""
+    Timer { id: disarm; interval: 3000; onTriggered: root.armed = "" }
+    function power(action) {
+        if (armed !== action) { armed = action; disarm.restart(); return }
+        armed = ""
+        Shell.close()
+        if (action === "logout") Compositor.quit()
+        else Quickshell.execDetached(["systemctl", action])
+    }
+    Process {
+        id: who
+        command: ["sh", "-c", `
+n=$(getent passwd "$USER" | cut -d: -f5 | cut -d, -f1)
+echo "name=\${n:-$USER}"
+for p in "$HOME/.face" "/var/lib/AccountsService/icons/$USER"; do [ -s "$p" ] && { echo "picture=$p"; break; }; done
+true`]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                for (const line of text.split("\n")) {
+                    if (line.startsWith("name=")) root.person = line.slice(5)
+                    else if (line.startsWith("picture=")) root.picture = line.slice(8)
+                }
+            }
+        }
+    }
+
     onOpenChanged: {
-        if (open) { search.text = ""; grid.currentIndex = 0; search.forceActiveFocus() }
+        if (open) {
+            search.text = ""; grid.currentIndex = 0; tab = "apps"; armed = ""; powerBtn.selected = false
+            search.forceActiveFocus()
+            who.running = true
+        }
     }
     onResultsChanged: grid.currentIndex = 0
+    onGameResultsChanged: games.currentIndex = 0
 
     function launch(entry) {
         if (!entry) return
@@ -182,24 +233,78 @@ PanelSurface {
         Shell.close()
     }
 
+    // A tab chip above the grid.
+    component TabChip: Pressable {
+        id: chip
+        property string name: ""
+        property string glyph: ""
+        property string text: ""
+        property int count: -1
+        readonly property bool current: root.tab === name
+        implicitWidth: chipRow.implicitWidth + 32
+        implicitHeight: 38
+        color: current ? Theme.secondaryContainer : "transparent"
+        restRadius: Theme.cornerFull
+        Behavior on color { Tint {} }
+        onClicked: root.switchTab(name)
+        Row {
+            id: chipRow
+            anchors.centerIn: parent
+            spacing: 8
+            MIcon {
+                anchors.verticalCenter: parent.verticalCenter
+                icon: chip.glyph
+                size: 18
+                filled: chip.current
+                color: chip.current ? Theme.inkOnSecondaryContainer : Theme.inkMuted
+            }
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                text: chip.text
+                font.pixelSize: Theme.textLabel + 1
+                font.weight: chip.current ? Font.Bold : Font.Medium
+                color: chip.current ? Theme.inkOnSecondaryContainer : Theme.inkMuted
+            }
+            Rectangle {
+                visible: chip.count > 0
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.max(20, countLabel.implicitWidth + 10)
+                height: 20
+                radius: 10
+                color: chip.current ? Theme.inkOnSecondaryContainer : Theme.surfaceContainerHighest
+                Label {
+                    id: countLabel
+                    anchors.centerIn: parent
+                    text: chip.count
+                    font.pixelSize: Theme.textLabelS
+                    font.weight: Font.Bold
+                    color: chip.current ? Theme.secondaryContainer : Theme.inkMuted
+                }
+            }
+        }
+    }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 20
-        spacing: 16
+        anchors.bottomMargin: 14
+        spacing: 12
 
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: 52
             radius: height / 2
             color: Theme.surfaceContainerHighest
+            border.width: search.activeFocus ? 2 : 0
+            border.color: Theme.primary
 
             MIcon {
                 id: searchIcon
                 x: 18
                 anchors.verticalCenter: parent.verticalCenter
-                icon: "search"
+                icon: root.commandMode ? "terminal" : "search"
                 size: 22
-                color: Theme.inkMuted
+                color: search.activeFocus ? Theme.primary : Theme.inkMuted
             }
             TextInput {
                 id: search
@@ -212,21 +317,28 @@ PanelSurface {
                 selectionColor: Theme.primaryContainer
                 selectedTextColor: Theme.inkOnPrimaryContainer
                 font.family: Theme.font
+                font.features: ({ "liga": 0, "clig": 0 })
                 font.pixelSize: Theme.textTitle
                 clip: true
 
                 Keys.onEscapePressed: Shell.close()
                 Keys.onReturnPressed: root.enter()
                 Keys.onEnterPressed: root.enter()
-                Keys.onRightPressed: grid.moveCurrentIndexRight()
-                Keys.onLeftPressed: grid.moveCurrentIndexLeft()
+                Keys.onRightPressed: (root.tab === "games" ? games : grid).moveCurrentIndexRight()
+                Keys.onLeftPressed: (root.tab === "games" ? games : grid).moveCurrentIndexLeft()
                 Keys.onDownPressed: root.down()
                 Keys.onUpPressed: root.up()
-                Keys.onTabPressed: root.pick = root.pick < 0 && root.extras.length > 0 ? 0 : -1
+                // Tab steps into the list underneath, Ctrl + Tab changes tab.
+                Keys.onTabPressed: event => {
+                    if (event.modifiers & Qt.ControlModifier) root.switchTab(root.tab === "apps" ? "games" : "apps")
+                    else root.pick = root.pick < 0 && root.extras.length > 0 ? 0 : -1
+                }
 
+                // Starts a little after the cursor, which would otherwise sit on its first letter.
                 Label {
+                    x: 6
                     visible: search.text.length === 0
-                    text: Lang.t("Search apps, settings and files, or work out a sum")
+                    text: root.tab === "games" ? Lang.t("Search your games") : Lang.t("Search apps, settings and files, or work out a sum")
                     color: Theme.inkMuted
                     font.pixelSize: Theme.textTitle
                     anchors.verticalCenter: parent.verticalCenter
@@ -234,16 +346,34 @@ PanelSurface {
             }
         }
 
+        RowLayout {
+            Layout.fillWidth: true
+            visible: !root.commandMode
+            spacing: 6
+            TabChip { name: "apps"; glyph: "apps"; text: Lang.t("Apps") }
+            TabChip { name: "games"; glyph: "sports_esports"; text: Lang.t("Games"); count: Games.all.length }
+            Item { Layout.fillWidth: true }
+            Label {
+                text: root.tab === "games"
+                    ? (Games.steam.length > 0 ? Lang.t("Steam and installed games") : "")
+                    : (root.words.length > 0 ? Lang.t("%1 apps").arg(root.results.length) : Lang.t("Right click pins an app"))
+                font.pixelSize: Theme.textLabelS
+                color: Theme.inkMuted
+                Layout.rightMargin: 8
+            }
+        }
+
+        // ---- apps ----
         GridView {
             id: grid
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.minimumHeight: 104
+            Layout.minimumHeight: 112
             // With no app to show, the list underneath moves up.
-            visible: count > 0 || root.extras.length === 0
+            visible: root.tab === "apps" && (count > 0 || root.extras.length === 0)
             clip: true
             cellWidth: Math.floor(width / root.columns)
-            cellHeight: 104
+            cellHeight: 112
             model: root.results
             boundsBehavior: Flickable.StopAtBounds
             highlightFollowsCurrentItem: true
@@ -284,22 +414,22 @@ PanelSurface {
 
                 Column {
                     anchors.centerIn: parent
-                    spacing: 8
+                    spacing: 9
                     AppIcon {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        size: 44
+                        size: 52
                         icon: cell.modelData.icon
                         name: cell.modelData.name
-                        scale: cell.pressed ? 0.88 : 1
+                        scale: cell.pressed ? 0.88 : (cell.hovered ? 1.06 : 1)
                         Behavior on scale { Spring {} }
                     }
                     Label {
-                        width: cell.width - 12
+                        width: cell.width - 14
                         horizontalAlignment: Text.AlignHCenter
                         text: cell.modelData.name
                         font.pixelSize: Theme.textLabel
-                        font.weight: Font.Medium
-                        color: grid.currentIndex === cell.index ? Theme.inkOnSecondaryContainer : Theme.ink
+                        font.weight: grid.currentIndex === cell.index && root.chosen < 0 ? Font.DemiBold : Font.Medium
+                        color: grid.currentIndex === cell.index && root.chosen < 0 ? Theme.inkOnSecondaryContainer : Theme.ink
                     }
                 }
             }
@@ -316,10 +446,10 @@ PanelSurface {
         // Sums, settings, files, the web.
         Column {
             Layout.fillWidth: true
-            visible: root.extras.length > 0
+            visible: root.tab === "apps" && root.extras.length > 0
             spacing: 4
             Repeater {
-                model: root.extras
+                model: root.tab === "apps" ? root.extras : []
                 Pressable {
                     id: extra
                     required property var modelData
@@ -367,6 +497,222 @@ PanelSurface {
                 }
             }
         }
-        Item { Layout.fillHeight: true; visible: !grid.visible }
+        Item { Layout.fillHeight: true; visible: root.tab === "apps" && !grid.visible }
+
+        // ---- games: their cover art, played last first ----
+        GridView {
+            id: games
+            readonly property int perRow: Math.max(3, Math.floor(width / 120))
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            visible: root.tab === "games"
+            clip: true
+            cellWidth: Math.floor(width / perRow)
+            cellHeight: Math.round((cellWidth - 12) * 1.5) + 40
+            model: root.tab === "games" ? root.gameResults : []
+            boundsBehavior: Flickable.StopAtBounds
+            currentIndex: 0
+
+            delegate: Pressable {
+                id: game
+                required property var modelData
+                required property int index
+                readonly property bool on: games.currentIndex === index
+                width: games.cellWidth
+                height: games.cellHeight
+                color: "transparent"
+                restRadius: Theme.cornerL
+                onClicked: { Shell.close(); Games.start(modelData) }
+                onHoveredChanged: if (hovered) games.currentIndex = index
+
+                ClippingRectangle {
+                    id: poster
+                    x: 6
+                    y: 4
+                    width: parent.width - 12
+                    height: Math.round(width * 1.5)
+                    radius: Theme.cornerL
+                    color: Theme.surfaceContainerHighest
+                    border.width: game.on ? 3 : 0
+                    border.color: Theme.primary
+                    scale: game.pressed ? 0.95 : (game.on ? 1.03 : 1)
+                    Behavior on scale { Spring {} }
+
+                    Image {
+                        id: art
+                        anchors.fill: parent
+                        source: game.modelData.poster ? "file://" + game.modelData.poster : ""
+                        sourceSize.width: 300
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                    }
+                    // No cover art: the game's icon on a tile of its own.
+                    Column {
+                        visible: art.status !== Image.Ready
+                        anchors.centerIn: parent
+                        width: parent.width - 16
+                        spacing: 10
+                        AppIcon {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            size: 56
+                            icon: game.modelData.icon
+                            name: game.modelData.name
+                        }
+                        Label {
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.Wrap
+                            maximumLineCount: 3
+                            text: game.modelData.name
+                            font.pixelSize: Theme.textLabel
+                            font.weight: Font.Bold
+                        }
+                    }
+                    // Play, on the one under the pointer or keys.
+                    Rectangle {
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.margins: 8
+                        width: 38
+                        height: 38
+                        radius: 19
+                        color: Theme.primary
+                        opacity: game.on ? 1 : 0
+                        Behavior on opacity { Fade {} }
+                        MIcon { anchors.centerIn: parent; icon: "play_arrow"; filled: true; size: 24; color: Theme.inkOnPrimary }
+                    }
+                }
+                Label {
+                    anchors.top: poster.bottom
+                    anchors.topMargin: 8
+                    x: 8
+                    width: parent.width - 16
+                    horizontalAlignment: Text.AlignHCenter
+                    text: game.modelData.name
+                    font.pixelSize: Theme.textLabel
+                    font.weight: game.on ? Font.Bold : Font.Medium
+                    color: game.on ? Theme.ink : Theme.inkMuted
+                }
+            }
+
+            Column {
+                anchors.centerIn: parent
+                width: Math.min(parent.width - 40, 380)
+                visible: games.count === 0
+                spacing: 10
+                MIcon { anchors.horizontalCenter: parent.horizontalCenter; icon: "sports_esports"; size: 44; color: Theme.inkMuted }
+                Label {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    text: root.words.length > 0 ? Lang.t("No game called \"%1\"").arg(root.words)
+                        : (Games.scanned ? Lang.t("No games found. Steam games, and games installed with Heroic, Lutris or their own installer show up here.") : Lang.t("Looking for games…"))
+                    color: Theme.inkMuted
+                }
+            }
+        }
+
+        // ---- you, settings, lock, power ----
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.leftMargin: -6
+            Layout.rightMargin: -6
+            implicitHeight: 56
+            radius: Theme.cornerFull
+            color: Theme.surfaceContainerHigh
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 8
+                anchors.rightMargin: 8
+                spacing: 6
+
+                ClippingRectangle {
+                    implicitWidth: 40
+                    implicitHeight: 40
+                    radius: 20
+                    color: Theme.primaryContainer
+                    Image {
+                        id: face
+                        anchors.fill: parent
+                        source: root.picture.length > 0 ? "file://" + root.picture : ""
+                        sourceSize.width: 80
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: false
+                    }
+                    Label {
+                        visible: face.status !== Image.Ready
+                        anchors.centerIn: parent
+                        text: root.person.charAt(0).toUpperCase()
+                        font.weight: Font.Black
+                        color: Theme.inkOnPrimaryContainer
+                    }
+                }
+                Label {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 6
+                    text: root.armed.length > 0 ? Lang.t("Click again to confirm") : root.person
+                    font.weight: Font.DemiBold
+                    color: root.armed.length > 0 ? Theme.primary : Theme.ink
+                }
+
+                // Power choices open in place; each needs a second click.
+                Repeater {
+                    model: [
+                        { id: "suspend", icon: "bedtime", label: Lang.t("Sleep") },
+                        { id: "logout", icon: "logout", label: Lang.t("Log out") },
+                        { id: "reboot", icon: "restart_alt", label: Lang.t("Restart") },
+                        { id: "poweroff", icon: "power_settings_new", label: Lang.t("Shut down") }
+                    ]
+                    Pressable {
+                        id: choice
+                        required property var modelData
+                        visible: powerBtn.selected
+                        readonly property bool hot: root.armed === modelData.id
+                        implicitWidth: hot ? choiceLabel.implicitWidth + 52 : 40
+                        implicitHeight: 40
+                        color: hot ? Theme.error : Theme.surfaceContainerHighest
+                        restRadius: Theme.cornerFull
+                        Behavior on implicitWidth { Spring {} }
+                        Behavior on color { Tint {} }
+                        onClicked: root.power(modelData.id)
+                        Row {
+                            anchors.centerIn: parent
+                            spacing: 6
+                            MIcon { icon: choice.modelData.icon; size: 20; color: choice.hot ? Theme.inkOnPrimary : Theme.ink; anchors.verticalCenter: parent.verticalCenter }
+                            Label {
+                                id: choiceLabel
+                                visible: choice.hot
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: choice.modelData.label
+                                font.weight: Font.Bold
+                                color: Theme.inkOnPrimary
+                            }
+                        }
+                    }
+                }
+                IconBtn {
+                    visible: !powerBtn.selected
+                    icon: "settings"
+                    size: 40
+                    onClicked: Shell.openSettings()
+                }
+                IconBtn {
+                    visible: !powerBtn.selected
+                    icon: "lock"
+                    size: 40
+                    onClicked: Shell.lock()
+                }
+                IconBtn {
+                    id: powerBtn
+                    icon: selected ? "close" : "power_settings_new"
+                    size: 40
+                    tonal: true
+                    onClicked: { selected = !selected; root.armed = "" }
+                }
+            }
+        }
     }
+
 }

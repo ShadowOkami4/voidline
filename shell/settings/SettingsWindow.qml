@@ -79,6 +79,7 @@ FloatingWindow {
                     color: Theme.ink
                     selectionColor: Theme.primaryContainer
                     font.family: Theme.font
+                    font.features: ({ "liga": 0, "clig": 0 })
                     font.pixelSize: Theme.textBody
                     clip: true
                     Keys.onEscapePressed: text = ""

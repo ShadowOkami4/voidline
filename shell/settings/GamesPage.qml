@@ -14,19 +14,14 @@ ColumnLayout {
     id: page
     spacing: 24
 
-    // [{ id, name, size, last, poster, hero, logo }] from Steam's library
-    // files, the one played last first.
-    property var steam: []
-    property bool scanned: false
-    // Tools found: { gamemode, mangohud, gamescope }
-    property var tools: ({})
+    // The games and tools found (services/Games).
+    readonly property var steam: Games.steam
+    readonly property bool scanned: Games.scanned
+    readonly property var tools: Games.tools
     readonly property var latest: steam.length > 0 && steam[0].last > 0 ? steam[0] : null
     readonly property real steamBytes: steam.reduce((sum, g) => sum + g.size, 0)
-    // Steam makes a shortcut for each of its games; those are already listed.
-    readonly property var apps: DesktopEntries.applications.values
-        .filter(e => !e.noDisplay && (e.categories || []).includes("Game") && e.id !== "steam"
-            && !String(e.execString || "").includes("steam://") && !steam.some(g => g.name === e.name))
-        .sort((a, b) => a.name.localeCompare(b.name))
+    readonly property var apps: Games.apps
+    Component.onCompleted: Games.refresh()
 
     function gb(bytes) {
         const g = bytes / 1073741824
@@ -38,43 +33,6 @@ ColumnLayout {
         return days <= 0 ? Lang.t("Played today") : (days === 1 ? Lang.t("Played yesterday") : Lang.t("Played %1 days ago").arg(days))
     }
     function play(g) { Apps.openUrl("steam://rungameid/" + g.id) }
-
-    Process {
-        running: true
-        command: ["sh", "-c", `
-for root in "$HOME/.local/share/Steam" "$HOME/.steam/steam" "$HOME/.var/app/com.valvesoftware.Steam/data/Steam"; do
-    [ -d "$root/steamapps" ] || continue
-    cache="$root/appcache/librarycache"
-    { echo "$root/steamapps"; sed -nE 's|^[[:space:]]*"path"[[:space:]]*"(.*)"|\\1/steamapps|p' "$root/steamapps/libraryfolders.vdf" 2>/dev/null; } | sort -u | while read -r lib; do
-        for f in "$lib"/appmanifest_*.acf; do
-            [ -f "$f" ] || continue
-            v() { sed -nE "s|^[[:space:]]*\\"$1\\"[[:space:]]*\\"(.*)\\"|\\\\1|p" "$f" | head -n 1; }
-            id=$(v appid)
-            art() { for n in "$@"; do p=$(find "$cache/$id" -name "$n" 2>/dev/null | head -n 1); [ -n "$p" ] && { echo "$p"; return; }; done; }
-            printf '@@game %s\\t%s\\t%s\\t%s\\t%s\\t%s\\t%s\\n' "$id" "$(v name)" "$(v SizeOnDisk)" "$(v LastPlayed)" "$(art 'library_600x900*.jpg' library_capsule.jpg)" "$(art library_hero.jpg library_header.jpg header.jpg)" "$(art logo.png)"
-        done
-    done
-done
-for t in gamemoderun mangohud gamescope; do command -v $t >/dev/null && echo "@@tool $t"; done
-true`]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const seen = {}, games = [], tools = {}
-                for (const line of text.split("\n")) {
-                    if (line.startsWith("@@tool ")) { tools[line.slice(7).replace("run", "")] = true; continue }
-                    if (!line.startsWith("@@game ")) continue
-                    const p = line.slice(7).split("\t")
-                    // Runtimes and tools are not games.
-                    if (p.length < 7 || !p[0] || seen[p[0]] || /Proton|Steam Linux Runtime|Steamworks|Steam Runtime/.test(p[1])) continue
-                    seen[p[0]] = true
-                    games.push({ id: p[0], name: p[1], size: Number(p[2]) || 0, last: Number(p[3]) || 0, poster: p[4], hero: p[5], logo: p[6] })
-                }
-                page.steam = games.sort((a, b) => (b.last - a.last) || a.name.localeCompare(b.name))
-                page.tools = tools
-                page.scanned = true
-            }
-        }
-    }
 
     // ---- Last played: the game's own artwork ------------------------------------
     ClippingRectangle {
