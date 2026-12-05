@@ -3,5 +3,5 @@
 <rect x="5" y="6" width="54" height="54" rx="17" fill="#000" opacity="0.18"/>
 <rect x="5" y="4" width="54" height="54" rx="17" fill="url(#t)"/>
 <path d="M5 21 a17 17 0 0 1 17 -17 h20 a17 17 0 0 1 17 17 v1 a17 17 0 0 0 -17 -17 h-20 a17 17 0 0 0 -17 17 Z" fill="#fff" opacity="0.18"/>
-<g transform="translate(32 31) scale(1.18)"><path fill="#FFFFFF" d="M-10 -6 H10 C12 -6 13 -4 13 -2 L12 7 C11 10 8 10 6 8 L4 5 H-4 L-6 8 C-8 10 -11 10 -12 7 L-13 -2 C-13 -4 -12 -6 -10 -6 Z"/><path fill="none" stroke="#2F4AC8" stroke-width="2.2" stroke-linecap="round" d="M-7 -2 V3 M-9.5 0.5 H-4.5"/><circle fill="#2F4AC8" cx="5" cy="-1" r="1.6"/><circle fill="#2F4AC8" cx="8" cy="2" r="1.6"/></g>
+<g transform="translate(32 31) scale(1.18)"><path fill="#FFFFFF" transform="scale(0.86) translate(-12 -12)" d="M7.46 13.779v.292h4.142v-3.85h3.796V9.93h-4.115v3.85zm16.248-3.558v1.62h-7.195v2.23H24v-.292h-7.168v-1.646H24V9.929h-7.487v.292zm-16.513 0v1.62H0v2.23h.292v-1.938H7.46V9.929H0v.292Z"/></g>
 </svg>

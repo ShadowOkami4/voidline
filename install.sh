@@ -130,10 +130,6 @@ while read -r dir real aliases; do
     [[ -z $dir ]] && continue
     for a in $aliases; do ln -sf "$real" "$pointer/$dir/$a"; done
 done < "$here/assets/icons/Voidline/aliases.txt"
-# Installed apps get their own logo in the Voidline shape; the shell runs
-# this again at each start for apps installed later.
-cp "$here/assets/icons/adapt.sh" "$pointer/adapt.sh"
-sh "$pointer/adapt.sh" "$pointer" >/dev/null 2>&1 || true
 command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -q -f "$pointer" 2>/dev/null || true
 say "Mouse pointer and icon theme installed to $pointer"
 

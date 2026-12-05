@@ -373,3 +373,25 @@ APPS = {
     "ventoy": app("#7FA0C8", "#3A5A8A", "disk", "ventoygui", "balena-etcher", "balenaEtcher", "io.gitlab.adhami3310.Impression", "usb-creator-gtk", "fedora-media-writer", "org.fedoraproject.MediaWriter"),
     "gnome-tweaks-wrench": app("#9A8CC8", "#5A4A90", "wrench", "utilities-system-tools"),
 }
+
+
+# ---- brands: their own logo, in white --------------------------------------------
+# A drawn symbol says what an app does; for apps people know by their logo
+# (Steam, Discord, Firefox, ...) the logo itself says more. It goes on the
+# same tile, in the same white as the symbols, so the set stays one set.
+def _logo(d):
+    return lambda c: f'<path fill="{INK}" transform="scale(0.86) translate(-12 -12)" d="{d}"/>'
+
+
+def _brand():
+    import re
+    from brands import BRAND, LOGOS
+    for name, slug in BRAND.items():
+        if name not in APPS or slug not in LOGOS:
+            continue
+        svg, names = APPS[name]
+        top, bottom = re.findall(r'stop-color="(#[0-9A-Fa-f]{6})"', svg)[:2]
+        APPS[name] = (tile(top, bottom, _logo(LOGOS[slug])), names)
+
+
+_brand()
