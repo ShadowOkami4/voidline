@@ -380,7 +380,7 @@ APPS = {
 # (Steam, Discord, Firefox, ...) the logo itself says more. It goes on the
 # same tile, in the same white as the symbols, so the set stays one set.
 def _logo(d):
-    return lambda c: f'<path fill="{INK}" transform="scale(0.86) translate(-12 -12)" d="{d}"/>'
+    return lambda c: f'<path fill="{INK}" transform="scale(1.12) translate(-12 -12)" d="{d}"/>'
 
 
 def _brand():

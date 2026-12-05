@@ -3,5 +3,5 @@
 <rect x="5" y="6" width="54" height="54" rx="17" fill="#000" opacity="0.18"/>
 <rect x="5" y="4" width="54" height="54" rx="17" fill="url(#t)"/>
 <path d="M5 21 a17 17 0 0 1 17 -17 h20 a17 17 0 0 1 17 17 v1 a17 17 0 0 0 -17 -17 h-20 a17 17 0 0 0 -17 17 Z" fill="#fff" opacity="0.18"/>
-<g transform="translate(32 31) scale(1.18)"><path fill="#FFFFFF" transform="scale(0.86) translate(-12 -12)" d="M4.006 0v1.6h15.988V0zm15.988 1.6v1.6h1.6V1.6zm1.6 1.6v14.4h-1.6v1.6H4.006v-1.6h-1.6V3.2H.809v17.6h1.599v1.6h1.599V24h15.988v-1.6h1.6v-1.6h1.598V3.2zm-19.187 0h1.599V1.6h-1.6zm4.796 3.2v6.4h1.6V6.4zm7.995 0v6.4h1.599V6.4z"/></g>
+<g transform="translate(32 31) scale(1.18)"><path fill="#FFFFFF" transform="scale(1.12) translate(-12 -12)" d="M4.006 0v1.6h15.988V0zm15.988 1.6v1.6h1.6V1.6zm1.6 1.6v14.4h-1.6v1.6H4.006v-1.6h-1.6V3.2H.809v17.6h1.599v1.6h1.599V24h15.988v-1.6h1.6v-1.6h1.598V3.2zm-19.187 0h1.599V1.6h-1.6zm4.796 3.2v6.4h1.6V6.4zm7.995 0v6.4h1.599V6.4z"/></g>
 </svg>
