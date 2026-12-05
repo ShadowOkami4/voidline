@@ -194,6 +194,12 @@ if command -v Hyprland >/dev/null || command -v hyprland >/dev/null; then
             systemctl --user try-restart xdg-desktop-portal.service >/dev/null 2>&1 || true
             say "Remote control now works through xdg-desktop-portal-luminous ($portals)"
         fi
+        # Its dialogs dark, like the rest of Voidline.
+        luminous=$config/xdg-desktop-portal-luminous/config.toml
+        if [[ -f /usr/share/xdg-desktop-portal/portals/luminous.portal && ! -f $luminous ]]; then
+            mkdir -p "$(dirname "$luminous")"
+            echo 'color_scheme = "dark"' > "$luminous"
+        fi
     else
         warn "Hyprland found but $hypr_main does not exist (Voidline needs the Lua config, Hyprland 0.55+). Start Hyprland once, then re-run."
     fi
