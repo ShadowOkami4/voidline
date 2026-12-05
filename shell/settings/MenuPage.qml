@@ -75,7 +75,7 @@ ColumnLayout {
             id = "voidline-" + slug
             let n = 2
             while (entry(id) || edited[id] !== undefined) id = "voidline-" + slug + "-" + n++
-            sets.push("Type=Application")
+            sets.push("Type=Application", "X-Voidline-Created=true")
         }
         run("set", id, sets)
         open = id
@@ -84,7 +84,8 @@ ColumnLayout {
     function undo(id) { run("undo", id, []); if (open === id) open = "" }
 
     function run(op, id, sets) {
-        if (!/^[\w.@+-]+$/.test(id)) return
+        // Steam names its shortcuts after the game, spaces and all.
+        if (!/^[\w .@+()-]+$/.test(id) || id.trim() !== id) return
         busy = id
         writer.command = ["sh", "-c", writeScript, "sh", op, id, sets.join("\n")]
         writer.running = true
@@ -104,9 +105,18 @@ for d in \${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do
     [ -f "$d/applications/$id.desktop" ] && [ "$d/applications/$id.desktop" != "$own" ] && { orig="$d/applications/$id.desktop"; break; }
 done
 unset IFS
+# Entries that exist only in your own folder (Steam's shortcuts, apps
+# installed for you alone) are kept as they were before the first change,
+# so "Undo changes" can put them back instead of deleting them.
+kept="\${XDG_DATA_HOME:-$HOME/.local/share}/voidline/menu-backup"
 if [ "$op" = undo ]; then
-    grep -q '^X-Voidline-Edited=true' "$own" 2>/dev/null && rm -f "$own"
+    if [ -f "$kept/$id.desktop" ]; then mv -f "$kept/$id.desktop" "$own"
+    elif grep -q '^X-Voidline-Edited=true' "$own" 2>/dev/null && { [ -n "$orig" ] || grep -q '^X-Voidline-Created=true' "$own"; }; then rm -f "$own"
+    fi
 else
+    if [ -f "$own" ] && ! grep -q '^X-Voidline-Edited=true' "$own" && [ ! -f "$kept/$id.desktop" ]; then
+        mkdir -p "$kept" && cp "$own" "$kept/$id.desktop"
+    fi
     if [ ! -f "$own" ]; then
         if [ -n "$orig" ]; then cp "$orig" "$own"; else printf '[Desktop Entry]\\nType=Application\\nCategories=Utility;\\n' > "$own"; fi
     fi
@@ -136,10 +146,12 @@ exit 0`
 loc="\${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 for f in "$loc"/*.desktop; do
     grep -q '^X-Voidline-Edited=true' "$f" 2>/dev/null || continue
-    id=\${f##*/}; id=\${id%.desktop}; kind=own
+    id=\${f##*/}; id=\${id%.desktop}; kind=kept
+    grep -q '^X-Voidline-Created=true' "$f" && kind=own
     IFS=:
     for d in \${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do [ -f "$d/applications/$id.desktop" ] && [ "$d/applications/$id.desktop" != "$f" ] && kind=copy; done
     unset IFS
+    [ -f "\${XDG_DATA_HOME:-$HOME/.local/share}/voidline/menu-backup/$id.desktop" ] && kind=local
     echo "$id|$kind"
 done
 exit 0`]
@@ -307,7 +319,7 @@ cp "$f" "$out" && echo "$out"`, "sh", target, Lang.t("Choose an icon")]
                 onClicked: page.save()
             }
             Action {
-                visible: ed.kind === "copy"
+                visible: ed.kind === "copy" || ed.kind === "local"
                 text: Lang.t("Undo changes")
                 onClicked: page.undo(ed.entryId)
             }
@@ -402,7 +414,7 @@ cp "$f" "$out" && echo "$out"`, "sh", target, Lang.t("Choose an icon")]
                 title: modelData.name
                 description: [
                     modelData.noDisplay ? Lang.t("Hidden") : "",
-                    kind === "copy" ? Lang.t("Changed") : (kind === "own" ? Lang.t("Added by you") : ""),
+                    (kind === "copy" || kind === "local" || kind === "kept") ? Lang.t("Changed") : (kind === "own" ? Lang.t("Added by you") : ""),
                     modelData.comment || modelData.genericName || ""
                 ].filter(s => s.length > 0).join(" · ")
                 clickable: true

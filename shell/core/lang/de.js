@@ -180,6 +180,8 @@ var words = {
 "Install apps": "Apps installieren",
 "Start menu": "Startmenü",
 "Search your games": "Spiele durchsuchen",
+"%1 hidden": "%1 ausgeblendet",
+"Right click hides a game": "Rechtsklick blendet ein Spiel aus",
 "Steam and installed games": "Steam und installierte Spiele",
 "%1 apps": "%1 Apps",
 "Right click pins an app": "Rechtsklick heftet eine App an",

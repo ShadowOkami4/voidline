@@ -176,9 +176,12 @@ PanelSurface {
 
     // ---- tabs: apps, games ----------------------------------------------------
     property string tab: "apps"
+    // Hidden games (right click) show up again, greyed out, while this is on.
+    property bool showHidden: false
     readonly property var gameResults: {
         const q = words.toLowerCase()
-        return q.length === 0 ? Games.all : Games.all.filter(g => g.name.toLowerCase().includes(q))
+        const list = showHidden ? Games.everything : Games.all
+        return q.length === 0 ? list : list.filter(g => g.name.toLowerCase().includes(q))
     }
     function switchTab(name) {
         tab = name
@@ -218,7 +221,7 @@ true`]
 
     onOpenChanged: {
         if (open) {
-            search.text = ""; grid.currentIndex = 0; tab = "apps"; armed = ""; powerBtn.selected = false
+            search.text = ""; grid.currentIndex = 0; tab = "apps"; armed = ""; showHidden = false; powerBtn.selected = false
             search.forceActiveFocus()
             who.running = true
         }
@@ -353,9 +356,25 @@ true`]
             TabChip { name: "apps"; glyph: "apps"; text: Lang.t("Apps") }
             TabChip { name: "games"; glyph: "sports_esports"; text: Lang.t("Games"); count: Games.all.length }
             Item { Layout.fillWidth: true }
+            Pressable {
+                visible: root.tab === "games" && Games.hiddenCount > 0
+                implicitWidth: hiddenLabel.implicitWidth + 24
+                implicitHeight: 30
+                color: root.showHidden ? Theme.secondaryContainer : "transparent"
+                restRadius: Theme.cornerFull
+                onClicked: root.showHidden = !root.showHidden
+                Label {
+                    id: hiddenLabel
+                    anchors.centerIn: parent
+                    text: Lang.t("%1 hidden").arg(Games.hiddenCount)
+                    font.pixelSize: Theme.textLabelS
+                    font.weight: Font.DemiBold
+                    color: root.showHidden ? Theme.inkOnSecondaryContainer : Theme.primary
+                }
+            }
             Label {
                 text: root.tab === "games"
-                    ? (Games.steam.length > 0 ? Lang.t("Steam and installed games") : "")
+                    ? (Games.all.length > 0 ? Lang.t("Right click hides a game") : "")
                     : (root.words.length > 0 ? Lang.t("%1 apps").arg(root.results.length) : Lang.t("Right click pins an app"))
                 font.pixelSize: Theme.textLabelS
                 color: Theme.inkMuted
@@ -522,7 +541,13 @@ true`]
                 height: games.cellHeight
                 color: "transparent"
                 restRadius: Theme.cornerL
-                onClicked: { Shell.close(); Games.start(modelData) }
+                opacity: modelData.hidden ? 0.4 : 1
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                // Right click hides the game from this list, or brings it back.
+                onClicked: mouse => {
+                    if (mouse.button === Qt.RightButton) Apps.toggleGame(modelData.key)
+                    else { Shell.close(); Games.start(modelData) }
+                }
                 onHoveredChanged: if (hovered) games.currentIndex = index
 
                 ClippingRectangle {
