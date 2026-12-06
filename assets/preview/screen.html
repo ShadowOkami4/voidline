@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<!-- The laptop screen for the website preview: the same desktop as preview.html, full screen (16:10).
+     msedge --headless --screenshot=screen.png --window-size=1920,1200 screen.html -->
+<html><head><meta charset="utf-8"><style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1920px; height: 1200px; overflow: hidden; background: #07060b;
+    font-family: "Roboto Flex", "Roboto", "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+  /* screen mock */
+  .screen { position: absolute; left: 0; top: 0; width: 640px; height: 400px; zoom: 3;
+            border-radius: 0; overflow: hidden;
+            background: url("../wallpapers/16x9/voidline-bloom.png") 92% 80% / 1200px auto no-repeat, #07060b;
+             }
+  .frame { position: absolute; inset: 0; border: 10px solid #121019; border-top-width: 38px; border-radius: 0 0 0 0; box-shadow: inset 0 0 0 0 transparent; }
+  .bar { position: absolute; left: 0; right: 0; top: 0; height: 38px; display: flex;
+         align-items: center; padding: 0 18px; gap: 14px; font-size: 13px; color: #D8D0E6; }
+  .ws { display: flex; gap: 6px; align-items: center; }
+  .ws span { width: 8px; height: 8px; border-radius: 4px; background: #4A4458; }
+  .ws span.on { width: 26px; background: #C3B1FF; }
+  .clock { position: absolute; left: 50%; transform: translateX(-50%); font-weight: 700; font-size: 14px; }
+  .status { margin-left: auto; display: flex; gap: 10px; align-items: center; }
+  .status s { text-decoration: none; width: 14px; height: 14px; border-radius: 4px; background: #8F86A3; opacity: .8; }
+  .status em { font-style: normal; padding: 3px 10px; border-radius: 999px; background: #3C2C78; color: #E6DDFF; font-weight: 700; }
+
+  .qs { position: absolute; right: 10px; top: 38px; width: 228px; padding: 12px;
+        background: #121019; border-radius: 0 0 20px 20px; display: grid; gap: 10px; }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tile { height: 46px; border-radius: 16px; background: #24202E; display: flex; align-items: center;
+          gap: 8px; padding: 0 12px; font-size: 12px; font-weight: 600; color: #D8D0E6; }
+  .tile.on { background: #C3B1FF; color: #2A1A5E; border-radius: 999px; }
+  .tile i { width: 14px; height: 14px; border-radius: 5px; background: currentColor; opacity: .7; }
+  .slider { height: 30px; border-radius: 999px; background: #24202E; position: relative; overflow: hidden; }
+  .slider::before { content: ""; position: absolute; inset: 0 38% 0 0; background: #8E6BFF; border-radius: 999px; }
+
+  .slider.short::before { right: 64%; background: #5ED3DC; }
+  .launcher { position: absolute; left: 34px; bottom: 30px; width: 270px; padding: 14px;
+              background: rgba(18,16,25,.94); border-radius: 24px; box-shadow: 0 20px 40px rgba(0,0,0,.5); }
+  .search { height: 38px; border-radius: 999px; background: #24202E; display: flex; align-items: center;
+            padding: 0 16px; font-size: 13px; color: #8F86A3; }
+  .apps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 14px; }
+  .apps span { aspect-ratio: 1; border-radius: 14px; }
+</style></head><body>
+  <div class="screen">
+    <div class="frame"></div>
+    <div class="bar">
+      <div class="ws"><span class="on"></span><span></span><span></span><span></span></div>
+      <div class="clock">12:40</div>
+      <div class="status"><s></s><s></s><s></s><em>86%</em></div>
+    </div>
+    <div class="qs">
+      <div class="tiles">
+        <div class="tile on"><i></i>Wi-Fi</div>
+        <div class="tile"><i></i>Bluetooth</div>
+        <div class="tile on"><i></i>Dark</div>
+        <div class="tile"><i></i>Focus</div>
+      </div>
+      <div class="slider"></div>
+      <div class="slider short"></div>
+    </div>
+    <div class="launcher">
+      <div class="search">Search apps</div>
+      <div class="apps">
+        <span style="background:#C3B1FF"></span><span style="background:#5ED3DC"></span>
+        <span style="background:#E8A0BF"></span><span style="background:#F2C46D"></span>
+        <span style="background:#8E6BFF"></span><span style="background:#7FD6A5"></span>
+        <span style="background:#A78BFA"></span><span style="background:#F59E8B"></span>
+        <span style="background:#6CA8FF"></span><span style="background:#D3B8FF"></span>
+      </div>
+    </div>
+  </div>
+</body></html>
