@@ -19,7 +19,7 @@
     </mask>
   </defs>
   <g id="orbit-back" inkscape:groupmode="layer" inkscape:label="Orbit (back)" mask="url(#behind-planet)">
-    <ellipse cx="512" cy="512" rx="452" ry="136" fill="none" stroke="#E6DDFF" stroke-width="40" transform="rotate(-22 512 512)" opacity="0.55"/>
+    <ellipse cx="512" cy="512" rx="452" ry="136" fill="none" stroke="#E6DDFF" stroke-width="40" transform="rotate(-22 512 512)"/>
   </g>
   <g id="planet" inkscape:groupmode="layer" inkscape:label="Planet" mask="url(#orbit-gap)">
     <circle id="void" cx="512" cy="512" r="212.0" fill="#0B0910"/>
@@ -31,6 +31,6 @@
     <ellipse cx="512" cy="512" rx="452" ry="136" fill="none" stroke="#E6DDFF" stroke-width="40" transform="rotate(-22 512 512)" clip-path="url(#front-half)"/>
   </g>
   <g id="moon" inkscape:groupmode="layer" inkscape:label="Moon">
-    <circle cx="926.32" cy="389.93" r="40" fill="#5ED3DC"/>
+    <circle cx="934.12" cy="356.79" r="40" fill="#5ED3DC"/>
   </g>
 </svg>

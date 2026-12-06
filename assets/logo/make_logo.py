@@ -87,7 +87,7 @@ def mark(mono=None):
 """
     out = defs
     out += layer("orbit-back", "Orbit (back)",
-                 f'    <ellipse {ell} fill="none" stroke="{col("orbit")}" stroke-width="{ORBIT_W}" transform="{orbit}" opacity="{1 if mono else .55}"/>\n',
+                 f'    <ellipse {ell} fill="none" stroke="{col("orbit")}" stroke-width="{ORBIT_W}" transform="{orbit}"/>\n',
                  ' mask="url(#behind-planet)"')
     planet = ""
     if not mono:
@@ -98,8 +98,8 @@ def mark(mono=None):
     out += layer("planet", "Planet", planet, ' mask="url(#orbit-gap)"')
     out += layer("orbit-front", "Orbit (front)",
                  f'    <ellipse {ell} fill="none" stroke="{col("orbit")}" stroke-width="{ORBIT_W}" transform="{orbit}" clip-path="url(#front-half)"/>\n')
-    # Moon: on the front of the orbit, near its right end, clear of the planet.
-    t = math.radians(18)
+    # Moon: at the right end of the orbit, well clear of the planet.
+    t = math.radians(6)
     mx, my = ORX * math.cos(t), ORY * math.sin(t)
     r = math.radians(TILT)
     x, y = C + mx * math.cos(r) - my * math.sin(r), C + mx * math.sin(r) + my * math.cos(r)
