@@ -18,7 +18,7 @@ Singleton {
     // are working on.
     function here() { return Quickshell.screens.find(s => s.name === focusedOutput) ?? mainScreen }
     property bool settingsOpen: false
-    readonly property string version: "0.4.0-dev"
+    readonly property string version: "0.4.0"
 
     // Exclusive zone for windows that must cover the whole screen, bars and
     // all (wallpaper, lock, dialogs). The protocol wants exactly -1, but the

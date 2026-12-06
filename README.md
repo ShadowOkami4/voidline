@@ -4,8 +4,8 @@ Voidline is a desktop shell: a layer around a Wayland window manager that turns
 it into a full desktop. It is built with [Quickshell](https://quickshell.org/)
 and designed in Material 3 Expressive.
 
-**0.4 is a full rewrite and a development preview.** It is not yet a
-replacement for 0.3.0 (see [Status](#status)).
+**0.4.0 is a full rewrite** and replaces 0.3.0dev. The old shell stays
+available under the tag [`v0.3.0dev`](https://github.com/ShadowOkami4/voidline/tree/v0.3.0dev).
 
 - Works on **Hyprland** (Lua config, 0.55+) and **Niri**, from the same code.
 - Three **styles**, switchable live: **Voidline** (connected bar, screen frame
@@ -19,7 +19,7 @@ replacement for 0.3.0 (see [Status](#status)).
 ## Install (Arch Linux)
 
 ```bash
-git clone --branch v4 https://github.com/ShadowOkami4/voidline.git
+git clone https://github.com/ShadowOkami4/voidline.git
 cd voidline
 ./install.sh --install-deps
 ```
@@ -58,9 +58,9 @@ Open **Voidline Settings** from the launcher or the gear in quick settings.
 | Section | Pages |
 | --- | --- |
 | Connections | Network (Wi-Fi and wired, needs NetworkManager), Bluetooth |
-| Device | Display (resolution, refresh rate, scale, brightness, arrangement of extra screens), Sound (devices and per-app volume), Lock & sleep, Battery & power, Storage & drives, Games (game mode, library) |
-| Personalisation | Style, Wallpaper & colours, Hyprland or Niri, Apps & startup (app theme, icons, pointer, night light, autostart), Interface |
-| System | Notifications, Keyboard shortcuts, Default apps, Date & time, About |
+| Device | Display (resolution, refresh rate, scale, brightness, arrangement of extra screens), Drawing tablet, Stream Deck, Sound (devices and per-app volume), Lock & sleep, Battery & power, Storage & drives, Games (game mode, library) |
+| Personalisation | Style, Wallpaper & colours, Hyprland or Niri, Apps & startup (app theme, icons, pointer, night light, autostart), Start menu, Interface |
+| System | Notifications, Keyboard shortcuts, Default apps, Install apps (pacman, AUR, Flathub), Date & time, Users & region, Accessibility, About |
 
 Display changes are applied first and saved only after you confirm them; without
 confirmation they revert after 15 seconds.
@@ -146,7 +146,7 @@ Two rules keep it portable:
 
 ## Status
 
-Working in 0.4: bar, screen frame, dock, task list, workspaces, tray, clock,
+Working in 0.4.0: bar, screen frame, dock, task list, workspaces, tray, clock,
 launcher, quick settings (network, Bluetooth, do not disturb, theme, volume,
 brightness, power), notifications, wallpaper with palette extraction, minimise,
 live style switching, and a settings app with network, Bluetooth, display,
@@ -168,9 +168,8 @@ of them): `cliphist` and
 `wf-recorder` (recording), `hyprsunset` or `gammastep` (night light),
 `pacman-contrib` (update check).
 
-Not written yet: translations, Bluetooth pairing prompts, users, printers,
-language and accessibility settings. The Lyra assistant and the Voidline terminal are
-not planned for 0.4.
+The shell is in English and German. The Lyra assistant and the Voidline
+terminal from 0.3 are not part of 0.4.
 
 Known limits:
 
