@@ -94,7 +94,8 @@ exit 0`, "sh", Config.dark ? "1" : "0"])
 command -v gsettings >/dev/null || exit 0
 echo "ok=1"
 g() { gsettings get org.gnome.desktop.interface "$1" 2>/dev/null | tr -d "'"; }
-echo "icon=$(g icon-theme)"; echo "cursor=$(g cursor-theme)"; echo "size=$(g cursor-size)"for d in /usr/share/icons "$HOME/.local/share/icons" "$HOME/.icons"; do
+echo "icon=$(g icon-theme)"; echo "cursor=$(g cursor-theme)"; echo "size=$(g cursor-size)"
+for d in /usr/share/icons "$HOME/.local/share/icons" "$HOME/.icons"; do
     for t in "$d"/*/; do
         [ -d "$t" ] || continue
         n=$(basename "$t")

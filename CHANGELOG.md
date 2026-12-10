@@ -32,6 +32,11 @@
   keyboard, screen reader, calm windows) as one-tap tiles on top; Apps &
   startup shows how apps look (dark or light, icon set, pointer, colours)
   with real app icons, and startup entries carry their app's icon.
+- Fixed: the Printers page took seconds to open, because CUPS first looked
+  for printers on the network; it now asks for this computer's printers
+  by name and opens at once.
+- Fixed: Apps & startup listed no icon sets or pointers and did not find
+  the night light tool (broken since the pointer change on 5 December).
 - **pacman package** `voidline-git` (`packaging/voidline-git`): `makepkg -si`,
   then `voidline-setup`. Settings → About knows package installs and offers
   to switch to a version pacman brought.
