@@ -21,6 +21,7 @@ Singleton {
         { id: "lock", icon: "lock", lobes: 0, label: Lang.t("Lock & sleep"), hint: Lang.t("Auto lock, screen off"), words: Lang.t("lock screen sleep idle timeout suspend lid password automatic"), view: "LockPage.qml" },
         { id: "power", icon: "battery_full", lobes: 8, label: Lang.t("Battery & power"), hint: Lang.t("Power mode, sleep, shut down"), words: Lang.t("battery power mode performance saver sleep suspend restart shutdown logout"), view: "PowerPage.qml" },
         { id: "drives", icon: "hard_drive", lobes: 5, label: Lang.t("Storage & drives"), hint: Lang.t("Disk space, USB drives"), words: Lang.t("storage disk drive usb stick mount eject unmount space free removable sd card"), view: "DrivesPage.qml" },
+        { id: "printers", icon: "print", lobes: 5, label: Lang.t("Printers"), hint: Lang.t("Add, print, queue"), words: Lang.t("printer printers print printing cups queue test page scanner paper"), view: "PrintersPage.qml" },
         { id: "games", icon: "sports_esports", lobes: 4, label: Lang.t("Games"), hint: Lang.t("Game mode, library"), words: Lang.t("games gaming game mode steam library performance fps"), view: "GamesPage.qml" },
         { section: Lang.t("Personalisation") },
         { id: "style", icon: "dashboard_customize", lobes: 8, label: Lang.t("Style"), hint: "Voidline, Windows, macOS", words: Lang.t("style layout taskbar dock bar windows macos voidline"), view: "StylePage.qml" },
@@ -35,7 +36,7 @@ Singleton {
         { id: "apps", icon: "apps", lobes: 4, label: Lang.t("Default apps"), hint: Lang.t("Browser, files, terminal"), words: Lang.t("default apps applications browser file manager terminal editor image video music pdf mail open with"), view: "DefaultAppsPage.qml" },
         { id: "install", icon: "download", lobes: 8, label: Lang.t("Install apps"), hint: Lang.t("Find, install, update"), words: Lang.t("install apps software store package pacman flatpak flathub update upgrade remove uninstall download program"), view: "InstallPage.qml" },
         { id: "datetime", icon: "schedule", lobes: 5, label: Lang.t("Date & time"), hint: Lang.t("Time zone, clock"), words: Lang.t("date time clock timezone zone ntp automatic seconds 24 hour"), view: "DateTimePage.qml" },
-        { id: "users", icon: "person", lobes: 5, label: Lang.t("Users & region"), hint: Lang.t("Password, language, printers"), words: Lang.t("user account password language region locale printer printers scanner name"), view: "UsersPage.qml" },
+        { id: "users", icon: "person", lobes: 5, label: Lang.t("Users & region"), hint: Lang.t("Password, language, scanners"), words: Lang.t("user account password language region locale scanner name"), view: "UsersPage.qml" },
         { id: "access", icon: "accessibility_new", lobes: 0, label: Lang.t("Accessibility"), hint: Lang.t("Larger text, less motion"), words: Lang.t("accessibility large text size zoom pointer motion contrast screen reader keyboard a11y"), view: "AccessPage.qml" },
         { id: "about", icon: "info", lobes: 4, label: Lang.t("About"), hint: "Version " + Shell.version, words: Lang.t("about version system computer processor memory graphics kernel"), view: "AboutPage.qml" }
     ]

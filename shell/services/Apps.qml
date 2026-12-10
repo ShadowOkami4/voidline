@@ -105,9 +105,24 @@ Singleton {
         .concat(Appearance.cursorTheme.length > 0 && Appearance.cursorTheme !== "default"
             ? ["XCURSOR_THEME=" + Appearance.cursorTheme, "XCURSOR_SIZE=" + Appearance.cursorSize] : [])
 
-    // The terminal chosen in Settings > Default apps, in the home folder.
+    // The terminal to start: the one from Settings > Default apps when it is
+    // installed, otherwise the first one found, so apps that need a terminal
+    // never open nothing (an older config may still name kitty).
+    property string terminal: Config.terminal
+    Process {
+        id: findTerminal
+        running: true
+        command: ["sh", "-c", "for t in \"$1\" ghostty kitty foot alacritty wezterm konsole gnome-terminal xterm; do [ -n \"$t\" ] && command -v \"$t\" >/dev/null && { echo \"$t\"; exit 0; }; done", "sh", Config.terminal]
+        stdout: StdioCollector { onStreamFinished: if (text.trim().length > 0) root.terminal = text.trim() }
+    }
+    Connections {
+        target: Config
+        function onTerminalChanged() { root.terminal = Config.terminal; findTerminal.running = false; Qt.callLater(() => findTerminal.running = true) }
+    }
+
+    // The terminal, in the home folder.
     function openTerminal() {
-        const t = String(Config.terminal || "").trim()
+        const t = String(root.terminal || "").trim()
         if (t.length === 0) return
         Quickshell.execDetached({ command: ["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...root.appEnv, t], workingDirectory: Quickshell.env("HOME") })
     }
@@ -121,7 +136,7 @@ Singleton {
     function launch(entry) {
         let cmd = entry.command.slice()
         if (cmd.length === 0) { entry.execute(); return }
-        if (entry.runInTerminal) cmd = [Config.terminal, "-e"].concat(cmd)
+        if (entry.runInTerminal) cmd = [root.terminal, "-e"].concat(cmd)
         const context = { command: ["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...root.appEnv].concat(cmd) }
         if (entry.workingDirectory) context.workingDirectory = entry.workingDirectory
         Quickshell.execDetached(context)

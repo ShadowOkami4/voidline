@@ -1,0 +1,41 @@
+# Changelog
+
+## Unreleased
+
+- **Printers** page in Settings (Device → Printers): see your printers and
+  what they are printing, set the default, print a test page, pause, remove,
+  cancel jobs. Add printers by searching the network and USB or by address;
+  network printers need no driver. Switches CUPS on when it is off. The
+  installer now installs `cups`.
+- The default terminal is now **Ghostty** (was kitty), and the installer
+  installs it. If the terminal in Settings is not installed, Voidline uses
+  the first one it finds instead of opening nothing.
+- `./install.sh --uninstall` also undoes what the installer changed for screen
+  sharing (`xdph.conf`) and remote control (portal files), and removes the
+  Files right-click entries. Before, screen sharing failed after uninstalling.
+- Docs: [troubleshooting](docs/troubleshooting.md) and
+  [translating](docs/translating.md).
+
+## 0.4.0
+
+A full rewrite. 0.3.0dev stays available under the tag `v0.3.0dev`.
+
+- One shell for **Hyprland** (Lua config, 0.55+) and **Niri**.
+- Three **styles**, switchable live: Voidline (connected bar, screen frame,
+  attached panels), Windows (taskbar, start menu) and macOS (menu bar, dock).
+- **Minimise** on a tiling window manager, with the task list and dock.
+- Launcher with apps, calculator, command runner (`>`) and web search; quick
+  settings; notifications; calendar; window switcher; clipboard history;
+  emoji picker; screenshots and screen recording; media controls.
+- **Settings app**: network, Bluetooth, display, drawing tablet, Stream Deck,
+  sound, lock and sleep, battery and power, storage, games, style, wallpaper
+  and colours, window manager, apps and startup, start menu, interface,
+  notifications, keyboard shortcuts, default apps, installing apps, date and
+  time, users and region, accessibility, about.
+- Wallpapers with palette extraction and **live wallpapers** (QML scenes).
+- Lock screen (PAM), polkit password dialog, screen-sharing picker, login
+  screen theme (SDDM), Voidline pointer and icon theme.
+- English and German.
+- `voidlinectl` for scripts and a `doctor` check.
+
+Not part of 0.4: the Lyra assistant and the Voidline terminal from 0.3.

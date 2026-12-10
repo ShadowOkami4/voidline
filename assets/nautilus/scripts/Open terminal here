@@ -6,4 +6,8 @@ dir=$(printf '%s\n' "$NAUTILUS_SCRIPT_SELECTED_FILE_PATHS" | head -n 1)
 [ -d "$dir" ] || dir=$PWD
 cfg="${XDG_CONFIG_HOME:-$HOME/.config}/voidline/config.json"
 term=$(sed -n 's/.*"terminal": *"\([^"]*\)".*/\1/p' "$cfg" 2>/dev/null | head -n 1)
-cd "$dir" && exec env -u QT_SCALE_FACTOR -u MALLOC_CONF "${term:-kitty}"
+# The chosen terminal when it is installed, otherwise the first one found.
+for t in "$term" ghostty kitty foot alacritty wezterm konsole gnome-terminal xterm; do
+    [ -n "$t" ] && command -v "$t" >/dev/null && break
+done
+cd "$dir" && exec env -u QT_SCALE_FACTOR -u MALLOC_CONF "$t"

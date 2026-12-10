@@ -282,7 +282,7 @@ Singleton {
             property list<string> workspaceNames: []
             property bool windowButtons: true
             property real uiScale: 0.75
-            property string terminal: "kitty"
+            property string terminal: "ghostty"
 
             property list<string> displays: []
             property list<string> displayProfiles: []

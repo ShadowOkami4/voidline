@@ -1,0 +1,36 @@
+name: Idea or feature request
+description: Something Voidline should do, or do differently.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like?
+      description: Describe it from your side, as a user. What would you do, and what should happen?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why?
+      description: What are you trying to do that is hard or impossible now?
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it belong?
+      options:
+        - Bar, dock or taskbar
+        - Launcher
+        - Quick settings
+        - Notifications
+        - Settings app
+        - Lock screen
+        - Wallpapers
+        - Installer or updates
+        - Something new
+        - Not sure
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Sketches, screenshots of how another desktop does it, links.

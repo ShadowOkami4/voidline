@@ -20,7 +20,7 @@ ColumnLayout {
     function refresh() { read.running = true }
     function terminal(command) {
         Quickshell.execDetached(["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...Apps.appEnv,
-            Config.terminal, "-e", "sh", "-c", command + "; echo; echo 'Press Enter to close.'; read _"])
+            Apps.terminal, "-e", "sh", "-c", command + "; echo; echo 'Press Enter to close.'; read _"])
     }
     // "de_DE.UTF-8" -> "Deutsch (Deutschland)" where Qt knows the language.
     function pretty(code) {
@@ -32,7 +32,7 @@ ColumnLayout {
     Process {
         id: read
         running: true
-        command: ["sh", "-c", "echo \"user=$USER\"; echo \"name=$(getent passwd \"$USER\" | cut -d: -f5 | cut -d, -f1)\"; echo \"host=$(cat /etc/hostname 2>/dev/null)\"; p=$(busctl --system get-property org.freedesktop.Accounts /org/freedesktop/Accounts/User$(id -u) org.freedesktop.Accounts.User IconFile 2>/dev/null | cut -d'\"' -f2); [ -f \"$p\" ] && echo \"picture=$p\"; [ -f \"$HOME/.face\" ] && echo \"face=$HOME/.face\"; echo \"admin=$(id -nG | tr ' ' '\\n' | grep -cx wheel)\"; echo \"lang=$(localectl status 2>/dev/null | sed -n 's/.*LANG=//p' | head -n 1)\"; echo \"printers=$(command -v system-config-printer >/dev/null && echo yes)\"; echo \"scanapp=$(command -v simple-scan >/dev/null && echo yes)\"; echo \"cups=$(systemctl is-active cups.service cups.socket 2>/dev/null | grep -c '^active')\"; locale -a 2>/dev/null | grep -i 'utf' | sed 's/^/locale=/'"]
+        command: ["sh", "-c", "echo \"user=$USER\"; echo \"name=$(getent passwd \"$USER\" | cut -d: -f5 | cut -d, -f1)\"; echo \"host=$(cat /etc/hostname 2>/dev/null)\"; p=$(busctl --system get-property org.freedesktop.Accounts /org/freedesktop/Accounts/User$(id -u) org.freedesktop.Accounts.User IconFile 2>/dev/null | cut -d'\"' -f2); [ -f \"$p\" ] && echo \"picture=$p\"; [ -f \"$HOME/.face\" ] && echo \"face=$HOME/.face\"; echo \"admin=$(id -nG | tr ' ' '\\n' | grep -cx wheel)\"; echo \"lang=$(localectl status 2>/dev/null | sed -n 's/.*LANG=//p' | head -n 1)\"; echo \"scanapp=$(command -v simple-scan >/dev/null && echo yes)\"; locale -a 2>/dev/null | grep -i 'utf' | sed 's/^/locale=/'"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const out = {}, list = []
@@ -328,11 +328,10 @@ ColumnLayout {
             hue: 5
             lobes: 0
             title: Lang.t("Printers")
-            description: page.facts.printers !== "yes" ? Lang.t("Needs the packages “cups” and “system-config-printer”.")
-                : (page.facts.cups === "0" ? Lang.t("The print service is not running. Start it with:  sudo systemctl enable --now cups.socket") : Lang.t("Add and manage printers."))
-            clickable: page.facts.printers === "yes"
-            onClicked: Quickshell.execDetached(["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...Apps.appEnv, "system-config-printer"])
-            MIcon { visible: page.facts.printers === "yes"; icon: "arrow_outward"; size: 22; color: Theme.inkMuted }
+            description: Lang.t("Add printers, set the default, see what is printing.")
+            clickable: true
+            onClicked: Shell.openSettings("printers")
+            MIcon { icon: "chevron_right"; size: 22; color: Theme.inkMuted }
         }
         SegItem {
             icon: "scanner"
