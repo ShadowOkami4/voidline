@@ -3,8 +3,14 @@
 # The scale is applied to the whole shell at once, so it has to be set before
 # Quickshell starts; the shell re-runs this script when "uiScale" changes.
 cfg="${XDG_CONFIG_HOME:-$HOME/.config}/voidline/config.json"
-scale=$(awk -F: '/"uiScale"/ { gsub(/[^0-9.]/, "", $2); v = $2 + 0; if (v < 0.5) v = 0.5; if (v > 1.5) v = 1.5; print v; exit }' "$cfg" 2>/dev/null)
-[ -n "$scale" ] || scale=0.75
+
+# Only one start at a time: two restarts racing each other could leave two
+# bars or none at all.
+lock="${XDG_RUNTIME_DIR:-/tmp}/voidline-start.lock"
+if command -v flock >/dev/null; then
+    exec 9>"$lock"
+    flock -w 10 9 || exit 0
+fi
 
 # Started from outside the desktop session (a terminal over ssh, a text
 # console), the shell would lack what apps need to reach the screen, and
@@ -57,6 +63,13 @@ for other in dunst mako swaync; do pkill -x "$other" 2>/dev/null; done
 icons=$(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null | tr -d "'")
 [ -n "$icons" ] && [ "$icons" != "Adwaita" ] || icons=Voidline
 [ -n "${QS_ICON_THEME:-}" ] || export QS_ICON_THEME="$icons"
+
+# Read only now, after the old shell has stopped and saved its settings.
+scale=$(awk -F: '/"uiScale"/ { gsub(/[^0-9.]/, "", $2); v = $2 + 0; if (v < 0.5) v = 0.5; if (v > 1.5) v = 1.5; print v; exit }' "$cfg" 2>/dev/null)
+[ -n "$scale" ] || scale=0.75
+
+# The lock is not handed on to the shell.
+exec 9>&-
 
 export VOIDLINE_UI_SCALE="$scale"
 export QT_SCALE_FACTOR="$scale"
