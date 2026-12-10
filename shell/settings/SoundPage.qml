@@ -5,6 +5,12 @@ import QtQuick.Layouts
 import qs.core
 import qs.widgets
 
+// Sound: what plays where and how loud.
+//
+//   the output in use, large, with its volume
+//   the other outputs to switch to, each with the kind of device it is
+//   the microphone, with its level and the other inputs
+//   every app that plays sound, with its own volume
 ColumnLayout {
     id: page
     spacing: 24
@@ -17,54 +23,95 @@ ColumnLayout {
     readonly property PwNode source: Pipewire.defaultAudioSource
 
     function label(n) { return n.description || n.nickname || n.name || Lang.t("Unknown device") }
-    function appName(n) {
-        const p = n.properties || {}
-        return p["application.name"] || n.description || n.name || Lang.t("Application")
+    function prop(n, key) { return (n && n.properties && n.properties[key]) || "" }
+
+    // What kind of device a node is, as an icon and a short name.
+    function kind(n) {
+        if (!n) return { icon: "volume_off", name: Lang.t("No output") }
+        const text = (label(n) + " " + (n.name || "") + " " + prop(n, "device.form-factor") + " " + prop(n, "device.bus")).toLowerCase()
+        if (n.name && n.name.startsWith("bluez")) return { icon: "headphones", name: Lang.t("Bluetooth") }
+        if (/hdmi|displayport|\bdp\b/.test(text)) return { icon: "tv", name: Lang.t("Screen") }
+        if (/headset/.test(text)) return { icon: "headset_mic", name: Lang.t("Headset") }
+        if (/headphone/.test(text)) return { icon: "headphones", name: Lang.t("Headphones") }
+        if (/usb/.test(text)) return { icon: "usb", name: Lang.t("USB audio") }
+        if (/mic/.test(text) || !n.isSink) return { icon: "mic", name: Lang.t("Microphone") }
+        return { icon: "speaker", name: Lang.t("Speakers") }
     }
+    function appName(n) { return prop(n, "application.name") || n.description || n.name || Lang.t("Application") }
+    function appIcon(n) { return prop(n, "application.icon-name") || prop(n, "application.process.binary").toLowerCase() }
+    // What the app plays, when it says so ("Song - Artist", a video title).
+    function playing(n) {
+        const m = prop(n, "media.name")
+        return m && m !== appName(n) && !/^(playback|audio stream|output|playstream)$/i.test(m) ? m : ""
+    }
+    function percent(v) { return Math.round(v * 100) + "%" }
 
     PwObjectTracker { objects: page.nodes }
 
-    // ---- output ------------------------------------------------------------------
+    // ---- output: the device in use ---------------------------------------------------
+    HeroCard {
+        id: out
+        readonly property bool ok: !!page.sink && !!page.sink.audio
+        readonly property bool muted: ok && page.sink.audio.muted
+        readonly property real volume: ok ? page.sink.audio.volume : 0
+        active: ok && !muted
+        icon: !ok ? "volume_off" : (muted ? "volume_off" : page.kind(page.sink).icon)
+        lobes: 9
+        title: !ok ? Lang.t("No output device found") : (muted ? Lang.t("Muted") : page.kind(page.sink).name)
+        subtitle: ok ? page.label(page.sink) : Lang.t("Connect speakers or headphones.")
+
+        Row {
+            visible: out.ok
+            spacing: 14
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                text: page.percent(out.volume)
+                font.pixelSize: 40
+                font.weight: Font.Black
+                font.letterSpacing: -1.5
+                color: out.ink
+                opacity: out.muted ? 0.5 : 1
+            }
+            IconBtn {
+                anchors.verticalCenter: parent.verticalCenter
+                icon: out.muted ? "volume_off" : "volume_up"
+                size: 48
+                tonal: true
+                selected: out.muted
+                onClicked: page.sink.audio.muted = !out.muted
+            }
+        }
+
+        extra: ExpSlider {
+            visible: out.ok
+            Layout.fillWidth: true
+            implicitHeight: 52
+            icon: "volume_up"
+            opacity: out.muted ? 0.5 : 1
+            value: out.volume
+            onMoved: v => { page.sink.audio.muted = false; page.sink.audio.volume = v }
+        }
+    }
+
+    // ---- where sound goes --------------------------------------------------------------
     SegGroup {
-        title: Lang.t("Output")
-
-        Label {
-            Layout.margins: 18
-            visible: !page.sink
-            text: Lang.t("No output device found.")
-            color: Theme.inkMuted
-        }
-
-        VolumeItem {
-            visible: !!page.sink
-            node: page.sink
-            hue: 0
-            lobes: 8
-            title: Lang.t("Volume")
-            description: page.sink ? page.label(page.sink) : ""
-        }
-
+        visible: page.outputs.length > 0
+        title: Lang.t("Play sound on")
         Repeater {
-            model: page.outputs.length > 1 ? page.outputs : []
-            SegItem {
-                id: out
+            model: page.outputs
+            DeviceRow {
                 required property PwNode modelData
-                readonly property bool current: modelData === page.sink
-                icon: "speaker"
-                hue: 1
-                lobes: 4
-                title: page.label(modelData)
-                description: current ? Lang.t("In use") : ""
-                clickable: !current
-                onClicked: Pipewire.preferredDefaultAudioSink = modelData
-                MIcon { visible: out.current; icon: "check_circle"; filled: true; size: 24; color: Theme.primary }
+                what: page.kind(modelData)
+                description: page.label(modelData)
+                current: modelData === page.sink
+                onPicked: Pipewire.preferredDefaultAudioSink = modelData
             }
         }
     }
 
-    // ---- input -------------------------------------------------------------------
+    // ---- microphone --------------------------------------------------------------------
     SegGroup {
-        title: Lang.t("Input")
+        title: Lang.t("Microphone")
 
         Label {
             Layout.margins: 18
@@ -73,51 +120,136 @@ ColumnLayout {
             color: Theme.inkMuted
         }
 
-        VolumeItem {
+        SegItem {
+            id: mic
             visible: !!page.source
-            node: page.source
+            readonly property bool ok: !!page.source && !!page.source.audio
+            readonly property bool muted: ok && page.source.audio.muted
+            icon: muted ? "mic_off" : "mic"
             hue: 2
-            lobes: 0
-            onIcon: "mic"
-            offIcon: "mic_off"
-            title: Lang.t("Microphone")
+            lobes: 5
+            title: muted ? Lang.t("Microphone is off") : Lang.t("Input level")
             description: page.source ? page.label(page.source) : ""
+            Row {
+                spacing: 10
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: page.percent(mic.ok ? page.source.audio.volume : 0)
+                    font.pixelSize: Theme.textTitle + 4
+                    font.weight: Font.Black
+                    color: mic.muted ? Theme.inkMuted : Theme.primary
+                }
+                IconBtn {
+                    icon: mic.muted ? "mic_off" : "mic"
+                    size: 40
+                    tonal: true
+                    selected: mic.muted
+                    onClicked: if (mic.ok) page.source.audio.muted = !mic.muted
+                }
+            }
+            extra: ExpSlider {
+                Layout.fillWidth: true
+                implicitHeight: 40
+                icon: "mic"
+                opacity: mic.muted ? 0.5 : 1
+                value: mic.ok ? page.source.audio.volume : 0
+                onMoved: v => { if (mic.ok) { page.source.audio.muted = false; page.source.audio.volume = v } }
+            }
         }
 
         Repeater {
             model: page.inputs.length > 1 ? page.inputs : []
-            SegItem {
-                id: inp
+            DeviceRow {
                 required property PwNode modelData
-                readonly property bool current: modelData === page.source
-                icon: "mic"
-                hue: 3
-                lobes: 5
-                title: page.label(modelData)
-                description: current ? Lang.t("In use") : ""
-                clickable: !current
-                onClicked: Pipewire.preferredDefaultAudioSource = modelData
-                MIcon { visible: inp.current; icon: "check_circle"; filled: true; size: 24; color: Theme.primary }
+                what: page.kind(modelData)
+                description: page.label(modelData)
+                current: modelData === page.source
+                onPicked: Pipewire.preferredDefaultAudioSource = modelData
             }
         }
     }
 
-    // ---- applications ------------------------------------------------------------
+    // ---- apps --------------------------------------------------------------------------
     SegGroup {
-        title: "Apps"
-        visible: page.streams.length > 0
+        title: Lang.t("Apps")
+
+        SegItem {
+            visible: page.streams.length === 0
+            icon: "music_off"
+            hue: 4
+            lobes: 0
+            title: Lang.t("No app is playing sound")
+            description: Lang.t("Apps that play sound show up here, each with its own volume.")
+        }
 
         Repeater {
             model: page.streams
-            VolumeItem {
+            SegItem {
+                id: app
                 required property PwNode modelData
-                required property int index
-                node: modelData
-                hue: 4 + index
-                lobes: [4, 8, 0, 5][index % 4]
-                onIcon: "music_note"
-                offIcon: "music_off"
+                readonly property bool ok: !!modelData.audio
+                readonly property bool muted: ok && modelData.audio.muted
+                appIcon: page.appIcon(modelData)
+                appName: page.appName(modelData)
+                dimmed: muted
                 title: page.appName(modelData)
+                description: page.playing(modelData)
+
+                Row {
+                    spacing: 10
+                    Label {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: page.percent(app.ok ? app.modelData.audio.volume : 0)
+                        font.pixelSize: Theme.textTitle + 2
+                        font.weight: Font.Black
+                        color: app.muted ? Theme.inkMuted : Theme.primary
+                    }
+                    IconBtn {
+                        icon: app.muted ? "volume_off" : "volume_up"
+                        size: 38
+                        tonal: true
+                        selected: app.muted
+                        onClicked: if (app.ok) app.modelData.audio.muted = !app.muted
+                    }
+                }
+                extra: ExpSlider {
+                    Layout.fillWidth: true
+                    implicitHeight: 32
+                    opacity: app.muted ? 0.5 : 1
+                    value: app.ok ? app.modelData.audio.volume : 0
+                    onMoved: v => { if (app.ok) { app.modelData.audio.muted = false; app.modelData.audio.volume = v } }
+                }
+            }
+        }
+    }
+
+    // One device to pick: its kind, its full name, and a mark on the one in use.
+    component DeviceRow: SegItem {
+        id: row
+        // Inline components cannot see the page, so the page hands in
+        // what to show: { icon, name }.
+        property var what: ({ icon: "speaker", name: "" })
+        property bool current: false
+        signal picked()
+        icon: what.icon
+        hue: current ? 0 : 3
+        lobes: current ? 8 : 0
+        title: what.name
+        clickable: !current
+        onClicked: picked()
+        Rectangle {
+            width: 28
+            height: 28
+            radius: 14
+            color: row.current ? Theme.primary : "transparent"
+            border.width: row.current ? 0 : 2
+            border.color: Theme.outline
+            MIcon {
+                anchors.centerIn: parent
+                visible: row.current
+                icon: "check"
+                size: 18
+                color: Theme.inkOnPrimary
             }
         }
     }

@@ -33,61 +33,88 @@ ColumnLayout {
         else Quickshell.execDetached(["systemctl", action])
     }
 
-    // ---- battery hero ---------------------------------------------------------------
-    Rectangle {
+    // ---- battery ---------------------------------------------------------------------
+    readonly property bool low: Battery.percent <= 15 && !Battery.charging
+    HeroCard {
         visible: page.hasBattery
-        Layout.fillWidth: true
-        implicitHeight: 150
-        radius: Theme.cornerXXL
-        color: Theme.primaryContainer
+        icon: Battery.charging ? "battery_charging_full" : Battery.icon
+        lobes: 9
+        active: !page.low
+        title: Battery.percent + "%"
+        titleSize: 60
+        subtitle: page.estimate
 
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 28
-            anchors.rightMargin: 28
-            spacing: 20
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 0
-                Label {
-                    text: Battery.percent + "%"
-                    font.pixelSize: 64
-                    font.weight: Font.Black
-                    font.letterSpacing: -2
-                    color: Theme.inkOnPrimaryContainer
+        // The battery itself: a body that fills up, with the cap on the right.
+        Row {
+            spacing: 3
+            Rectangle {
+                id: body
+                width: 180
+                height: 72
+                radius: Theme.cornerL
+                color: "transparent"
+                border.width: 3
+                border.color: Theme.alpha(page.low ? Theme.error : Theme.inkOnPrimaryContainer, 0.55)
+                Rectangle {
+                    x: 7
+                    y: 7
+                    height: parent.height - 14
+                    width: Math.max(height * 0.4, (parent.width - 14) * Battery.percent / 100)
+                    radius: Theme.cornerS
+                    color: page.low ? Theme.error : Theme.primary
+                    Behavior on width { Spring { duration: Motion.spatialSlow; easing.bezierCurve: Motion.spatialSlowCurve } }
                 }
-                Label {
-                    text: page.estimate
-                    font.weight: Font.DemiBold
+                MIcon {
+                    anchors.centerIn: parent
+                    visible: Battery.charging
+                    icon: "bolt"
+                    filled: true
+                    size: 34
                     color: Theme.inkOnPrimaryContainer
-                    opacity: 0.85
+                    style: Text.Outline
+                    styleColor: Theme.primaryContainer
                 }
             }
-
-            // Thick level bar
             Rectangle {
-                Layout.preferredWidth: 260
-                implicitHeight: 56
-                radius: Theme.cornerL
-                color: Theme.alpha(Theme.inkOnPrimaryContainer, 0.16)
-                Rectangle {
-                    width: Math.max(parent.height * 0.5, parent.width * Battery.percent / 100)
-                    height: parent.height
-                    radius: parent.radius
-                    color: Battery.percent <= 15 && !Battery.charging ? Theme.error : Theme.primary
-                    Behavior on width { Spring { duration: Motion.spatialSlow; easing.bezierCurve: Motion.spatialSlowCurve } }
-                    MIcon {
-                        anchors.centerIn: parent
-                        visible: Battery.charging
-                        icon: "bolt"
-                        filled: true
-                        size: 28
-                        color: Theme.inkOnPrimary
-                    }
-                }
+                anchors.verticalCenter: body.verticalCenter
+                width: 8
+                height: 26
+                radius: 3
+                color: Theme.alpha(page.low ? Theme.error : Theme.inkOnPrimaryContainer, 0.55)
             }
         }
+
+        extra: RowLayout {
+            Layout.fillWidth: true
+            spacing: 10
+            StatTile {
+                icon: "favorite"
+                hue: 0
+                value: page.battery.healthSupported ? Math.round(page.battery.healthPercentage) + "%" : "–"
+                label: Lang.t("Health")
+            }
+            StatTile {
+                icon: "electric_bolt"
+                hue: 2
+                value: Math.abs(page.battery.changeRate).toFixed(1) + " W"
+                label: Battery.charging ? Lang.t("Charging at") : Lang.t("Using now")
+            }
+            StatTile {
+                icon: "battery_full"
+                hue: 4
+                value: page.battery.energyCapacity > 0 ? page.battery.energy.toFixed(1) + " / " + page.battery.energyCapacity.toFixed(0) + " Wh" : "–"
+                label: Lang.t("Energy stored")
+            }
+        }
+    }
+
+    // A desktop: no battery, just mains power.
+    HeroCard {
+        visible: !page.hasBattery
+        icon: "power"
+        lobes: 9
+        title: Lang.t("Mains power")
+        subtitle: Lang.t("This computer has no battery.")
     }
 
     // ---- power mode --------------------------------------------------------------------
@@ -137,44 +164,76 @@ ColumnLayout {
             description: Lang.t("A notification at 20 % and at 10 %.")
             Toggle { checked: Config.batteryWarnings; onToggled: v => Config.batteryWarnings = v }
         }
-        SegItem {
-            icon: "battery_profile"
-            hue: 2
-            lobes: 4
-            title: Lang.t("Battery health")
-            description: page.battery.healthSupported ? Math.round(page.battery.healthPercentage) + Lang.t("% of original capacity") : Lang.t("Not reported by this battery")
-        }
-        SegItem {
-            icon: "electric_meter"
-            hue: 3
-            lobes: 0
-            title: Battery.charging ? Lang.t("Charging at") : Lang.t("Using")
-            description: Math.abs(page.battery.changeRate).toFixed(1) + " W"
-        }
     }
 
     // ---- session -----------------------------------------------------------------------
-    SegGroup {
-        title: Lang.t("Session")
-        Repeater {
-            model: [
-                { id: "lock", icon: "lock", label: Lang.t("Lock"), text: Lang.t("Ask for your password to get back in."), hue: 2 },
-                { id: "suspend", icon: "bedtime", label: Lang.t("Sleep"), text: Lang.t("Suspend to memory."), hue: 4 },
-                { id: "logout", icon: "logout", label: Lang.t("Log out"), text: Lang.t("Close the session and all apps."), hue: 5 },
-                { id: "reboot", icon: "restart_alt", label: Lang.t("Restart"), text: "", hue: 0 },
-                { id: "poweroff", icon: "power_settings_new", label: Lang.t("Shut down"), text: "", hue: 3 }
-            ]
-            SegItem {
-                required property var modelData
-                readonly property bool hot: page.armed === modelData.id
-                icon: hot ? "check" : modelData.icon
-                hue: modelData.hue
-                lobes: 5
-                title: hot ? Lang.t("Click again: %1", modelData.label) : modelData.label
-                description: modelData.text
-                clickable: true
-                color: hot ? Theme.errorContainer : Theme.surfaceContainerHigh
-                onClicked: page.power(modelData.id)
+    // Big buttons in a row. The ones that end the session ask for a second
+    // click first.
+    ColumnLayout {
+        Layout.fillWidth: true
+        spacing: 10
+        Label {
+            Layout.leftMargin: 8
+            text: Lang.t("Session")
+            font.pixelSize: Theme.textBody
+            font.weight: Font.Bold
+            color: Theme.primary
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            Repeater {
+                model: [
+                    { id: "lock", icon: "lock", label: Lang.t("Lock"), hue: 2 },
+                    { id: "suspend", icon: "bedtime", label: Lang.t("Sleep"), hue: 4 },
+                    { id: "logout", icon: "logout", label: Lang.t("Log out"), hue: 5 },
+                    { id: "reboot", icon: "restart_alt", label: Lang.t("Restart"), hue: 0 },
+                    { id: "poweroff", icon: "power_settings_new", label: Lang.t("Shut down"), hue: 3 }
+                ]
+                Pressable {
+                    id: act
+                    required property var modelData
+                    readonly property bool hot: page.armed === modelData.id
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    implicitHeight: 112
+                    restRadius: Theme.cornerXL
+                    pressedRadius: Theme.cornerL
+                    color: hot ? Theme.errorContainer : Theme.surfaceContainerHigh
+                    tint: hot ? Theme.inkOnErrorContainer : Theme.ink
+                    Behavior on color { ColorAnimation { duration: Motion.effects } }
+                    onClicked: page.power(modelData.id)
+                    Column {
+                        anchors.centerIn: parent
+                        width: parent.width - 16
+                        spacing: 10
+                        Item {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: 48
+                            height: 48
+                            Blob {
+                                anchors.fill: parent
+                                lobes: act.hot ? 8 : 5
+                                fill: act.hot ? Theme.error : Theme.hueContainer(act.modelData.hue)
+                            }
+                            MIcon {
+                                anchors.centerIn: parent
+                                icon: act.hot ? "check" : act.modelData.icon
+                                size: 24
+                                filled: true
+                                color: act.hot ? Theme.errorContainer : Theme.hueInk(act.modelData.hue)
+                            }
+                        }
+                        Label {
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            text: act.hot ? Lang.t("Click again") : act.modelData.label
+                            elide: Text.ElideRight
+                            font.weight: Font.DemiBold
+                            color: act.hot ? Theme.inkOnErrorContainer : Theme.ink
+                        }
+                    }
+                }
             }
         }
     }

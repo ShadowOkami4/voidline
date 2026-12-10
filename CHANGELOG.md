@@ -17,6 +17,13 @@
 - `./install.sh --uninstall` also undoes what the installer changed for screen
   sharing (`xdph.conf`) and remote control (portal files), and removes the
   Files right-click entries. Before, screen sharing failed after uninstalling.
+- **Style changes are animated:** the new style opens up through a picture
+  of the old one, in a shape that grows from the bar.
+- **Redesigned settings pages:** Sound (output in use with its volume, devices
+  by kind, microphone, every app with its own volume), Bluetooth (status card,
+  your devices as cards with battery and connect/forget), Network (the
+  connection in use with address, router and speed or signal) and Battery &
+  power (battery gauge, health, power draw, energy; session buttons as tiles).
 - **pacman package** `voidline-git` (`packaging/voidline-git`): `makepkg -si`,
   then `voidline-setup`. Settings → About knows package installs and offers
   to switch to a version pacman brought.

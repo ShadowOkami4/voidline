@@ -132,11 +132,20 @@ ColumnLayout {
         }
     }
 
-    // Without NetworkManager: read-only facts about the connection in use.
+    // The connection the internet goes through: device, address, router,
+    // kind, speed, and its name in NetworkManager. Read when the page opens
+    // and every few seconds while it is open.
     property var link: ({})
+    Timer { interval: 5000; running: true; repeat: true; onTriggered: linkRead.running = true }
+    Connections {
+        target: Networking
+        ignoreUnknownSignals: true
+        function onWifiEnabledChanged() { linkRead.running = true }
+    }
     Process {
-        running: !page.available
-        command: ["sh", "-c", "r=$(ip -4 route get 1.1.1.1 2>/dev/null | head -1); dev=$(echo \"$r\" | sed -n 's/.* dev \\([^ ]*\\).*/\\1/p'); [ -n \"$dev\" ] || exit 0; echo \"dev=$dev\"; echo \"ip=$(echo \"$r\" | sed -n 's/.* src \\([^ ]*\\).*/\\1/p')\"; echo \"gw=$(echo \"$r\" | sed -n 's/.* via \\([^ ]*\\).*/\\1/p')\"; [ -d /sys/class/net/$dev/wireless ] && echo kind=wifi || echo kind=wired; echo \"speed=$(cat /sys/class/net/$dev/speed 2>/dev/null)\""]
+        id: linkRead
+        running: true
+        command: ["sh", "-c", "r=$(ip -4 route get 1.1.1.1 2>/dev/null | head -1); dev=$(echo \"$r\" | sed -n 's/.* dev \\([^ ]*\\).*/\\1/p'); [ -n \"$dev\" ] || exit 0; echo \"dev=$dev\"; echo \"ip=$(echo \"$r\" | sed -n 's/.* src \\([^ ]*\\).*/\\1/p')\"; echo \"gw=$(echo \"$r\" | sed -n 's/.* via \\([^ ]*\\).*/\\1/p')\"; [ -d /sys/class/net/$dev/wireless ] && echo kind=wifi || echo kind=wired; echo \"speed=$(cat /sys/class/net/$dev/speed 2>/dev/null)\"; command -v nmcli >/dev/null && echo \"name=$(nmcli -t -f NAME,DEVICE connection show --active 2>/dev/null | grep \":$dev$\" | head -1 | sed 's/:[^:]*$//')\""]
         stdout: StdioCollector {
             onStreamFinished: {
                 const out = {}
@@ -148,24 +157,50 @@ ColumnLayout {
             }
         }
     }
-    SegGroup {
-        visible: !page.available
-        title: Lang.t("Current connection")
-        SegItem {
-            icon: !page.link.dev ? "public_off" : (page.link.kind === "wifi" ? "wifi" : "lan")
-            hue: 0
-            lobes: 8
-            title: !page.link.dev ? Lang.t("Not connected") : (page.link.kind === "wifi" ? Lang.t("Wi-Fi") : Lang.t("Wired")) + " (" + page.link.dev + ")"
-            description: !page.link.dev ? Lang.t("No route to the internet was found.")
-                : Lang.t("Connected") + (parseInt(page.link.speed) > 0 ? "  ·  " + page.link.speed + " Mbit/s" : "")
-        }
-        SegItem {
-            visible: !!page.link.ip
-            icon: "tag"
-            hue: 1
-            lobes: 0
-            title: Lang.t("Address")
-            description: (page.link.ip || "") + (page.link.gw ? Lang.t("  ·  router ") + page.link.gw : "")
+    // ---- the connection in use ---------------------------------------------------------
+    readonly property bool online: !!link.dev
+    readonly property bool onWifi: link.kind === "wifi"
+    readonly property var wifiNow: networks.find(n => n.connected) ?? null
+    function speedText(mbit) {
+        const n = Number(mbit)
+        return n > 0 ? (n >= 1000 ? n / 1000 + " Gbit/s" : n + " Mbit/s") : ""
+    }
+    function signalText(strength) {
+        return strength > 0.75 ? Lang.t("Excellent") : strength > 0.5 ? Lang.t("Good") : strength > 0.25 ? Lang.t("Fair") : Lang.t("Weak")
+    }
+
+    HeroCard {
+        icon: !page.online ? "public_off" : (page.onWifi ? (page.wifiNow ? page.bars(page.wifiNow.signalStrength) : "wifi") : "lan")
+        lobes: 9
+        active: page.online
+        title: !page.online ? Lang.t("Offline")
+            : page.onWifi ? (page.wifiNow ? page.wifiNow.name : (page.link.name || Lang.t("Wi-Fi")))
+            : (/^en.*u\d/.test(page.link.dev) ? Lang.t("Ethernet (USB adapter)") : Lang.t("Ethernet"))
+        subtitle: !page.online ? Lang.t("No connection to the internet. Pick a Wi-Fi network below or plug in a cable.")
+            : page.onWifi ? Lang.t("Connected to the internet over Wi-Fi") : Lang.t("Connected to the internet by cable")
+
+        extra: RowLayout {
+            visible: page.online
+            Layout.fillWidth: true
+            spacing: 10
+            StatTile {
+                icon: "tag"
+                hue: 0
+                value: page.link.ip || "–"
+                label: Lang.t("Address")
+            }
+            StatTile {
+                icon: "router"
+                hue: 2
+                value: page.link.gw || "–"
+                label: Lang.t("Router")
+            }
+            StatTile {
+                icon: page.onWifi ? "network_check" : "speed"
+                hue: 4
+                value: page.onWifi ? (page.wifiNow ? page.signalText(page.wifiNow.signalStrength) : "–") : (page.speedText(page.link.speed) || "–")
+                label: page.onWifi ? Lang.t("Signal") : Lang.t("Speed")
+            }
         }
     }
 
@@ -367,7 +402,7 @@ ColumnLayout {
                 title: (usb ? Lang.t("Ethernet (USB adapter)") : Lang.t("Ethernet"))
                 description: (modelData.connected ? Lang.t("Connected") : Lang.t("Not connected"))
                     + (main && page.link.ip ? "  ·  " + page.link.ip : "")
-                    + (main && Number(page.link.speed) > 0 ? "  ·  " + (Number(page.link.speed) >= 1000 ? Number(page.link.speed) / 1000 + " Gbit/s" : page.link.speed + " Mbit/s") : "")
+                    + (main && page.speedText(page.link.speed) ? "  ·  " + page.speedText(page.link.speed) : "")
                     + "  ·  " + modelData.name
             }
         }
