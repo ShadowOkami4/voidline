@@ -40,6 +40,22 @@ Then log out and back in, or start it right away with `sh ~/.config/quickshell/v
 To update, use Settings → About → Update, or `git pull && ./install.sh` in the
 folder you cloned. Your settings stay.
 
+### As a pacman package
+
+```bash
+git clone https://github.com/ShadowOkami4/voidline.git
+cd voidline/packaging/voidline-git
+makepkg -si
+voidline-setup              # as your normal user; --install-deps for the optional programs
+```
+
+The package (`voidline-git`) installs Voidline to `/usr/share/voidline` and
+`voidlinectl` to `/usr/bin`; `voidline-setup` does the rest of what
+`./install.sh` does. Updates then come with pacman: rebuild with `makepkg -si`
+(or your AUR helper, once it is on the AUR), and Settings → About offers to
+switch the running shell to the new version. Before removing the package, run
+`voidline-setup --uninstall` as each user.
+
 Something not working? See [docs/troubleshooting.md](docs/troubleshooting.md).
 
 ## Keys
@@ -192,7 +208,9 @@ Known limits:
 - Niri has no hidden workspaces, so minimised windows sit on a normal
   workspace named `minimized`. Voidline hides it from the bar, but you can
   still scroll to it.
-- Multi-monitor is untested.
+- Several screens work (each gets its own bar; panels open on the screen in
+  focus; desktop icons sit on the main screen), but have been tested on one
+  laptop with a virtual second screen only.
 
 ## Help and contributing
 

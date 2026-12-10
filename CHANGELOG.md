@@ -17,6 +17,11 @@
 - `./install.sh --uninstall` also undoes what the installer changed for screen
   sharing (`xdph.conf`) and remote control (portal files), and removes the
   Files right-click entries. Before, screen sharing failed after uninstalling.
+- **pacman package** `voidline-git` (`packaging/voidline-git`): `makepkg -si`,
+  then `voidline-setup`. Settings → About knows package installs and offers
+  to switch to a version pacman brought.
+- Desktop icons only on the main screen when there are several.
+- The installer keeps only the two newest backups of the shell folder.
 - Docs: [troubleshooting](docs/troubleshooting.md) and
   [translating](docs/translating.md).
 
