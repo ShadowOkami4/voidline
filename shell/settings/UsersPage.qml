@@ -273,7 +273,7 @@ ColumnLayout {
     SegGroup {
         title: Lang.t("Passwords")
         SegItem {
-            icon: Keyring.running && !Keyring.locked ? "key" : "key_off"
+            icon: Keyring.running ? "key" : "key_off"
             hue: 2
             lobes: 8
             title: Lang.t("Keyring")
@@ -282,8 +282,7 @@ ColumnLayout {
                     : Lang.t("Nothing keeps the passwords of apps safe, so browsers and VS Code store them in plain files or ask every time. Install gnome-keyring; your login unlocks it."))
                 : !Keyring.signIn ? Lang.t("Installed, but your login screen does not unlock it, so apps ask for its password once per session.")
                 : !Keyring.running || !Keyring.hasFile ? Lang.t("Installed. Log out and back in once: your login then creates and unlocks it.")
-                : Keyring.locked ? Lang.t("Locked. Apps ask for its password once; it is the one you sign in with.")
-                : Lang.t("Unlocked with your login. Apps keep their passwords here, encrypted.")
+                : Lang.t("Unlocks with your login. Apps keep their passwords here, encrypted.")
             Btn {
                 visible: Keyring.read && !Keyring.installed && !Keyring.running
                 text: page.installing ? Lang.t("Installing…") : Lang.t("Install")

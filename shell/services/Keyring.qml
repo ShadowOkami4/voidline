@@ -19,7 +19,6 @@ Singleton {
     property bool read: false
     property bool installed: false        // gnome-keyring
     property bool running: false          // something answers as the Secret Service
-    property bool locked: true
     property bool hasFile: false          // a "login" keyring exists
     property bool signIn: false           // the login screen unlocks it (PAM)
     property bool manager: false          // seahorse, to see and edit passwords
@@ -47,10 +46,10 @@ command -v gnome-keyring-daemon >/dev/null && echo installed
 command -v seahorse >/dev/null && echo manager
 [ -f "\${XDG_DATA_HOME:-$HOME/.local/share}/keyrings/login.keyring" ] && echo file
 grep -qsE '^[^#]*pam_gnome_keyring\\.so' /etc/pam.d/sddm /etc/pam.d/greetd /etc/pam.d/lightdm /etc/pam.d/gdm-password /etc/pam.d/login && echo signin
-if busctl --user status org.freedesktop.secrets >/dev/null 2>&1; then
-    echo running
-    busctl --user get-property org.freedesktop.secrets /org/freedesktop/secrets/aliases/default org.freedesktop.Secret.Collection Locked 2>/dev/null | grep -q false && echo open
-fi
+# Only asks the bus who owns the name. Never read the keyring's own
+# properties from here: gnome-keyring 51 crashes when an unlocked
+# collection is asked without a session first, and comes back locked.
+busctl --user status org.freedesktop.secrets >/dev/null 2>&1 && echo running
 c="\${XDG_CONFIG_HOME:-$HOME/.config}"
 while [ $# -ge 3 ]; do
     if command -v "$2" >/dev/null || { [ "$1" = electron ] && ls /usr/bin/electron[0-9]* >/dev/null 2>&1; }; then
@@ -68,7 +67,6 @@ exit 0`, "sh"].concat(root.known.reduce((all, k) => all.concat(k), []))
                 root.hasFile = lines.includes("file")
                 root.signIn = lines.includes("signin")
                 root.running = lines.includes("running")
-                root.locked = !lines.includes("open")
                 const list = []
                 for (const l of lines) {
                     const m = l.match(/^app=([a-z]+)=([01])$/)
