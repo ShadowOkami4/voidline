@@ -28,6 +28,8 @@ PanelWindow {
         border.width: 1
         border.color: Theme.alpha(Theme.outlineVariant, 0.6)
         Behavior on width { Spring {} }
+        // Style changes slide the dock out under the screen edge and back.
+        transform: Translate { y: Style.slide * (Style.dockHeight + 16) }
 
         Row {
             id: row

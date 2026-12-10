@@ -27,21 +27,22 @@ PanelWindow {
     // Only the bar itself takes input; the join area below is click-through.
     mask: Region { item: surface }
 
+    // Style changes slide the bar out over its edge and the new one in.
+    readonly property real slideBy: (bar.bottom ? 1 : -1) * Style.slide * (Style.barHeight + joins + 4)
+
     Rectangle {
         id: surface
         y: bar.bottom ? bar.joins : 0
         width: parent.width
         height: Style.barHeight
         color: Style.barColor
+        transform: Translate { y: bar.slideBy }
 
         Loader {
             anchors.fill: parent
             sourceComponent: Style.windows ? windowsLayout : (Style.macos ? macLayout : voidlineLayout)
         }
     }
-
-    // The animated change between styles on this screen.
-    StyleShift { screen: bar.screen }
 
     // Voidline: the bar curves into the screen frame at both ends.
     ConcaveJoin {
@@ -50,6 +51,7 @@ PanelWindow {
         y: Style.barHeight
         corner: "tl"
         fill: Style.barColor
+        transform: Translate { y: bar.slideBy }
     }
     ConcaveJoin {
         visible: Style.framed
@@ -57,6 +59,7 @@ PanelWindow {
         y: Style.barHeight
         corner: "tr"
         fill: Style.barColor
+        transform: Translate { y: bar.slideBy }
     }
 
     // ---- Voidline: clock | launcher + workspaces | tray + status ----------

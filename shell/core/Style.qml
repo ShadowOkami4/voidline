@@ -9,40 +9,49 @@ import QtQuick
 Singleton {
     id: style
 
-    // The style on screen. It follows Config.style, but when the style
-    // changes while the shell runs, it waits until every screen has a
-    // picture of the old look (StyleShift), so the new one can be revealed
-    // over it instead of popping in.
+    // The style on screen. It follows Config.style, but a change while the
+    // shell runs is animated: the bar, frame and dock of the old style slide
+    // out over the screen edge, the style switches, and the new ones slide in.
     property string name: ""
     Component.onCompleted: name = Config.style
-    property int shifters: 0        // StyleShift overlays that want a picture first
-    property int shotsReady: 0
-    property string from: ""        // the style being left, during a change
-    signal shiftAsked()             // overlays: take the picture now
-    signal shiftDone()              // overlays: the new style is on, reveal it
-    function shotReady() { if (++shotsReady >= shifters) commit() }
-    function commit() {
-        if (name === Config.style) return
-        shiftTimeout.stop()
-        name = Config.style
-        shiftDone()
-    }
+    // 0 = in place, 1 = out of sight past the screen edge.
+    property real slide: 0
     Connections {
         target: Config
         function onStyleChanged() {
-            if (!Config.loaded || style.shifters === 0 || Config.reduceMotion || style.name === "") {
+            if (!Config.loaded || Config.reduceMotion || style.name === "") {
+                shift.stop()
+                style.slide = 0
                 style.name = Config.style
                 return
             }
-            style.from = style.name
-            style.shotsReady = 0
-            shiftTimeout.restart()
-            style.shiftAsked()
+            if (!shift.running) shift.start()
         }
     }
-    // A screen that cannot take a picture (no screencopy) must not hold the
-    // change up for long.
-    Timer { id: shiftTimeout; interval: 600; onTriggered: style.commit() }
+    SequentialAnimation {
+        id: shift
+        // Changed again while sliding in: go once more.
+        onFinished: if (style.name !== Config.style) Qt.callLater(() => shift.start())
+        NumberAnimation {
+            target: style
+            property: "slide"
+            to: 1
+            duration: 260
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0.4, 0.0, 1.0, 1.0, 1, 1]
+        }
+        ScriptAction { script: style.name = Config.style }
+        // A frame or two for the compositor to place the rebuilt bar.
+        PauseAnimation { duration: 50 }
+        NumberAnimation {
+            target: style
+            property: "slide"
+            to: 0
+            duration: 500
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: [0.0, 0.0, 0.2, 1.0, 1, 1]
+        }
+    }
 
     readonly property bool voidline: name === "voidline"
     readonly property bool windows: name === "windows"
