@@ -143,6 +143,9 @@ Singleton {
             // A screen that was switched off wakes on any key or pointer move.
             + `    misc = { vrr = ${h.vrr ? 1 : 0}, key_press_enables_dpms = true, mouse_move_enables_dpms = true, allow_session_lock_restore = true },\n`
             + "})\n"
+            // The picture laid over the screen while the style changes must
+            // appear exactly where it was taken, without a fade or zoom.
+            + 'hl.layer_rule({ name = "voidline-style-shift", match = { namespace = "^voidline-style-shift$" }, no_anim = true })\n'
     }
 
     // Niri cannot switch a flag off from an included file, so flags are only

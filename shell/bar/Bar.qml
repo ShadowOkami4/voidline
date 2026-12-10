@@ -40,6 +40,9 @@ PanelWindow {
         }
     }
 
+    // The animated change between styles on this screen.
+    StyleShift { screen: bar.screen }
+
     // Voidline: the bar curves into the screen frame at both ends.
     ConcaveJoin {
         visible: Style.framed
