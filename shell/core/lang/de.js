@@ -1197,5 +1197,14 @@ var words = {
 "Energy stored": "Gespeicherte Energie",
 "Mains power": "Netzstrom",
 "This computer has no battery.": "Dieser Computer hat keinen Akku.",
-"Click again": "Nochmal klicken"
+"Click again": "Nochmal klicken",
+"Locks after %1": "Sperrt nach %1",
+"Locks when it sleeps": "Sperrt beim Ruhezustand",
+"Locks only when you ask": "Sperrt nur, wenn du willst",
+"Lock it yourself any time with Super + L.": "Sperr ihn jederzeit selbst mit Super + L.",
+"Screen off": "Bildschirm aus",
+"Notifications are on": "Mitteilungen sind an",
+"They pop up as they arrive.": "Sie erscheinen, sobald sie ankommen.",
+"Quiet for a while": "Eine Weile Ruhe",
+"Night": "Nachts"
 }

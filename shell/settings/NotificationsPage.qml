@@ -8,16 +8,25 @@ import qs.widgets
 ColumnLayout {
     spacing: 24
 
-    SegGroup {
-        SegItem {
-            icon: Config.doNotDisturb ? "notifications_off" : "notifications_active"
-            hue: 0
-            lobes: 8
-            title: Lang.t("Do not disturb")
-            description: !Config.doNotDisturb ? Lang.t("Notifications pop up as they arrive.")
-                : (Config.dndUntil > 0 ? Lang.t("Quiet until ") + Lang.date(new Date(Config.dndUntil), "ddd HH:mm") + "." : Lang.t("Notifications are collected quietly."))
-            Toggle { checked: Config.doNotDisturb; onToggled: v => { Config.dndUntil = 0; Config.doNotDisturb = v } }
-            extra: Choice {
+    // ---- at a glance -------------------------------------------------------------------
+    HeroCard {
+        icon: Config.doNotDisturb ? "notifications_off" : "notifications_active"
+        lobes: 8
+        active: !Config.doNotDisturb
+        title: Config.doNotDisturb ? Lang.t("Do not disturb") : Lang.t("Notifications are on")
+        subtitle: !Config.doNotDisturb ? Lang.t("They pop up as they arrive.")
+            : (Config.dndUntil > 0 ? Lang.t("Quiet until ") + Lang.date(new Date(Config.dndUntil), "ddd HH:mm") + "." : Lang.t("Notifications are collected quietly."))
+        Toggle { checked: !Config.doNotDisturb; onToggled: v => { Config.dndUntil = 0; Config.doNotDisturb = !v } }
+        extra: ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            Label {
+                text: Lang.t("Quiet for a while")
+                font.pixelSize: Theme.textLabel + 1
+                font.weight: Font.Bold
+                color: Config.doNotDisturb ? Theme.inkMuted : Theme.alpha(Theme.inkOnPrimaryContainer, 0.8)
+            }
+            Choice {
                 Layout.fillWidth: true
                 value: -99
                 options: [
@@ -28,6 +37,10 @@ ColumnLayout {
                 onPicked: v => Notifs.quiet(v)
             }
         }
+    }
+
+    SegGroup {
+        title: Lang.t("Night")
         SegItem {
             icon: "bedtime"
             hue: 3
