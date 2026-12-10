@@ -55,7 +55,37 @@ if [[ ${1:-} == --uninstall ]]; then
     unhook "$niri_main" "$niri_line"
     rm -f "$config/hypr/voidline.lua" "$config/niri/voidline.kdl" "$config/hypr/voidline-settings.lua" "$config/niri/voidline-settings.kdl" "$HOME/.local/bin/voidlinectl" "${XDG_DATA_HOME:-$HOME/.local/share}/applications/voidline-settings.desktop"
     rm -rf "$shell_dir" "${XDG_DATA_HOME:-$HOME/.local/share}/icons/Voidline"
-    say "Voidline removed. Your settings in $config/voidline were kept."
+    # Screen sharing: the picker block points into the shell folder that is now
+    # gone, so the portal would fail. Only Voidline's own block is removed.
+    xdph=$config/hypr/xdph.conf
+    if grep -qsF "$shell_dir/share-picker.sh" "$xdph"; then
+        cp "$xdph" "$xdph.voidline-bak-$stamp"
+        awk -v pick="$shell_dir/share-picker.sh" '
+            mark == 1 && /^screencopy \{$/ { buf = $0; mark = 2; next }
+            mark == 1 { print note; mark = 0 }
+            mark == 2 { buf = buf "\n" $0; if ($0 ~ /^\}$/) { if (!index(buf, pick)) print buf; mark = 0 }; next }
+            /^# Added by Voidline: / { note = $0; mark = 1; next }
+            { print }
+            END { if (mark == 1) print note; if (mark == 2) print buf }
+        ' "$xdph.voidline-bak-$stamp" > "$xdph"
+        grep -q '[^[:space:]]' "$xdph" || rm -f "$xdph"
+        systemctl --user try-restart xdg-desktop-portal-hyprland.service >/dev/null 2>&1 || true
+        say "Screen sharing uses the portal's own picker again ($xdph)"
+    fi
+    # The portal choice and dark luminous dialogs, only if Voidline wrote them.
+    portals=$config/xdg-desktop-portal/hyprland-portals.conf
+    if head -n1 "$portals" 2>/dev/null | grep -q '^# Added by Voidline'; then
+        rm -f "$portals"
+        systemctl --user try-restart xdg-desktop-portal.service >/dev/null 2>&1 || true
+        say "Removed $portals"
+    fi
+    luminous=$config/xdg-desktop-portal-luminous/config.toml
+    [[ $(cat "$luminous" 2>/dev/null) == 'color_scheme = "dark"' ]] && rm -f "$luminous"
+    # The Files (Nautilus) right-click entries.
+    rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/nautilus-python/extensions/voidline.py"
+    for f in "$here"/assets/nautilus/scripts/*; do rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/nautilus/scripts/$(basename "$f")"; done
+    [[ -f /etc/sddm.conf.d/voidline.conf ]] && warn "The login screen theme stays; remove it with: sudo rm -r /etc/sddm.conf.d/voidline.conf /usr/share/sddm/themes/voidline"
+    say "Voidline removed. Your settings in $config/voidline and the wallpapers in ${XDG_DATA_HOME:-$HOME/.local/share}/voidline were kept."
     exit 0
 fi
 
