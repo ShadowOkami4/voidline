@@ -24,6 +24,10 @@
   your devices as cards with battery and connect/forget), Network (the
   connection in use with address, router and speed or signal) and Battery &
   power (battery gauge, health, power draw, energy; session buttons as tiles).
+- Lock & sleep shows at a glance when the screen locks, turns off and
+  sleeps, with a Lock now button; Notifications puts Do not disturb and
+  "quiet for a while" on top; the Hyprland/Niri page has a live preview of
+  gaps, borders and rounding.
 - **pacman package** `voidline-git` (`packaging/voidline-git`): `makepkg -si`,
   then `voidline-setup`. Settings → About knows package installs and offers
   to switch to a version pacman brought.
