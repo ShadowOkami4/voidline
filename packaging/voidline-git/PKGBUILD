@@ -39,6 +39,8 @@ optdepends=(
     'wtype: on-screen keyboard and emoji typing'
     'cups: printing'
     'avahi: finding network printers'
+    'gnome-keyring: apps keep passwords safely, unlocked by your login'
+    'seahorse: see and edit saved passwords'
     'system-config-printer: printers that need a driver'
     'xdg-desktop-portal-hyprland: screen sharing on Hyprland'
     'xdg-desktop-portal-gnome: screen sharing on Niri'

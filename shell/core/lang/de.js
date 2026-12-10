@@ -1222,5 +1222,21 @@ var words = {
 "Apps follow the shell's dark or light look.": "Apps folgen dem hellen oder dunklen Aussehen der Shell.",
 "Apps choose their own look.": "Apps wählen ihr Aussehen selbst.",
 "Their own": "Eigene",
-"Look": "Aussehen"
+"Look": "Aussehen",
+"Passwords": "Passwörter",
+"Keyring": "Schlüsselbund",
+"Another keyring keeps the passwords of apps.": "Ein anderer Schlüsselbund verwahrt die Passwörter der Apps.",
+"Nothing keeps the passwords of apps safe, so browsers and VS Code store them in plain files or ask every time. Install gnome-keyring; your login unlocks it.": "Nichts verwahrt die Passwörter der Apps sicher, daher speichern Browser und VS Code sie in offenen Dateien oder fragen jedes Mal. Installiere gnome-keyring; deine Anmeldung entsperrt ihn.",
+"Installed, but your login screen does not unlock it, so apps ask for its password once per session.": "Installiert, aber dein Anmeldebildschirm entsperrt ihn nicht, daher fragen Apps einmal pro Sitzung nach seinem Passwort.",
+"Installed. Log out and back in once: your login then creates and unlocks it.": "Installiert. Melde dich einmal ab und wieder an: Deine Anmeldung legt ihn dann an und entsperrt ihn.",
+"Locked. Apps ask for its password once; it is the one you sign in with.": "Gesperrt. Apps fragen einmal nach seinem Passwort; es ist dein Anmeldepasswort.",
+"Unlocked with your login. Apps keep their passwords here, encrypted.": "Mit deiner Anmeldung entsperrt. Apps verwahren ihre Passwörter hier, verschlüsselt.",
+"Installing…": "Wird installiert …",
+"Browsers and editors use it": "Browser und Editoren nutzen ihn",
+"%1 keep passwords in plain files on desktops they do not know. This tells them to use the keyring; restart them after.": "%1 speichern Passwörter auf Desktops, die sie nicht kennen, in offenen Dateien. Das hier lässt sie den Schlüsselbund nutzen; starte sie danach neu.",
+"Saved passwords": "Gespeicherte Passwörter",
+"See, copy and delete what apps saved, or change the keyring password.": "Sieh, kopiere und lösche, was Apps gespeichert haben, oder ändere das Passwort des Schlüsselbunds.",
+"Needs the app “Seahorse”.": "Braucht die App „Seahorse“.",
+"Password, keyring, language": "Passwort, Schlüsselbund, Sprache",
+"user account password keyring passwords secrets wallet seahorse language region locale scanner name": "benutzer konto passwort schlüsselbund passwörter geheimnisse wallet seahorse sprache region gebietsschema scanner name user account password keyring"
 }

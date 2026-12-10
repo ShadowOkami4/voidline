@@ -18,6 +18,7 @@ ColumnLayout {
     property string pendingLang: ""
 
     function refresh() { read.running = true }
+    Component.onCompleted: Keyring.refresh()
     function terminal(command) {
         Quickshell.execDetached(["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...Apps.appEnv,
             Apps.terminal, "-e", "sh", "-c", command + "; echo; echo 'Press Enter to close.'; read _"])
@@ -267,6 +268,59 @@ ColumnLayout {
         }
     }
 
+    // ---- passwords apps keep ----------------------------------------------------------
+    readonly property bool installing: Packages.busy === "gnome-keyring" || Packages.busy === "Seahorse"
+    SegGroup {
+        title: Lang.t("Passwords")
+        SegItem {
+            icon: Keyring.running && !Keyring.locked ? "key" : "key_off"
+            hue: 2
+            lobes: 8
+            title: Lang.t("Keyring")
+            description: !Keyring.read ? ""
+                : !Keyring.installed ? (Keyring.running ? Lang.t("Another keyring keeps the passwords of apps.")
+                    : Lang.t("Nothing keeps the passwords of apps safe, so browsers and VS Code store them in plain files or ask every time. Install gnome-keyring; your login unlocks it."))
+                : !Keyring.signIn ? Lang.t("Installed, but your login screen does not unlock it, so apps ask for its password once per session.")
+                : !Keyring.running || !Keyring.hasFile ? Lang.t("Installed. Log out and back in once: your login then creates and unlocks it.")
+                : Keyring.locked ? Lang.t("Locked. Apps ask for its password once; it is the one you sign in with.")
+                : Lang.t("Unlocked with your login. Apps keep their passwords here, encrypted.")
+            Btn {
+                visible: Keyring.read && !Keyring.installed && !Keyring.running
+                text: page.installing ? Lang.t("Installing…") : Lang.t("Install")
+                filled: true
+                enabledInput: Packages.busy === ""
+                onClicked: Packages.install({ source: "pacman", id: "gnome-keyring", name: "gnome-keyring" })
+            }
+        }
+        SegItem {
+            visible: Keyring.installed && Keyring.apps.length > 0
+            icon: "web"
+            hue: 4
+            lobes: 4
+            title: Lang.t("Browsers and editors use it")
+            description: Lang.t("%1 keep passwords in plain files on desktops they do not know. This tells them to use the keyring; restart them after.", Keyring.apps.map(a => a.name).join(", "))
+            Toggle { checked: Keyring.appsOn; onToggled: v => Keyring.setApps(v) }
+        }
+        SegItem {
+            visible: Keyring.installed
+            icon: "passkey"
+            hue: 5
+            lobes: 0
+            title: Lang.t("Saved passwords")
+            description: Keyring.manager ? Lang.t("See, copy and delete what apps saved, or change the keyring password.")
+                : Lang.t("Needs the app “Seahorse”.")
+            clickable: Keyring.manager
+            onClicked: Keyring.openManager()
+            MIcon { visible: Keyring.manager; icon: "arrow_outward"; size: 22; color: Theme.inkMuted }
+            Btn {
+                visible: !Keyring.manager
+                text: page.installing ? Lang.t("Installing…") : Lang.t("Install")
+                enabledInput: Packages.busy === ""
+                onClicked: Packages.install({ source: "pacman", id: "seahorse", name: "Seahorse" })
+            }
+        }
+    }
+
     SegGroup {
         title: Lang.t("Language and region")
         SegItem {
@@ -345,6 +399,26 @@ ColumnLayout {
             clickable: page.facts.scanapp === "yes"
             onClicked: Quickshell.execDetached(["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...Apps.appEnv, "simple-scan"])
             MIcon { visible: page.facts.scanapp === "yes"; icon: "arrow_outward"; size: 22; color: Theme.inkMuted }
+        }
+    }
+
+    // A text button: tonal or filled.
+    component Btn: Pressable {
+        id: btn
+        property string text: ""
+        property bool filled: false
+        width: Math.max(92, btnLabel.implicitWidth + 36)
+        height: 40
+        opacity: enabledInput ? 1 : 0.5
+        color: filled ? Theme.primary : Theme.surfaceContainerHighest
+        tint: filled ? Theme.inkOnPrimary : Theme.ink
+        Label {
+            id: btnLabel
+            anchors.centerIn: parent
+            text: btn.text
+            font.pixelSize: Theme.textLabel + 1
+            font.weight: Font.DemiBold
+            color: btn.filled ? Theme.inkOnPrimary : Theme.ink
         }
     }
 }

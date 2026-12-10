@@ -24,7 +24,7 @@ die()  { printf '\033[1;31mxx\033[0m %s\n' "$*" >&2; exit 1; }
 required=(quickshell ttf-material-symbols-variable)
 recommended=(ghostty cups avahi inter-font papirus-icon-theme brightnessctl networkmanager bluez upower pipewire wireplumber
     libnotify grim slurp wl-clipboard cliphist wf-recorder swappy gammastep pacman-contrib wtype
-    xdg-desktop-portal xdg-desktop-portal-gtk)
+    xdg-desktop-portal xdg-desktop-portal-gtk gnome-keyring)
 # Screen sharing and file dialogs for apps need the portal of the compositor in use.
 command -v Hyprland >/dev/null && recommended+=(xdg-desktop-portal-hyprland hyprsunset)
 command -v niri >/dev/null && recommended+=(xdg-desktop-portal-gnome)
