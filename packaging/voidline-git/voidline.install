@@ -1,0 +1,16 @@
+post_install() {
+    echo '==> Set Voidline up as your normal user (not root):'
+    echo '      voidline-setup                  hooks it into Hyprland or Niri'
+    echo '      voidline-setup --install-deps   also installs the optional programs'
+    echo '    Then log out and back in.'
+}
+
+post_upgrade() {
+    echo '==> Voidline was updated. Switch to the new version in Settings > About,'
+    echo '    or run voidline-setup as your normal user.'
+}
+
+pre_remove() {
+    echo '==> Run "voidline-setup --uninstall" as each user who set Voidline up,'
+    echo '    before removing the package, to take its lines out of their config.'
+}
