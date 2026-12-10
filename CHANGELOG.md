@@ -5,8 +5,12 @@
 - **Printers** page in Settings (Device → Printers): see your printers and
   what they are printing, set the default, print a test page, pause, remove,
   cancel jobs. Add printers by searching the network and USB or by address;
-  network printers need no driver. Switches CUPS on when it is off. The
-  installer now installs `cups`.
+  network printers need no driver; one added by address gets its real name.
+  Shows what the printer reports (out of paper, jam, ink, cover open).
+  Switches CUPS and Avahi on when they are off. The installer now installs
+  `cups` and `avahi`.
+- `install.sh` is executable again; `./install.sh` failed with "Permission
+  denied" in 0.4.0.
 - The default terminal is now **Ghostty** (was kitty), and the installer
   installs it. If the terminal in Settings is not installed, Voidline uses
   the first one it finds instead of opening nothing.
