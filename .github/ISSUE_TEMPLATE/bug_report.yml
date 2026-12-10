@@ -1,0 +1,69 @@
+name: Bug report
+description: Something in Voidline does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! [docs/troubleshooting.md](https://github.com/ShadowOkami4/voidline/blob/main/docs/troubleshooting.md) covers the common problems, have a quick look there first.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+      placeholder: |
+        1. Opened quick settings
+        2. Clicked the Bluetooth tile
+        3. Expected the list of devices, got nothing
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Voidline version
+      description: Settings → About, or the VERSION file.
+      placeholder: "0.4.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: compositor
+    attributes:
+      label: Window manager
+      options:
+        - Hyprland
+        - Niri
+        - Both
+    validations:
+      required: true
+  - type: input
+    id: compositor-version
+    attributes:
+      label: Its version
+      description: "`hyprctl version` or `niri --version`"
+  - type: dropdown
+    id: style
+    attributes:
+      label: Style
+      options:
+        - Voidline
+        - Windows
+        - macOS
+        - All of them
+  - type: dropdown
+    id: screens
+    attributes:
+      label: Screens
+      options:
+        - One
+        - More than one
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The end of the shell log, from `qs log -c voidline -t 50`. Remove anything private.
+      render: text
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Screenshots, a short clip, your config.json (Settings are in ~/.config/voidline/config.json).

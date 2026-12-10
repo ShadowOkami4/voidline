@@ -38,7 +38,7 @@ Scope {
         if (cmd.length === 0) Apps.openUrl("file://" + path)
         else {
             cmd.push(path)
-            if (app.runInTerminal) cmd = [Config.terminal, "-e"].concat(cmd)
+            if (app.runInTerminal) cmd = [Apps.terminal, "-e"].concat(cmd)
             Quickshell.execDetached(["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...Apps.appEnv].concat(cmd))
         }
         Shell.openWithPath = ""
