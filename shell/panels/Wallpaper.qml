@@ -81,6 +81,6 @@ PanelWindow {
         onStatusChanged: if (status === Loader.Error) console.warn("live wallpaper", paper.liveId, "failed to load")
     }
 
-    // Desktop icons and the right-click menu.
-    Desktop {}
+    // Desktop icons (main screen only) and the right-click menu.
+    Desktop { main: !!paper.screen && !!Shell.mainScreen && paper.screen.name === Shell.mainScreen.name }
 }

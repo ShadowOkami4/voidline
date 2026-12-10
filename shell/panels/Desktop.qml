@@ -19,6 +19,9 @@ Item {
     anchors.fill: parent
 
     property string folder: ""
+    // Icons only on the main screen (Settings > Display), like Windows and
+    // macOS; the right-click menu works on every screen.
+    property bool main: true
     readonly property string icons: (Quickshell.env("XDG_DATA_HOME") || (Quickshell.env("HOME") + "/.local/share")) + "/icons/Voidline/scalable/"
     readonly property string statePath: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/voidline/desktop.json"
 
@@ -45,7 +48,7 @@ Item {
     // ---- what is on the desktop ----------------------------------------------------------
     FolderListModel {
         id: files
-        folder: root.folder.length > 0 && Config.desktopIcons ? "file://" + root.folder : ""
+        folder: root.folder.length > 0 && Config.desktopIcons && root.main ? "file://" + root.folder : ""
         showDirsFirst: true
         showHidden: false
         sortField: FolderListModel.Name

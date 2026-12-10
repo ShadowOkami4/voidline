@@ -46,6 +46,7 @@ optdepends=(
 )
 provides=('voidline')
 conflicts=('voidline')
+options=('!debug')
 install=voidline.install
 source=('voidline::git+https://github.com/ShadowOkami4/voidline.git')
 sha256sums=('SKIP')
