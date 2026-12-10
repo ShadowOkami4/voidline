@@ -29,6 +29,7 @@ Scope {
     }
 
     PanelWindow {
+        id: bottom
         screen: root.screen
         anchors { left: true; right: true; bottom: true }
         implicitHeight: Style.frameWidth + Style.frameRadius
@@ -44,7 +45,11 @@ Scope {
             height: Style.frameWidth
             color: Style.barColor
         }
-        ConcaveJoin { x: Style.frameWidth; corner: "bl"; fill: Style.barColor }
-        ConcaveJoin { x: parent.width - width - Style.frameWidth; corner: "br"; fill: Style.barColor }
+        // Some compositors (Hyprland 0.57) place this strip between the side
+        // frames, others across the whole screen: the joins sit on the inner
+        // edge of the side frames either way.
+        readonly property real inset: Math.max(0, Style.frameWidth - Math.max(0, ((root.screen?.width ?? width) - width) / 2))
+        ConcaveJoin { x: bottom.inset; corner: "bl"; fill: Style.barColor }
+        ConcaveJoin { x: parent.width - width - bottom.inset; corner: "br"; fill: Style.barColor }
     }
 }

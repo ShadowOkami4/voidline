@@ -21,6 +21,8 @@
   then `voidline-setup`. Settings → About knows package installs and offers
   to switch to a version pacman brought.
 - Desktop icons only on the main screen when there are several.
+- Fixed: the rounded bottom corners of the Voidline frame sat beside the frame
+  on Hyprland 0.57.
 - The installer keeps only the two newest backups of the shell folder.
 - Docs: [troubleshooting](docs/troubleshooting.md) and
   [translating](docs/translating.md).
