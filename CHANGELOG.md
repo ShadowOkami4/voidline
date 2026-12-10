@@ -32,6 +32,11 @@
   keyboard, screen reader, calm windows) as one-tap tiles on top; Apps &
   startup shows how apps look (dark or light, icon set, pointer, colours)
   with real app icons, and startup entries carry their app's icon.
+- **Keyring**: Settings > Users & region > Passwords shows whether apps can
+  keep passwords safely, installs gnome-keyring with one click (the login
+  screen unlocks it), tells Chromium, Chrome, Brave, VS Code and Electron
+  apps to use it instead of plain files, and opens Seahorse to see saved
+  passwords. The installer now recommends gnome-keyring.
 - Fixed: the Printers page took seconds to open, because CUPS first looked
   for printers on the network; it now asks for this computer's printers
   by name and opens at once.

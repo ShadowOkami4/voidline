@@ -36,7 +36,7 @@ Singleton {
         { id: "apps", icon: "apps", lobes: 4, label: Lang.t("Default apps"), hint: Lang.t("Browser, files, terminal"), words: Lang.t("default apps applications browser file manager terminal editor image video music pdf mail open with"), view: "DefaultAppsPage.qml" },
         { id: "install", icon: "download", lobes: 8, label: Lang.t("Install apps"), hint: Lang.t("Find, install, update"), words: Lang.t("install apps software store package pacman flatpak flathub update upgrade remove uninstall download program"), view: "InstallPage.qml" },
         { id: "datetime", icon: "schedule", lobes: 5, label: Lang.t("Date & time"), hint: Lang.t("Time zone, clock"), words: Lang.t("date time clock timezone zone ntp automatic seconds 24 hour"), view: "DateTimePage.qml" },
-        { id: "users", icon: "person", lobes: 5, label: Lang.t("Users & region"), hint: Lang.t("Password, language, scanners"), words: Lang.t("user account password language region locale scanner name"), view: "UsersPage.qml" },
+        { id: "users", icon: "person", lobes: 5, label: Lang.t("Users & region"), hint: Lang.t("Password, keyring, language"), words: Lang.t("user account password keyring passwords secrets wallet seahorse language region locale scanner name"), view: "UsersPage.qml" },
         { id: "access", icon: "accessibility_new", lobes: 0, label: Lang.t("Accessibility"), hint: Lang.t("Larger text, less motion"), words: Lang.t("accessibility large text size zoom pointer motion contrast screen reader keyboard a11y"), view: "AccessPage.qml" },
         { id: "about", icon: "info", lobes: 4, label: Lang.t("About"), hint: "Version " + Shell.version, words: Lang.t("about version system computer processor memory graphics kernel"), view: "AboutPage.qml" }
     ]
