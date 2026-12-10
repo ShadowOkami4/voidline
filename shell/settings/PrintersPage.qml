@@ -74,8 +74,15 @@ ColumnLayout {
             + "echo \"k tool=$(command -v system-config-printer >/dev/null && echo 1)\"\n"
             + "echo \"k avahi=$(command -v avahi-daemon >/dev/null && systemctl is-active avahi-daemon.service 2>/dev/null)\"\n"
             + "echo \"k default=$(lpstat -d 2>/dev/null | sed -n 's/^.*destination: //p')\"\n"
-            + "lpstat -l -p 2>/dev/null | sed 's/^printer /p /; s/^\\t/d /'\n"
-            + "lpstat -v 2>/dev/null | sed 's/^device for /v /'\n"
+            // Plain "lpstat -p" first looks for printers on the network, which
+            // takes a second per call. Asked by name it answers at once, and
+            // CUPS itself lists the queues on this computer.
+            + "names=$(command -v ipptool >/dev/null && ipptool -tv ipp://localhost/ get-printers.test 2>/dev/null | sed -n 's/^ *printer-name (nameWithoutLanguage) = //p')\n"
+            + "if [ -n \"$names\" ]; then set -- $names; else set --; fi\n"
+            + "if [ $# -gt 0 ] || ! command -v ipptool >/dev/null; then\n"
+            + "  lpstat -l -p \"$@\" 2>/dev/null | sed 's/^printer /p /; s/^\\t/d /'\n"
+            + "  lpstat -v \"$@\" 2>/dev/null | sed 's/^device for /v /'\n"
+            + "fi\n"
             + "lpstat -o 2>/dev/null | sed 's/^/j /'"]
         stdout: StdioCollector {
             onStreamFinished: {
