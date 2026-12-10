@@ -1206,5 +1206,21 @@ var words = {
 "Notifications are on": "Mitteilungen sind an",
 "They pop up as they arrive.": "Sie erscheinen, sobald sie ankommen.",
 "Quiet for a while": "Eine Weile Ruhe",
-"Night": "Nachts"
+"Night": "Nachts",
+"1 aid is on": "1 Hilfe ist an",
+"%1 aids are on": "%1 Hilfen sind an",
+"Switch on what helps you. Sizes, the magnifier and colour filters are below.": "Schalte ein, was dir hilft. Größen, Lupe und Farbfilter findest du darunter.",
+"Not installed": "Nicht installiert",
+"Sizes": "Größen",
+"More": "Mehr",
+"Missing helpers": "Fehlende Helfer",
+"The on-screen keyboard needs the package “wtype”.": "Die Bildschirmtastatur braucht das Paket „wtype“.",
+"The screen reader needs the package “orca”; it reads apps aloud, Voidline's own bar and menus not yet.": "Der Vorleser braucht das Paket „orca“; er liest Apps vor, Voidlines eigene Leiste und Menüs noch nicht.",
+"Apps look dark": "Apps sind dunkel",
+"Apps look light": "Apps sind hell",
+"Light by day, dark from 19:00.": "Tagsüber hell, ab 19:00 dunkel.",
+"Apps follow the shell's dark or light look.": "Apps folgen dem hellen oder dunklen Aussehen der Shell.",
+"Apps choose their own look.": "Apps wählen ihr Aussehen selbst.",
+"Their own": "Eigene",
+"Look": "Aussehen"
 }

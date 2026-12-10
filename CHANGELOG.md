@@ -28,6 +28,10 @@
   sleeps, with a Lock now button; Notifications puts Do not disturb and
   "quiet for a while" on top; the Hyprland/Niri page has a live preview of
   gaps, borders and rounding.
+- Accessibility: the six main aids (contrast, motion, magnifier, on-screen
+  keyboard, screen reader, calm windows) as one-tap tiles on top; Apps &
+  startup shows how apps look (dark or light, icon set, pointer, colours)
+  with real app icons, and startup entries carry their app's icon.
 - **pacman package** `voidline-git` (`packaging/voidline-git`): `makepkg -si`,
   then `voidline-setup`. Settings → About knows package installs and offers
   to switch to a version pacman brought.

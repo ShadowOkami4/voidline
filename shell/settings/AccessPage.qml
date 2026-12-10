@@ -23,8 +23,57 @@ ColumnLayout {
         Quickshell.execDetached(["gsettings", "set", "org.gnome.desktop.interface", "text-scaling-factor", String(v)])
     }
 
+    // ---- the main aids, one tap each ---------------------------------------------------
+    readonly property var aids: [
+        { id: "contrast", on: Config.highContrast, icon: "contrast", title: Lang.t("High contrast"), ok: true },
+        { id: "motion", on: Config.reduceMotion, icon: "animation", title: Lang.t("Reduce motion"), ok: true },
+        { id: "zoom", on: Config.zoom > 1, icon: "zoom_in", title: Lang.t("Magnifier"), ok: Access.canSee },
+        { id: "keyboard", on: Config.onScreenKeyboard, icon: "keyboard", title: Lang.t("On-screen keyboard"), ok: Access.canType },
+        { id: "reader", on: Config.screenReader, icon: "record_voice_over", title: Lang.t("Screen reader"), ok: Access.hasReader },
+        { id: "calm", on: Config.gameMode, icon: "blur_off", title: Lang.t("Calm windows"), ok: true }
+    ]
+    readonly property int aidsOn: aids.filter(a => a.on).length
+    function flip(id) {
+        if (id === "contrast") Config.highContrast = !Config.highContrast
+        else if (id === "motion") Config.reduceMotion = !Config.reduceMotion
+        else if (id === "zoom") Access.setZoom(Config.zoom > 1 ? 1 : 2)
+        else if (id === "keyboard") Config.onScreenKeyboard = !Config.onScreenKeyboard
+        else if (id === "reader") Config.screenReader = !Config.screenReader
+        else if (id === "calm") Config.gameMode = !Config.gameMode
+    }
+
+    HeroCard {
+        icon: "accessibility_new"
+        lobes: 9
+        active: page.aidsOn > 0
+        title: page.aidsOn === 0 ? Lang.t("Accessibility") : page.aidsOn === 1 ? Lang.t("1 aid is on") : Lang.t("%1 aids are on", page.aidsOn)
+        subtitle: Lang.t("Switch on what helps you. Sizes, the magnifier and colour filters are below.")
+
+        extra: GridLayout {
+            Layout.fillWidth: true
+            columns: 3
+            columnSpacing: 8
+            rowSpacing: 8
+            Repeater {
+                model: page.aids
+                Tile {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    icon: modelData.icon
+                    title: modelData.title
+                    subtitle: !modelData.ok ? Lang.t("Not installed") : (modelData.on ? Lang.t("On") : Lang.t("Off"))
+                    active: modelData.on
+                    enabledInput: modelData.ok
+                    opacity: modelData.ok ? 1 : 0.5
+                    onClicked: page.flip(modelData.id)
+                }
+            }
+        }
+    }
+
     SegGroup {
-        title: Lang.t("Seeing")
+        title: Lang.t("Sizes")
         SegItem {
             icon: "format_size"
             hue: 0
@@ -129,35 +178,7 @@ ColumnLayout {
     }
 
     SegGroup {
-        title: Lang.t("Contrast")
-        SegItem {
-            icon: "contrast"
-            hue: 3
-            lobes: 5
-            title: Lang.t("High contrast")
-            description: Lang.t("Pure white or black text and stronger outlines in the shell.")
-            Toggle { checked: Config.highContrast; onToggled: v => Config.highContrast = v }
-        }
-    }
-
-    SegGroup {
-        title: Lang.t("Motion and focus")
-        SegItem {
-            icon: "animation"
-            hue: 3
-            lobes: 5
-            title: Lang.t("Reduce motion")
-            description: Lang.t("Switches the shell's animations off.")
-            Toggle { checked: Config.reduceMotion; onToggled: v => Config.reduceMotion = v }
-        }
-        SegItem {
-            icon: "blur_off"
-            hue: 4
-            lobes: 8
-            title: Lang.t("Calm windows")
-            description: Lang.t("No window animations, blur or shadows (the same switch as game mode).")
-            Toggle { checked: Config.gameMode; onToggled: v => Config.gameMode = v }
-        }
+        title: Lang.t("More")
         SegItem {
             icon: "timer"
             hue: 5
@@ -165,24 +186,6 @@ ColumnLayout {
             title: Lang.t("Notifications stay longer")
             description: Lang.t("Popups remain for 15 seconds.")
             Toggle { checked: Config.notifTimeout >= 15; onToggled: v => Config.notifTimeout = v ? 15 : 5 }
-        }
-    }
-
-    SegGroup {
-        title: Lang.t("Without keyboard or sight")
-        SegItem {
-            icon: "keyboard"
-            hue: 1
-            lobes: 4
-            title: Lang.t("On-screen keyboard")
-            description: Access.canType ? Lang.t("Keys to tap or click at the bottom of the screen. Also on Super + Alt + K.")
-                : Lang.t("Needs the package “wtype”.")
-            Toggle {
-                enabled: Access.canType
-                opacity: enabled ? 1 : 0.5
-                checked: Config.onScreenKeyboard
-                onToggled: v => Config.onScreenKeyboard = v
-            }
         }
         SegItem {
             icon: "tablet"
@@ -193,18 +196,13 @@ ColumnLayout {
             Toggle { checked: Config.tabletMode; onToggled: v => Config.tabletMode = v }
         }
         SegItem {
-            icon: "record_voice_over"
-            hue: 2
-            lobes: 8
-            title: Lang.t("Screen reader")
-            description: Access.hasReader ? Lang.t("Orca reads apps aloud. Voidline's own bar and menus are not read yet.")
-                : Lang.t("Needs the package “orca”.")
-            Toggle {
-                enabled: Access.hasReader
-                opacity: enabled ? 1 : 0.5
-                checked: Config.screenReader
-                onToggled: v => Config.screenReader = v
-            }
+            visible: !Access.canType || !Access.hasReader
+            icon: "download"
+            hue: 1
+            lobes: 4
+            title: Lang.t("Missing helpers")
+            description: (!Access.canType ? Lang.t("The on-screen keyboard needs the package “wtype”.") + " " : "")
+                + (!Access.hasReader ? Lang.t("The screen reader needs the package “orca”; it reads apps aloud, Voidline's own bar and menus not yet.") : "")
         }
     }
 }
