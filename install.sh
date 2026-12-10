@@ -22,7 +22,7 @@ die()  { printf '\033[1;31mxx\033[0m %s\n' "$*" >&2; exit 1; }
 [[ $EUID -ne 0 ]] || die "Run this as your normal user, not with sudo."
 
 required=(quickshell ttf-material-symbols-variable)
-recommended=(ghostty cups inter-font papirus-icon-theme brightnessctl networkmanager bluez upower pipewire wireplumber
+recommended=(ghostty cups avahi inter-font papirus-icon-theme brightnessctl networkmanager bluez upower pipewire wireplumber
     libnotify grim slurp wl-clipboard cliphist wf-recorder swappy gammastep pacman-contrib wtype
     xdg-desktop-portal xdg-desktop-portal-gtk)
 # Screen sharing and file dialogs for apps need the portal of the compositor in use.
