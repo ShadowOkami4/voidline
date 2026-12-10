@@ -43,9 +43,54 @@ ColumnLayout {
         }
     }
 
+    // ---- how apps look right now ------------------------------------------------------
+    // A few installed apps, so the icon set can be seen, not just named.
+    readonly property var sampleApps: Apps.all.filter(e => !e.noDisplay && e.icon && e.icon.length > 0)
+        .sort((x, y) => x.name.localeCompare(y.name)).slice(0, 8)
+    HeroCard {
+        visible: Appearance.available
+        icon: Config.dark ? "dark_mode" : "light_mode"
+        lobes: 9
+        title: Config.dark ? Lang.t("Apps look dark") : Lang.t("Apps look light")
+        subtitle: Config.autoTheme ? Lang.t("Light by day, dark from 19:00.")
+            : (Config.syncAppTheme ? Lang.t("Apps follow the shell's dark or light look.") : Lang.t("Apps choose their own look."))
+
+        extra: ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 12
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 76
+                radius: Theme.cornerXL
+                color: Theme.alpha(Theme.inkOnPrimaryContainer, 0.08)
+                Row {
+                    anchors.centerIn: parent
+                    spacing: 18
+                    Repeater {
+                        model: page.sampleApps
+                        AppIcon {
+                            required property var modelData
+                            anchors.verticalCenter: parent.verticalCenter
+                            size: 44
+                            icon: modelData.icon
+                            name: modelData.name
+                        }
+                    }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+                StatTile { icon: "category"; hue: 1; value: Appearance.iconTheme || Lang.t("Default"); label: Lang.t("Icons") }
+                StatTile { icon: "arrow_selector_tool"; hue: 2; value: (Appearance.cursorTheme || Lang.t("Default")) + " · " + Appearance.cursorSize; label: Lang.t("Mouse pointer") }
+                StatTile { icon: "format_color_fill"; hue: 4; value: Config.appColors ? Lang.t("Voidline") : Lang.t("Their own"); label: Lang.t("Colours") }
+            }
+        }
+    }
+
     SegGroup {
         visible: Appearance.available
-        title: "Apps"
+        title: Lang.t("Look")
         SegItem {
             icon: "routine"
             hue: 5
@@ -193,7 +238,10 @@ ColumnLayout {
                 readonly property var app: DesktopEntries.applications.values.find(e => e.id.length > 3
                     && (e.id === modelData.name || String(modelData.exec).includes(e.id.replace(/\.desktop$/, "")))) ?? null
                 readonly property bool background: /(--daemon|--background|--minimized|--hidden|--tray|\s-b(\s|$))/.test(modelData.exec)
-                icon: "rocket_launch"
+                // The app's own icon when it is known; a rocket otherwise.
+                appIcon: app ? app.icon : ""
+                appName: app ? app.name : ""
+                icon: app ? "" : "rocket_launch"
                 hue: index + 4
                 lobes: [8, 0, 4, 5][index % 4]
                 title: app ? app.name : modelData.name
