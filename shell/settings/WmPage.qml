@@ -73,6 +73,94 @@ ColumnLayout {
         opacity: page.live ? 1 : 0.45
         Behavior on opacity { Fade {} }
 
+        // ---- preview: three windows drawn with the settings below -----------------
+        Rectangle {
+            id: preview
+            Layout.fillWidth: true
+            implicitHeight: 230
+            radius: Theme.cornerXL
+            clip: true
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: Theme.surfaceContainer }
+                GradientStop { position: 1; color: Theme.alpha(Theme.primaryContainer, 0.9) }
+            }
+
+            // The preview is a small desktop, about half size.
+            readonly property real k: 0.6
+            readonly property real gap: Math.max(0, page.d.gaps * k)
+            readonly property real line: page.d.border > 0 ? Math.max(1, page.d.border * k) : 0
+            readonly property real round: page.d.rounding * k
+            readonly property real barH: 22   // a sliver of bar
+
+            Rectangle {
+                width: parent.width
+                height: preview.barH
+                color: Style.barColor
+                Row {
+                    anchors.centerIn: parent
+                    spacing: 4
+                    Repeater {
+                        model: 5
+                        Rectangle { required property int index; width: index === 0 ? 14 : 5; height: 5; radius: 3; color: index === 0 ? Theme.primary : Theme.outlineVariant }
+                    }
+                }
+            }
+
+            Repeater {
+                // Left: the focused window. Right: two stacked.
+                model: [
+                    { x: 0, y: 0, w: 0.55, h: 1, focused: true, icon: "terminal" },
+                    { x: 0.55, y: 0, w: 0.45, h: 0.5, focused: false, icon: "folder" },
+                    { x: 0.55, y: 0.5, w: 0.45, h: 0.5, focused: false, icon: "music_note" }
+                ]
+                Rectangle {
+                    id: win
+                    required property var modelData
+                    readonly property real areaW: preview.width - 2 * preview.gap
+                    readonly property real areaH: preview.height - preview.barH - 2 * preview.gap
+                    x: preview.gap + modelData.x * areaW + (modelData.x > 0 ? preview.gap / 2 : 0)
+                    y: preview.barH + preview.gap + modelData.y * areaH + (modelData.y > 0 ? preview.gap / 2 : 0)
+                    width: modelData.w * areaW - (modelData.x > 0 || modelData.w < 1 ? preview.gap / 2 : 0)
+                    height: modelData.h * areaH - (modelData.h < 1 ? preview.gap / 2 : 0)
+                    radius: Math.min(preview.round, height / 2)
+                    color: Theme.surfaceContainerHigh
+                    border.width: preview.line
+                    border.color: modelData.focused ? (page.d.themedBorders ? Theme.primary : "#d0d0d0")
+                        : (page.d.themedBorders ? Theme.outlineVariant : "#595959")
+                    opacity: modelData.focused || !(page.hypr && Config.hyprland.dimInactive) ? 1 : 0.8
+                    Behavior on x { Spring {} }
+                    Behavior on y { Spring {} }
+                    Behavior on width { Spring {} }
+                    Behavior on height { Spring {} }
+                    Behavior on radius { Spring {} }
+
+                    MIcon {
+                        x: 12 + preview.line
+                        y: 10 + preview.line
+                        icon: win.modelData.icon
+                        size: 18
+                        color: win.modelData.focused ? Theme.primary : Theme.inkMuted
+                    }
+                    Column {
+                        x: 12 + preview.line
+                        y: 38 + preview.line
+                        spacing: 7
+                        Repeater {
+                            model: win.modelData.h < 1 ? 2 : 5
+                            Rectangle {
+                                required property int index
+                                width: (win.width - 24 - 2 * preview.line) * [0.8, 0.55, 0.7, 0.4, 0.6][index]
+                                height: 6
+                                radius: 3
+                                color: Theme.alpha(Theme.ink, 0.12)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // ---- windows (shared) ----------------------------------------------------
         SegGroup {
             title: Lang.t("Windows##wm")

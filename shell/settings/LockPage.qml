@@ -76,15 +76,37 @@ ColumnLayout {
         }
     }
 
-    SegGroup {
-        SegItem {
-            icon: "lock"
-            hue: 0
-            lobes: 8
-            title: Lang.t("Lock now")
-            description: Lang.t("Also on Super + L and in quick settings.")
-            clickable: true
+    // ---- at a glance -------------------------------------------------------------------
+    function after(minutes) { return minutes <= 0 ? Lang.t("Never") : (minutes >= 60 ? Lang.t("1 hour") : minutes + " min") }
+    readonly property bool guarded: Config.lockAfter > 0 || Config.lockOnSleep
+    HeroCard {
+        icon: page.guarded ? "lock" : "lock_open"
+        lobes: 8
+        active: page.guarded
+        title: Config.lockAfter > 0 ? Lang.t("Locks after %1", page.after(Config.lockAfter))
+            : Config.lockOnSleep ? Lang.t("Locks when it sleeps") : Lang.t("Locks only when you ask")
+        subtitle: Lang.t("Lock it yourself any time with Super + L.")
+
+        Pressable {
+            implicitWidth: lockLabel.implicitWidth + 64
+            implicitHeight: 52
+            color: Theme.primary
+            tint: Theme.inkOnPrimary
             onClicked: Shell.lock()
+            Row {
+                anchors.centerIn: parent
+                spacing: 8
+                MIcon { anchors.verticalCenter: parent.verticalCenter; icon: "lock"; size: 20; filled: true; color: Theme.inkOnPrimary }
+                Label { id: lockLabel; anchors.verticalCenter: parent.verticalCenter; text: Lang.t("Lock now"); font.weight: Font.Bold; color: Theme.inkOnPrimary }
+            }
+        }
+
+        extra: RowLayout {
+            Layout.fillWidth: true
+            spacing: 10
+            StatTile { icon: "lock_clock"; hue: 1; value: page.after(Config.lockAfter); label: Lang.t("Lock the screen") }
+            StatTile { icon: "desktop_access_disabled"; hue: 2; value: page.after(Config.screenOffAfter); label: Lang.t("Screen off") }
+            StatTile { icon: "bedtime"; hue: 3; value: page.after(Config.sleepAfter); label: Lang.t("Sleep") }
         }
     }
 
