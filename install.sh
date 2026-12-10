@@ -124,11 +124,16 @@ fi
 if [[ -e $shell_dir ]]; then
     mv "$shell_dir" "$shell_dir.bak-$stamp"
     say "Existing shell moved to $shell_dir.bak-$stamp"
+    # Every update leaves one; the two newest are enough to go back.
+    for old in $(ls -d "$shell_dir".bak-* 2>/dev/null | sort | head -n -2); do rm -rf "$old"; done
 fi
 mkdir -p "$(dirname "$shell_dir")"
 cp -r "$here/shell" "$shell_dir"
 # Settings > About updates Voidline from this folder when it is a git checkout.
 printf '%s\n' "$here" > "$shell_dir/source.txt"
+# Installed as a pacman package: build.txt names the package version, so
+# Settings > About can tell when pacman brought a newer one.
+[[ -f $here/build.txt ]] && cp "$here/build.txt" "$shell_dir/build.txt"
 chmod +x "$shell_dir/update.sh"
 say "Shell installed to $shell_dir"
 
@@ -252,7 +257,9 @@ fi
 [[ $found -eq 1 ]] || warn "No supported compositor found. Install hyprland or niri, then re-run."
 
 # --- voidlinectl (optional) -----------------------------------------------------
-if command -v cargo >/dev/null; then
+if [[ -f $here/build.txt ]]; then
+    : # the package ships voidlinectl in /usr/bin
+elif command -v cargo >/dev/null; then
     say "Building voidlinectl"
     cargo build --release --manifest-path "$here/helper/Cargo.toml" --quiet
     install -Dm755 "$here/helper/target/release/voidlinectl" "$HOME/.local/bin/voidlinectl"

@@ -151,12 +151,20 @@ ColumnLayout {
     property string vlCommit: ""
     property var vlNews: []
     property bool vlUpdating: false
+    property string vlPackage: ""
     function checkVoidline() { if (!vlCheck.running) { vlState = "checking"; vlCheck.running = true } }
     Component.onCompleted: checkVoidline()
     Process {
         id: vlCheck
         command: ["sh", "-c", `
 src=$(cat "$1/source.txt" 2>/dev/null)
+# A pacman package: pacman brings new versions; "behind" means the shell
+# still runs the files of an older one.
+if [ -n "$src" ] && [ -f "$src/build.txt" ] && [ ! -d "$src/.git" ]; then
+    echo "@@package $(cat "$src/build.txt")"
+    [ "$(cat "$1/build.txt" 2>/dev/null)" = "$(cat "$src/build.txt")" ] && echo "@@behind 0" || echo "@@behind 1"
+    exit 0
+fi
 [ -n "$src" ] && [ -d "$src/.git" ] || { echo "@@nogit"; exit 0; }
 cd "$src" || exit 0
 echo "@@commit $(git log -1 --format=%h 2>/dev/null)"
@@ -173,7 +181,8 @@ true`, "sh", Quickshell.shellDir]
                 page.vlChanged = t.includes("@@changed")
                 page.vlBehind = parseInt((t.match(/@@behind (\d+)/) || ["", "0"])[1]) || 0
                 page.vlNews = t.split("\n").filter(l => l.startsWith("@@news ")).map(l => l.slice(7))
-                page.vlState = t.includes("@@nogit") ? "nogit" : (t.includes("@@noupstream") ? "noupstream"
+                page.vlPackage = (t.match(/@@package (\S+)/) || ["", ""])[1]
+                page.vlState = page.vlPackage.length > 0 ? "package" : t.includes("@@nogit") ? "nogit" : (t.includes("@@noupstream") ? "noupstream"
                     : (t.includes("@@offline") ? "offline" : "ready"))
             }
         }
@@ -191,10 +200,14 @@ true`, "sh", Quickshell.shellDir]
             lobes: 9
             title: page.vlUpdating ? Lang.t("Updating Voidline…")
                 : page.vlState === "checking" ? Lang.t("Checking…")
+                : page.vlState === "package" && page.vlBehind > 0 ? Lang.t("A new version of Voidline is installed")
+                : page.vlState === "package" ? Lang.t("Voidline is up to date")
                 : page.vlState === "ready" && page.vlBehind > 0 ? Lang.t("A new version of Voidline is ready")
                 : page.vlState === "ready" ? Lang.t("Voidline is up to date")
                 : Lang.t("Voidline updates")
             description: page.vlUpdating ? Lang.t("Downloading and installing. The shell restarts by itself when it is done.")
+                : page.vlState === "package" && page.vlBehind > 0 ? Lang.t("pacman installed version %1. Click Update to switch to it; the shell restarts.", page.vlPackage)
+                : page.vlState === "package" ? Lang.t("Version %1, installed with pacman. New versions come with your system updates.", page.vlPackage)
                 : page.vlState === "nogit" ? Lang.t("Voidline was installed from a folder without git. Download it again with git clone to get updates here.")
                 : page.vlState === "noupstream" ? Lang.t("The Voidline folder follows no branch on the internet, so there is nothing to compare with.")
                 : page.vlState === "offline" ? Lang.t("Could not reach the internet. Try again later.")
@@ -207,7 +220,7 @@ true`, "sh", Quickshell.shellDir]
             Row {
                 spacing: 8
                 Pressable {
-                    visible: page.vlState === "ready" && page.vlBehind > 0 && !page.vlChanged && !page.vlUpdating
+                    visible: (page.vlState === "ready" || page.vlState === "package") && page.vlBehind > 0 && !page.vlChanged && !page.vlUpdating
                     anchors.verticalCenter: parent.verticalCenter
                     width: 120
                     height: 42
