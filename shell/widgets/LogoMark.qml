@@ -16,9 +16,11 @@ Item {
     Image {
         id: mark
         anchors.fill: parent
-        source: Qt.resolvedUrl("../assets/" + (root.mono ? "voidline-logo-mono.svg" : "voidline-logo.svg"))
-        sourceSize: Qt.size(root.size * 2, root.size * 2)
+        source: Qt.resolvedUrl("../assets/" + (root.mono ? "voidline-logo-mono.png" : "voidline-logo.png"))
+        // Pictures, not the SVG: Qt draws only SVG Tiny, without the
+        // masks the logo is cut with.
         smooth: true
+        mipmap: true
         visible: !root.mono
     }
     MultiEffect {
