@@ -4,139 +4,153 @@ import qs.core
 import qs.services
 import qs.widgets
 
-// Own border colours for Hyprland: one to three for the focused window (a
-// gradient at an angle when there are more), one for the others. A swatch
-// picked is edited in the colour field underneath.
+// Own border colours for Hyprland, for the focused window and for the
+// others: one to three colours each (a gradient at an angle when there are
+// more). The swatch picked is edited in the colour field underneath.
 ColumnLayout {
     id: root
-    spacing: 14
+    spacing: 16
 
     readonly property var d: Config.desktop
-    readonly property var list: WmConfig.borderList.map(c => "#" + c)
-    // 0-2: a colour of the focused window, 3: the unfocused one.
-    property int pick: 0
-    readonly property string picked: pick === 3 ? String(d.borderInactive) : (list[Math.min(pick, list.length - 1)] ?? "#8e6bff")
+    readonly property var focusedList: WmConfig.borderList.map(c => "#" + c)
+    readonly property var othersList: WmConfig.othersList.map(c => "#" + c)
+    // Which colour is edited: { group: "focused" | "others", index }.
+    property string group: "focused"
+    property int index: 0
+    function listOf(g) { return g === "focused" ? focusedList : othersList }
+    readonly property string picked: { const l = listOf(group); return l[Math.min(index, l.length - 1)] ?? "#8e6bff" }
 
-    function setActive(i, c) {
-        const l = list.slice()
-        l[i] = c
-        d.borderActive = l
+    function store(g, l) {
+        if (g === "focused") d.borderActive = l
+        else { d.borderOthers = l; d.borderInactive = l[0] }
+    }
+    function setColour(c) {
+        const l = listOf(group).slice()
+        l[Math.min(index, l.length - 1)] = c
+        store(group, l)
     }
 
-    // The gradient as it will look, at its angle.
-    Rectangle {
+    component Side: Rectangle {
+        id: side
+        property string group
+        property string title
+        readonly property var list: root.listOf(group)
+        readonly property int angle: group === "focused" ? root.d.borderAngle : root.d.borderOthersAngle
         Layout.fillWidth: true
-        implicitHeight: 28
-        radius: 14
-        clip: true
-        color: root.list[0] ?? "#8e6bff"
-        Rectangle {
-            visible: root.list.length > 1
-            anchors.centerIn: parent
-            width: Math.hypot(parent.width, parent.height)
-            height: width
-            rotation: -root.d.borderAngle
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: root.list[0] ?? "#000" }
-                GradientStop { position: root.list.length > 2 ? 0.5 : 1; color: root.list[1] ?? "#000" }
-                GradientStop { position: 1; color: root.list[2] ?? root.list[1] ?? "#000" }
+        Layout.preferredWidth: 1
+        implicitHeight: col.implicitHeight + 28
+        radius: Theme.cornerL
+        color: Theme.surfaceContainerHighest
+
+        ColumnLayout {
+            id: col
+            x: 14
+            y: 14
+            width: parent.width - 28
+            spacing: 12
+
+            RowLayout {
+                spacing: 12
+                // A tiny window with this border.
+                Item {
+                    implicitWidth: 64
+                    implicitHeight: 44
+                    Rectangle { anchors.fill: parent; anchors.margins: 3; radius: 7; color: Theme.surfaceContainer }
+                    GradientFrame {
+                        anchors.fill: parent
+                        colors: side.list
+                        angle: side.angle
+                        line: 3
+                        radius: 10
+                    }
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    Label { text: side.title; font.weight: Font.Bold }
+                    Label {
+                        text: side.list.length > 1 ? Lang.t("Gradient, %1°").arg(side.angle) : Lang.t("One colour")
+                        color: Theme.inkMuted
+                        font.pixelSize: Theme.textLabel
+                    }
+                }
+            }
+
+            RowLayout {
+                spacing: 8
+                Repeater {
+                    model: side.list
+                    Rectangle {
+                        id: swatch
+                        required property string modelData
+                        required property int index
+                        readonly property bool current: root.group === side.group && root.index === index
+                        implicitWidth: 36
+                        implicitHeight: 36
+                        radius: current ? 12 : 18
+                        color: modelData
+                        border.width: current ? 3 : 1
+                        border.color: current ? Theme.ink : Theme.outlineVariant
+                        Behavior on radius { Spring {} }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: side.title + " " + Lang.t("Colour %1").arg(index + 1)
+                        MouseArea { anchors.fill: parent; onClicked: { root.group = side.group; root.index = swatch.index } }
+                    }
+                }
+                IconBtn {
+                    visible: side.list.length < 3
+                    icon: "add"
+                    size: 32
+                    iconSize: 18
+                    label: Lang.t("Add a colour")
+                    onClicked: {
+                        root.store(side.group, side.list.concat([side.list[side.list.length - 1]]))
+                        root.group = side.group
+                        root.index = side.list.length - 1
+                    }
+                }
+                IconBtn {
+                    visible: side.list.length > 1
+                    icon: "remove"
+                    size: 32
+                    iconSize: 18
+                    label: Lang.t("Remove the colour")
+                    onClicked: {
+                        const l = side.list.slice()
+                        const at = root.group === side.group ? Math.min(root.index, l.length - 1) : l.length - 1
+                        l.splice(at, 1)
+                        root.store(side.group, l)
+                        if (root.group === side.group) root.index = Math.min(root.index, l.length - 1)
+                    }
+                }
+            }
+
+            ExpSlider {
+                visible: side.list.length > 1
+                Layout.fillWidth: true
+                implicitHeight: 28
+                icon: "rotate_right"
+                label: side.title + " " + Lang.t("Gradient angle")
+                value: side.angle / 355
+                onMoved: v => {
+                    const a = Math.round(v * 71) * 5
+                    if (side.group === "focused") root.d.borderAngle = a
+                    else root.d.borderOthersAngle = a
+                }
             }
         }
     }
 
     RowLayout {
-        spacing: 10
-        Label {
-            text: Lang.t("Focused")
-            color: Theme.inkMuted
-            font.pixelSize: Theme.textLabel
-        }
-        Repeater {
-            model: root.list
-            Rectangle {
-                id: swatch
-                required property string modelData
-                required property int index
-                implicitWidth: 38
-                implicitHeight: 38
-                radius: 19
-                color: modelData
-                border.width: root.pick === index ? 3 : 1
-                border.color: root.pick === index ? Theme.ink : Theme.outlineVariant
-                Accessible.role: Accessible.Button
-                Accessible.name: Lang.t("Colour %1").arg(index + 1)
-                MouseArea { anchors.fill: parent; onClicked: root.pick = swatch.index }
-            }
-        }
-        IconBtn {
-            visible: root.list.length < 3
-            icon: "add"
-            size: 34
-            iconSize: 20
-            label: Lang.t("Add a colour")
-            onClicked: { root.d.borderActive = root.list.concat([root.list[root.list.length - 1] ?? "#8e6bff"]); root.pick = root.list.length - 1 }
-        }
-        IconBtn {
-            visible: root.list.length > 1
-            icon: "remove"
-            size: 34
-            iconSize: 20
-            label: Lang.t("Remove the colour")
-            onClicked: {
-                const l = root.list.slice()
-                l.splice(root.pick < 3 ? root.pick : l.length - 1, 1)
-                root.d.borderActive = l
-                root.pick = Math.min(root.pick, l.length - 1)
-            }
-        }
-        Item { Layout.fillWidth: true }
-        Label {
-            text: Lang.t("Others")
-            color: Theme.inkMuted
-            font.pixelSize: Theme.textLabel
-        }
-        Rectangle {
-            implicitWidth: 38
-            implicitHeight: 38
-            radius: 19
-            color: root.d.borderInactive
-            border.width: root.pick === 3 ? 3 : 1
-            border.color: root.pick === 3 ? Theme.ink : Theme.outlineVariant
-            Accessible.role: Accessible.Button
-            Accessible.name: Lang.t("Colour of unfocused windows")
-            MouseArea { anchors.fill: parent; onClicked: root.pick = 3 }
-        }
-    }
-
-    // The angle, when there is a gradient.
-    RowLayout {
-        visible: root.list.length > 1
+        Layout.fillWidth: true
         spacing: 12
-        Label {
-            text: Lang.t("Angle")
-            color: Theme.inkMuted
-            font.pixelSize: Theme.textLabel
-        }
-        ExpSlider {
-            Layout.fillWidth: true
-            implicitHeight: 30
-            icon: "rotate_right"
-            label: Lang.t("Gradient angle")
-            value: root.d.borderAngle / 355
-            onMoved: v => root.d.borderAngle = Math.round(v * 71) * 5
-        }
-        Label {
-            Layout.preferredWidth: 40
-            text: root.d.borderAngle + "°"
-            color: Theme.primary
-            font.weight: Font.Black
-        }
+        Side { group: "focused"; title: Lang.t("Focused window") }
+        Side { group: "others"; title: Lang.t("Other windows") }
     }
 
     ColourEdit {
         Layout.fillWidth: true
         value: root.picked
-        onEdited: v => { if (root.pick === 3) root.d.borderInactive = v; else root.setActive(Math.min(root.pick, root.list.length - 1), v) }
+        onEdited: v => root.setColour(v)
     }
 }

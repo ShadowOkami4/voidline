@@ -17,7 +17,6 @@ ColumnLayout {
     readonly property var d: Config.desktop
     readonly property bool live: d.managed
     readonly property string borderMode: WmConfig.borderMode
-    readonly property var activeList: WmConfig.borderList.map(c => "#" + c)
 
     Label {
         Layout.fillWidth: true
@@ -79,7 +78,7 @@ ColumnLayout {
         Rectangle {
             id: preview
             Layout.fillWidth: true
-            implicitHeight: 230
+            implicitHeight: 270
             radius: Theme.cornerXL
             clip: true
             gradient: Gradient {
@@ -92,9 +91,20 @@ ColumnLayout {
             readonly property real k: 0.6
             readonly property real gap: Math.max(0, page.d.gaps * k)
             readonly property real inner: page.hypr && page.d.windowGaps >= 0 ? page.d.windowGaps * k : gap
-            readonly property real line: page.d.border > 0 ? Math.max(1, page.d.border * k) : 0
+            readonly property real line: page.d.border > 0 ? Math.max(1.5, page.d.border * k) : 0
             readonly property real round: page.d.rounding * k
             readonly property real barH: 22   // a sliver of bar
+            readonly property var focusedColours: page.borderMode === "theme" ? [Theme.primary]
+                : (page.borderMode === "custom" ? WmConfig.borderList.map(c => "#" + c) : ["#33ccff", "#00ff99"])
+            readonly property var otherColours: page.borderMode === "theme" ? [Theme.outlineVariant]
+                : (page.borderMode === "custom" ? WmConfig.othersList.map(c => "#" + c) : ["#595959"])
+
+            // Replays the window animation: the windows open one after another.
+            readonly property string motion: !page.d.animations ? "off" : (page.hypr ? Config.hyprland.animStyle : "smooth")
+            readonly property real pace: page.hypr ? (({ slow: 1.6, fast: 0.6 })[Config.hyprland.animSpeed] ?? 1) : 1
+            signal replay()
+            onMotionChanged: replay()
+            onPaceChanged: replay()
 
             Rectangle {
                 width: parent.width
@@ -117,27 +127,67 @@ ColumnLayout {
                     { x: 0.55, y: 0, w: 0.45, h: 0.5, focused: false, icon: "folder" },
                     { x: 0.55, y: 0.5, w: 0.45, h: 0.5, focused: false, icon: "music_note" }
                 ]
-                Rectangle {
+                Item {
                     id: win
                     required property var modelData
+                    required property int index
                     readonly property real areaW: preview.width - 2 * preview.gap
                     readonly property real areaH: preview.height - preview.barH - 2 * preview.gap
                     x: preview.gap + modelData.x * areaW + (modelData.x > 0 ? preview.inner / 2 : 0)
                     y: preview.barH + preview.gap + modelData.y * areaH + (modelData.y > 0 ? preview.inner / 2 : 0)
                     width: modelData.w * areaW - (modelData.x > 0 || modelData.w < 1 ? preview.inner / 2 : 0)
                     height: modelData.h * areaH - (modelData.h < 1 ? preview.inner / 2 : 0)
-                    radius: Math.min(preview.round, height / 2)
-                    color: Theme.surfaceContainerHigh
-                    border.width: preview.line
-                    border.color: modelData.focused
-                        ? (page.borderMode === "theme" ? Theme.primary : (page.borderMode === "custom" ? (page.activeList[0] ?? "#d0d0d0") : "#d0d0d0"))
-                        : (page.borderMode === "theme" ? Theme.outlineVariant : (page.borderMode === "custom" ? page.d.borderInactive : "#595959"))
-                    opacity: modelData.focused || !(page.hypr && Config.hyprland.dimInactive) ? 1 : 0.8
+                    opacity: (modelData.focused || !(page.hypr && Config.hyprland.dimInactive) ? 1 : 0.8) * show.fade
                     Behavior on x { Spring {} }
                     Behavior on y { Spring {} }
                     Behavior on width { Spring {} }
                     Behavior on height { Spring {} }
-                    Behavior on radius { Spring {} }
+
+                    // 0 → 1 while the window opens, shaped by the style.
+                    QtObject {
+                        id: show
+                        property real t: 1
+                        readonly property string m: preview.motion
+                        readonly property real from: ({ pop: 0.6, bouncy: 0.7, smooth: 0.9, fast: 0.9 })[m] ?? 1
+                        readonly property real fade: m === "slide" || m === "unfold" ? Math.min(1, t * 3) : Math.min(1, t * 1.4)
+                        readonly property real scale: from + (1 - from) * t
+                        readonly property real sy: m === "unfold" ? t : 1
+                        readonly property real dx: m === "slide" ? (1 - t) * (win.modelData.x > 0 ? 1 : -1) * win.width * 0.6 : 0
+                    }
+                    SequentialAnimation {
+                        id: opening
+                        PropertyAction { target: show; property: "t"; value: 0 }
+                        PauseAnimation { duration: 120 + win.index * 140 * preview.pace }
+                        NumberAnimation {
+                            target: show; property: "t"; from: 0; to: 1
+                            duration: (preview.motion === "fast" ? 220 : 480) * preview.pace
+                            easing.type: preview.motion === "pop" || preview.motion === "bouncy" ? Easing.OutBack : Easing.OutCubic
+                            easing.overshoot: preview.motion === "bouncy" ? 3.2 : 1.8
+                        }
+                    }
+                    Connections {
+                        target: preview
+                        function onReplay() { if (preview.motion !== "off") opening.restart() }
+                    }
+                    transform: [
+                        Scale { origin.x: win.width / 2; origin.y: win.height / 2; xScale: show.scale; yScale: show.scale * show.sy },
+                        Translate { x: show.dx }
+                    ]
+
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: preview.line / 2
+                        radius: Math.max(0, Math.min(preview.round, height / 2) - preview.line / 2)
+                        color: Theme.surfaceContainerHigh
+                    }
+                    GradientFrame {
+                        visible: preview.line > 0
+                        anchors.fill: parent
+                        colors: win.modelData.focused ? preview.focusedColours : preview.otherColours
+                        angle: page.borderMode !== "custom" ? 45 : (win.modelData.focused ? page.d.borderAngle : page.d.borderOthersAngle)
+                        line: preview.line
+                        radius: Math.min(preview.round, win.height / 2)
+                    }
 
                     MIcon {
                         x: 12 + preview.line
@@ -163,13 +213,46 @@ ColumnLayout {
                     }
                 }
             }
+
+            IconBtn {
+                visible: preview.motion !== "off"
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: 10
+                icon: "replay"
+                size: 36
+                iconSize: 20
+                tonal: true
+                label: Lang.t("Play the window animation")
+                onClicked: preview.replay()
+            }
         }
 
-        // ---- windows (shared) ----------------------------------------------------
+        // ---- layout and spacing ------------------------------------------------------
         SegGroup {
-            title: Lang.t("Windows##wm")
+            title: Lang.t("Layout and spacing")
+            SegItem {
+                visible: page.hypr
+                icon: "view_quilt"
+                hue: 4
+                lobes: 8
+                title: "Layout"
+                description: Config.hyprland.layout === "master" ? Lang.t("One main window with a stack beside it.")
+                    : (Config.hyprland.layout === "scrolling" ? Lang.t("Columns on an endless strip, like Niri.")
+                        : Lang.t("Each new window splits the focused one."))
+                extra: Choice {
+                    Layout.fillWidth: true
+                    value: Config.hyprland.layout
+                    options: [
+                        { value: "dwindle", label: "Dwindle" },
+                        { value: "master", label: "Master" },
+                        { value: "scrolling", label: "Scrolling" }
+                    ]
+                    onPicked: v => Config.hyprland.layout = v
+                }
+            }
             SliderItem {
-                icon: "space_dashboard"
+                icon: "fit_screen"
                 hue: 0
                 lobes: 4
                 title: page.hypr ? Lang.t("Screen gap") : Lang.t("Gaps")
@@ -190,16 +273,6 @@ ColumnLayout {
                 onChanged: v => page.d.windowGaps = v
             }
             SliderItem {
-                icon: "border_style"
-                hue: 1
-                lobes: 8
-                title: page.niri ? Lang.t("Focus ring") : Lang.t("Border")
-                description: Lang.t("Outline around windows. 0 hides it.")
-                from: 0; to: 8; step: 1; suffix: " px"
-                value: page.d.border
-                onChanged: v => page.d.border = v
-            }
-            SliderItem {
                 icon: "rounded_corner"
                 hue: 2
                 lobes: 0
@@ -207,6 +280,21 @@ ColumnLayout {
                 from: 0; to: 30; step: 1; suffix: " px"
                 value: page.d.rounding
                 onChanged: v => page.d.rounding = v
+            }
+        }
+
+        // ---- borders ---------------------------------------------------------------------
+        SegGroup {
+            title: page.niri ? Lang.t("Focus ring") : Lang.t("Borders")
+            SliderItem {
+                icon: "border_style"
+                hue: 1
+                lobes: 8
+                title: Lang.t("Width")
+                description: Lang.t("Outline around windows. 0 hides it.")
+                from: 0; to: 8; step: 1; suffix: " px"
+                value: page.d.border
+                onChanged: v => page.d.border = v
             }
             SegItem {
                 visible: !page.hypr
@@ -219,10 +307,10 @@ ColumnLayout {
             }
             SegItem {
                 visible: page.hypr
-                icon: "format_color_fill"
+                icon: "palette"
                 hue: 3
                 lobes: 5
-                title: Lang.t("Border colours")
+                title: Lang.t("Colours")
                 description: page.borderMode === "theme" ? Lang.t("The accent colour for the focused window.")
                     : (page.borderMode === "custom" ? Lang.t("Your own colours; two or three make a gradient.") : Lang.t("The colours from your hyprland.lua."))
                 Choice {
@@ -236,41 +324,131 @@ ColumnLayout {
                     Layout.fillWidth: true
                 }
             }
+        }
+
+        // ---- motion ------------------------------------------------------------------------
+        SegGroup {
+            title: Lang.t("Motion")
             SegItem {
                 icon: "animation"
                 hue: 4
                 lobes: 8
                 title: Lang.t("Window animations")
-                description: page.niri ? Lang.t("Switching this on only works if your config.kdl does not turn animations off.") : ""
+                description: page.niri ? Lang.t("Switching this on only works if your config.kdl does not turn animations off.")
+                    : (page.d.animations ? Lang.t("How windows open, close and move, and how workspaces change.") : "")
                 Toggle { checked: page.d.animations; onToggled: v => page.d.animations = v }
-                extra: RowLayout {
+                extra: ColumnLayout {
                     visible: page.hypr && page.d.animations
                     Layout.fillWidth: true
                     spacing: 12
-                    Dropdown {
-                        Layout.preferredWidth: 220
-                        value: Config.hyprland.animStyle
-                        options: [
-                            { value: "own", label: Lang.t("From hyprland.lua") },
-                            { value: "smooth", label: Lang.t("Smooth") },
-                            { value: "pop", label: Lang.t("Pop") },
-                            { value: "slide", label: Lang.t("Slide") },
-                            { value: "fade", label: Lang.t("Fade") },
-                            { value: "bouncy", label: Lang.t("Bouncy") },
-                            { value: "unfold", label: Lang.t("Unfold") },
-                            { value: "fast", label: Lang.t("Fast") }
-                        ]
-                        onPicked: v => Config.hyprland.animStyle = v
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: 4
+                        columnSpacing: 8
+                        rowSpacing: 8
+                        Repeater {
+                            model: [
+                                { value: "own", icon: "description", label: Lang.t("From hyprland.lua") },
+                                { value: "smooth", icon: "waves", label: Lang.t("Smooth") },
+                                { value: "pop", icon: "bubble_chart", label: Lang.t("Pop") },
+                                { value: "slide", icon: "swipe_right", label: Lang.t("Slide") },
+                                { value: "fade", icon: "gradient", label: Lang.t("Fade") },
+                                { value: "bouncy", icon: "sports_basketball", label: Lang.t("Bouncy") },
+                                { value: "unfold", icon: "unfold_more", label: Lang.t("Unfold") },
+                                { value: "fast", icon: "bolt", label: Lang.t("Fast") }
+                            ]
+                            Pressable {
+                                id: tile
+                                required property var modelData
+                                readonly property bool current: Config.hyprland.animStyle === modelData.value
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 1
+                                implicitHeight: 76
+                                color: current ? Theme.primary : Theme.surfaceContainerHighest
+                                tint: current ? Theme.inkOnPrimary : Theme.ink
+                                restRadius: current ? Theme.cornerXL : Theme.cornerM
+                                role: Accessible.RadioButton
+                                checkable: true
+                                selected: current
+                                label: modelData.label
+                                Behavior on color { Tint {} }
+                                onClicked: { Config.hyprland.animStyle = modelData.value; preview.replay() }
+                                Column {
+                                    anchors.centerIn: parent
+                                    width: parent.width - 12
+                                    spacing: 4
+                                    MIcon {
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        icon: tile.modelData.icon
+                                        size: 24
+                                        color: tile.current ? Theme.inkOnPrimary : Theme.primary
+                                    }
+                                    Label {
+                                        width: parent.width
+                                        horizontalAlignment: Text.AlignHCenter
+                                        elide: Text.ElideRight
+                                        text: tile.modelData.label
+                                        font.pixelSize: Theme.textLabel
+                                        font.weight: Font.DemiBold
+                                        color: tile.current ? Theme.inkOnPrimary : Theme.ink
+                                    }
+                                }
+                            }
+                        }
                     }
-                    Item { Layout.fillWidth: true }
-                    Choice {
+                    RowLayout {
                         visible: Config.hyprland.animStyle !== "own"
-                        segmentWidth: 84
-                        value: Config.hyprland.animSpeed
-                        options: [{ value: "slow", label: Lang.t("Slow") }, { value: "normal", label: Lang.t("Normal") }, { value: "fast", label: Lang.t("Fast") }]
-                        onPicked: v => Config.hyprland.animSpeed = v
+                        Layout.fillWidth: true
+                        Label {
+                            Layout.fillWidth: true
+                            text: Lang.t("Speed")
+                            color: Theme.inkMuted
+                        }
+                        Choice {
+                            segmentWidth: 84
+                            value: Config.hyprland.animSpeed
+                            options: [{ value: "slow", label: Lang.t("Slow") }, { value: "normal", label: Lang.t("Normal") }, { value: "fast", label: Lang.t("Fast") }]
+                            onPicked: v => Config.hyprland.animSpeed = v
+                        }
                     }
                 }
+            }
+        }
+
+        // ---- effects (Hyprland) ------------------------------------------------------------
+        SegGroup {
+            visible: page.hypr
+            title: Lang.t("Effects")
+            SegItem {
+                icon: "blur_on"
+                hue: 5
+                lobes: 0
+                title: Lang.t("Blur")
+                description: Lang.t("Blur what is behind transparent windows.")
+                Toggle { checked: Config.hyprland.blur; onToggled: v => Config.hyprland.blur = v }
+            }
+            SegItem {
+                icon: "ev_shadow"
+                hue: 0
+                lobes: 4
+                title: Lang.t("Shadows")
+                Toggle { checked: Config.hyprland.shadows; onToggled: v => Config.hyprland.shadows = v }
+            }
+            SegItem {
+                icon: "opacity"
+                hue: 1
+                lobes: 5
+                title: Lang.t("Dim unfocused windows")
+                description: Lang.t("Makes windows without focus slightly transparent.")
+                Toggle { checked: Config.hyprland.dimInactive; onToggled: v => Config.hyprland.dimInactive = v }
+            }
+            SegItem {
+                icon: "display_settings"
+                hue: 2
+                lobes: 8
+                title: Lang.t("Adaptive sync (VRR)")
+                description: Lang.t("Let the display follow the frame rate on screens that support it.")
+                Toggle { checked: Config.hyprland.vrr; onToggled: v => Config.hyprland.vrr = v }
             }
         }
 
@@ -341,62 +519,6 @@ ColumnLayout {
                 title: Lang.t("Focus follows the pointer")
                 description: Lang.t("The window under the pointer gets keyboard focus.")
                 Toggle { checked: page.d.focusFollowsMouse; onToggled: v => page.d.focusFollowsMouse = v }
-            }
-        }
-
-        // ---- Hyprland only -------------------------------------------------------
-        SegGroup {
-            visible: page.hypr
-            title: "Hyprland"
-            SegItem {
-                icon: "view_quilt"
-                hue: 4
-                lobes: 8
-                title: "Layout"
-                description: Config.hyprland.layout === "master" ? Lang.t("One main window with a stack beside it.")
-                    : (Config.hyprland.layout === "scrolling" ? Lang.t("Columns on an endless strip, like Niri.")
-                        : Lang.t("Each new window splits the focused one."))
-                extra: Choice {
-                    Layout.fillWidth: true
-                    value: Config.hyprland.layout
-                    options: [
-                        { value: "dwindle", label: "Dwindle" },
-                        { value: "master", label: "Master" },
-                        { value: "scrolling", label: "Scrolling" }
-                    ]
-                    onPicked: v => Config.hyprland.layout = v
-                }
-            }
-            SegItem {
-                icon: "blur_on"
-                hue: 5
-                lobes: 0
-                title: Lang.t("Blur")
-                description: Lang.t("Blur what is behind transparent windows.")
-                Toggle { checked: Config.hyprland.blur; onToggled: v => Config.hyprland.blur = v }
-            }
-            SegItem {
-                icon: "ev_shadow"
-                hue: 0
-                lobes: 4
-                title: Lang.t("Shadows")
-                Toggle { checked: Config.hyprland.shadows; onToggled: v => Config.hyprland.shadows = v }
-            }
-            SegItem {
-                icon: "opacity"
-                hue: 1
-                lobes: 5
-                title: Lang.t("Dim unfocused windows")
-                description: Lang.t("Makes windows without focus slightly transparent.")
-                Toggle { checked: Config.hyprland.dimInactive; onToggled: v => Config.hyprland.dimInactive = v }
-            }
-            SegItem {
-                icon: "display_settings"
-                hue: 2
-                lobes: 8
-                title: Lang.t("Adaptive sync (VRR)")
-                description: Lang.t("Let the display follow the frame rate on screens that support it.")
-                Toggle { checked: Config.hyprland.vrr; onToggled: v => Config.hyprland.vrr = v }
             }
         }
 
