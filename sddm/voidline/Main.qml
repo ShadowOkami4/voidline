@@ -394,7 +394,7 @@ Rectangle {
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 visible: root.current !== null
-                text: root.current ? root.current.name + "@" + sddm.hostName : ""
+                text: root.current ? root.current.name + (sddm.hostName ? "@" + sddm.hostName : "") : ""
                 color: root.inkMuted
                 font.pixelSize: 15 * root.u
             }
