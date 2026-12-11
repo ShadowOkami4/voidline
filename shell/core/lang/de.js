@@ -1477,5 +1477,19 @@ var words = {
 "Windows and keys": "Fenster und Tasten",
 "Keyboard": "Tastatur",
 "Your town, then Enter": "Dein Ort, dann Enter",
-"Town for the weather": "Ort für das Wetter"
+"Town for the weather": "Ort für das Wetter",
+"Symbol": "Symbol",
+"Title": "Titel",
+"Cover": "Cover",
+"Player": "Player",
+"Show the artist": "Künstler zeigen",
+"Room for the title": "Platz für den Titel",
+"Short": "Kurz",
+"Long": "Lang",
+"Scroll titles that do not fit": "Lange Titel laufen durch",
+"Progress line": "Fortschrittslinie",
+"A click": "Ein Klick",
+"Opens the card": "Öffnet die Karte",
+"Plays or pauses": "Spielt oder pausiert",
+"Scrolling skips tracks": "Scrollen wechselt den Titel"
 }

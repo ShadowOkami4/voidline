@@ -64,7 +64,9 @@ ColumnLayout {
                     }
                     Choice {
                         visible: option.modelData.type === "choice"
-                        segmentWidth: (option.modelData.choices || []).length > 3 ? 84 : 96
+                        // Wider segments for longer words ("Opens the card").
+                        segmentWidth: (option.modelData.choices || []).length > 3 ? 84
+                            : (option.modelData.choices || []).some(c => String(c.label).length > 9) ? 136 : 96
                         value: optionList.values[option.modelData.key]
                         options: option.modelData.choices || []
                         onPicked: v => optionList.changed(option.modelData.key, v)
