@@ -1379,5 +1379,7 @@ var words = {
 "Click one, then press the keys you want. Keys that ": "Klick eines an und drück dann die gewünschten Tasten. Tasten, die ",
 "Back to the original keys": "Zurück zu den ursprünglichen Tasten",
 "Windows and keys": "Fenster und Tasten",
-"Keyboard": "Tastatur"
+"Keyboard": "Tastatur",
+"Your town, then Enter": "Dein Ort, dann Enter",
+"Town for the weather": "Ort für das Wetter"
 }

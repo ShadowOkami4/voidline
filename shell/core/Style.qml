@@ -81,7 +81,9 @@ Singleton {
     readonly property int launcherWidth: windows ? 560 : 700
     readonly property int launcherHeight: windows ? 680 : 640
     readonly property int launcherColumns: windows ? 5 : 6
-    readonly property string calendarAnchor: voidline ? "top-center" : quickAnchor
+    // The calendar opens under the clock; the workspace menu under the dots.
+    readonly property string calendarAnchor: voidline ? "top-left" : quickAnchor
+    readonly property string workspaceAnchor: voidline ? "top-center" : quickAnchor
     readonly property string notificationAnchor: windows ? "bottom-right" : "top-right"
     readonly property int panelGap: 10
 }

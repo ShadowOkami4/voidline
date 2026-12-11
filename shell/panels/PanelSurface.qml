@@ -16,6 +16,7 @@ Item {
     readonly property bool showing: progress > 0.001
     readonly property bool attached: Style.attachedPanels && anchor.startsWith("top")
     readonly property bool isRight: anchor.endsWith("right")
+    readonly property bool isLeft: anchor.endsWith("left")
     readonly property bool isTop: anchor.startsWith("top")
     readonly property color fill: attached ? Style.barColor : Theme.surfaceContainerLow
     readonly property int r: Style.frameRadius
@@ -45,6 +46,7 @@ Item {
     // The host covers the work area, so (0, 0) is the corner just inside the
     // bar and frame.
     readonly property real px: anchor.endsWith("center") ? (width - panelWidth) / 2
+        : isLeft ? (attached ? 0 : Style.panelGap)
         : width - panelWidth - (attached ? 0 : Style.panelGap)
     readonly property real py: anchor === "center" ? height * 0.16
         : (isTop ? (attached ? 0 : Style.panelGap) : height - Style.panelGap - panelHeight)
@@ -60,10 +62,11 @@ Item {
         opacity: root.attached ? 1 : Math.min(1, root.progress * 1.6)
         scale: root.attached ? 1 : 0.94 + 0.06 * root.progress
         transformOrigin: root.anchor === "center" ? Item.Center
-            : (root.isTop ? (root.isRight ? Item.TopRight : Item.Top) : (root.isRight ? Item.BottomRight : Item.Bottom))
+            : (root.isTop ? (root.isRight ? Item.TopRight : root.isLeft ? Item.TopLeft : Item.Top)
+                : (root.isRight ? Item.BottomRight : root.isLeft ? Item.BottomLeft : Item.Bottom))
 
         radius: root.attached ? 0 : Theme.cornerXL
-        bottomLeftRadius: Theme.cornerXL
+        bottomLeftRadius: root.attached && root.isLeft ? 0 : Theme.cornerXL
         bottomRightRadius: root.attached && root.isRight ? 0 : Theme.cornerXL
         border.width: root.attached ? 0 : 1
         border.color: Theme.alpha(Theme.outlineVariant, 0.5)
@@ -79,10 +82,10 @@ Item {
         }
     }
 
-    // Joins (attached only): bar -> panel on the left, and either bar -> panel
-    // on the right (centred) or panel -> frame underneath (right aligned).
+    // Joins (attached only): bar -> panel on each side, except where the panel
+    // sits against the frame; there it joins the frame underneath instead.
     ConcaveJoin {
-        visible: root.attached
+        visible: root.attached && !root.isLeft
         x: card.x - width
         y: card.y
         height: Math.min(root.r, card.height)
@@ -93,6 +96,14 @@ Item {
         visible: root.attached && !root.isRight
         x: card.x + card.width
         y: card.y
+        height: Math.min(root.r, card.height)
+        corner: "tl"
+        fill: root.fill
+    }
+    ConcaveJoin {
+        visible: root.attached && root.isLeft
+        x: card.x
+        y: card.y + card.height
         height: Math.min(root.r, card.height)
         corner: "tl"
         fill: root.fill

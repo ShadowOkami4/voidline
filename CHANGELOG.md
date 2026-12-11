@@ -48,7 +48,8 @@
   gauges left the panel; they return later as widgets.
 - **Calendar redesigned** in two columns: today large with the week
   number, places and weather on the left, plus "Coming up" with the next
-  two weeks; the month on the right, today as a cookie shape.
+  two weeks; the month on the right, today as a cookie shape. In the Voidline style it now opens right under the
+  clock, and without a town set it asks for one for the weather.
 - **Window switcher (Super + Tab) redesigned.** Workspace chips show the
   icons of their windows; the highlighted window grows and gets a ring;
   each window shows its app and workspace. New: type to search, Delete or
