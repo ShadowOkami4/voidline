@@ -141,4 +141,4 @@ if __name__ == "__main__":
         shell = HERE.parent.parent / "shell" / "assets"
         shell.mkdir(exist_ok=True)
         for name in ("voidline-logo", "voidline-logo-mono"):
-            Image.open(HERE / f"{name}.png").resize((128, 128), Image.LANCZOS).save(shell / f"{name}.png", optimize=True)
+            Image.open(HERE / f"{name}.png").resize((384, 384), Image.LANCZOS).save(shell / f"{name}.png", optimize=True)

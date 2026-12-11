@@ -11,8 +11,11 @@ Item {
 
     property bool live: visible
     property var options: ({})
-    implicitWidth: 320
-    implicitHeight: column.implicitHeight
+    // Variants (options.style): "rings", "bars" (one line each) and
+    // "compact" (small rings in a row, no heading).
+    readonly property string look: ["bars", "compact"].includes(options.style) ? options.style : "rings"
+    implicitWidth: look === "compact" ? compact.implicitWidth : 320
+    implicitHeight: look === "rings" ? column.implicitHeight : (look === "bars" ? bars.implicitHeight : compact.implicitHeight)
 
     // Counts itself among the readers of Sys while live.
     property bool counted: false
@@ -33,6 +36,7 @@ Item {
 
     ColumnLayout {
         id: column
+        visible: root.look === "rings"
         width: parent.width
         spacing: 14
 
@@ -85,6 +89,61 @@ Item {
                         color: Theme.inkMuted
                     }
                 }
+            }
+        }
+    }
+
+    // ---- bars ------------------------------------------------------------------------
+    ColumnLayout {
+        id: bars
+        visible: root.look === "bars"
+        width: parent.width
+        spacing: 12
+        Repeater {
+            model: root.gauges
+            ColumnLayout {
+                id: bar
+                required property var modelData
+                readonly property color ink: modelData.level > 0.85 ? Theme.error : modelData.tone
+                Layout.fillWidth: true
+                spacing: 5
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    MIcon { icon: bar.modelData.icon; size: 18; color: bar.ink }
+                    Label { Layout.fillWidth: true; text: bar.modelData.label; font.weight: Font.DemiBold }
+                    Label { text: bar.modelData.value; font.weight: Font.Black; font.features: ({ tnum: 1 }) }
+                }
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 10
+                    radius: 5
+                    color: Theme.alpha(Theme.ink, 0.1)
+                    Rectangle {
+                        width: Math.max(height, parent.width * Math.max(0, Math.min(1, bar.modelData.level)))
+                        height: parent.height
+                        radius: 5
+                        color: bar.ink
+                        Behavior on width { NumberAnimation { duration: Motion.spatialSlow; easing.type: Easing.OutCubic } }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---- compact ----------------------------------------------------------------------
+    RowLayout {
+        id: compact
+        visible: root.look === "compact"
+        spacing: 16
+        Repeater {
+            model: root.gauges
+            RowLayout {
+                id: chip
+                required property var modelData
+                spacing: 8
+                Ring { size: 34; thickness: 4; level: chip.modelData.level; tone: chip.modelData.tone; icon: chip.modelData.icon }
+                Label { text: chip.modelData.value; font.weight: Font.Black; font.features: ({ tnum: 1 }) }
             }
         }
     }

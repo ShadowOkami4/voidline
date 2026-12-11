@@ -6,33 +6,110 @@ import qs.core
 import qs.services
 import qs.widgets
 
-// Widgets: cards on the desktop and small ones in the bar, one view each.
-// Everything here is kept in the hidden file ~/.config/voidline/.widgets.json.
+// Widgets: what you have placed, an editor for the one picked, and a live
+// gallery of everything there is. Everything here is kept in the hidden
+// file ~/.config/voidline/.widgets.json.
 ColumnLayout {
     id: page
-    spacing: 24
+    spacing: 22
 
-    // "desktop" or "bar".
-    property string view: "desktop"
-
-    // The screen the map shows.
-    property string screenName: (Shell.mainScreen ? Shell.mainScreen.name : "")
-    readonly property var screen: Quickshell.screens.find(s => s.name === screenName) ?? Shell.mainScreen
     readonly property string mainName: Shell.mainScreen ? Shell.mainScreen.name : ""
     function screenOf(w) { return w.screen && w.screen.length > 0 ? w.screen : mainName }
-    readonly property var here: Widgets.desktop.filter(w => screenOf(w) === (screen ? screen.name : ""))
 
-    // Rows whose options are folded open, by widget id ("bar:kind" for the bar).
-    property var unfolded: []
-    function fold(key) { unfolded = unfolded.includes(key) ? unfolded.filter(k => k !== key) : unfolded.concat([key]) }
-    function where(w) {
-        return (Quickshell.screens.length > 1 ? screenOf(w) + " · " : "")
-            + (w.x < 0 || w.y < 0 ? Lang.t("%1 × %2 from the edges", Math.round(w.x), Math.round(w.y))
-                : Lang.t("%1 × %2 from the top left", Math.round(w.x), Math.round(w.y)))
+    // What the editor shows: null, or
+    //   { mode: "kind", kind }          from the gallery, not placed yet
+    //   { mode: "desktop", kind, id }   a card on the desktop
+    //   { mode: "bar", kind }           a widget in the bar
+    property var sel: null
+    // Options picked for a kind before it is added.
+    property var draft: ({})
+    readonly property var selEntry: sel && sel.mode === "desktop" ? Widgets.desktop.find(w => w.id === sel.id) ?? null : null
+    readonly property var selInfo: sel ? Widgets.info(sel.kind) : null
+    // A placed widget that was removed: nothing to edit any more.
+    readonly property bool selGone: !!sel && ((sel.mode === "desktop" && !selEntry) || (sel.mode === "bar" && !Widgets.bar.includes(sel.kind)))
+    onSelGoneChanged: if (selGone) sel = null
+    readonly property string where: sel && sel.mode === "bar" ? "bar" : "desktop"
+    readonly property var values: !sel ? ({}) : sel.mode === "desktop" ? (selEntry ? Widgets.desktopOptions(selEntry) : ({}))
+        : sel.mode === "bar" ? Widgets.barOptions(sel.kind) : Widgets.optionsFor(sel.kind, draft, "desktop")
+    readonly property var variantOption: selInfo ? (selInfo.options.find(o => o.variant) ?? null) : null
+    readonly property var otherOptions: !sel ? [] : Widgets.optionsOf(sel.kind, where).filter(o => !o.variant)
+
+    function pick(s) {
+        if (s.mode === "kind") draft = ({})
+        sel = s
+        Qt.callLater(reveal)
+    }
+    function setValue(key, value) {
+        if (!sel) return
+        if (sel.mode === "desktop") Widgets.setOption(sel.id, key, value)
+        else if (sel.mode === "bar") Widgets.setBarOption(sel.kind, key, value)
+        else draft = Object.assign({}, draft, { [key]: value })
+    }
+    // Scrolls the settings so the editor is in view.
+    function reveal() {
+        let f = editor.parent
+        while (f && f.contentY === undefined) f = f.parent
+        if (!f || !f.contentItem) return
+        const y = editor.mapToItem(f.contentItem, 0, 0).y
+        f.contentY = Math.max(0, Math.min(y - 12, f.contentHeight - f.height))
     }
 
     // ---- parts ------------------------------------------------------------------------------
-    // The options of one widget: a switch or a menu each, under its row.
+    // A widget drawn live, shrunk to fit its box (never enlarged). A picture
+    // only: it takes no clicks.
+    component Live: Item {
+        id: lv
+        property string kind: ""
+        property var options: ({})
+        property bool card: true
+        readonly property real natW: Math.max(1, view.width + (card ? 36 : 0))
+        readonly property real natH: Math.max(1, view.height + (card ? 32 : 0))
+        readonly property real k: Math.min(1, width / natW, height / natH)
+        Rectangle {
+            id: face
+            // Shrunk: text and shapes in their scalable form (Theme.scaledUp).
+            readonly property bool sharpen: true
+            x: (lv.width - width) / 2
+            y: (lv.height - height) / 2
+            width: lv.natW
+            height: lv.natH
+            scale: lv.k
+            radius: Theme.cornerXL
+            color: lv.card ? Theme.alpha(Theme.surfaceContainer, 0.92) : "transparent"
+            border.width: lv.card ? 1 : 0
+            border.color: Theme.alpha(Theme.outlineVariant, 0.5)
+            WidgetView {
+                id: view
+                x: lv.card ? 18 : 0
+                y: lv.card ? 16 : 0
+                width: item ? item.implicitWidth : 0
+                height: item ? item.implicitHeight : 0
+                kind: lv.kind
+                options: lv.options
+                live: lv.visible
+            }
+        }
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: lv.clicked() }
+        signal clicked()
+    }
+
+    // Your wallpaper, faint, behind a preview.
+    component Backdrop: Rectangle {
+        radius: Theme.cornerL
+        color: Theme.surfaceContainerHighest
+        clip: true
+        Image {
+            anchors.fill: parent
+            visible: Config.wallpaper.length > 0
+            source: Config.wallpaper.length > 0 ? "file://" + Config.wallpaperPath : ""
+            fillMode: Image.PreserveAspectCrop
+            sourceSize.width: 480
+            asynchronous: true
+            opacity: 0.5
+        }
+    }
+
+    // A switch or a menu per option.
     component OptionList: ColumnLayout {
         id: optionList
         property var list: []
@@ -45,7 +122,6 @@ ColumnLayout {
             Rectangle {
                 id: option
                 required property var modelData
-                required property int index
                 Layout.fillWidth: true
                 implicitHeight: 52
                 radius: Theme.cornerM
@@ -55,7 +131,7 @@ ColumnLayout {
                     anchors.leftMargin: 16
                     anchors.rightMargin: 10
                     spacing: 12
-                    Label { Layout.fillWidth: true; text: option.modelData.label }
+                    Label { Layout.fillWidth: true; elide: Text.ElideRight; text: option.modelData.label }
                     Toggle {
                         visible: option.modelData.type === "bool"
                         checked: optionList.values[option.modelData.key] === true
@@ -64,7 +140,6 @@ ColumnLayout {
                     }
                     Choice {
                         visible: option.modelData.type === "choice"
-                        // Wider segments for longer words ("Opens the card").
                         segmentWidth: (option.modelData.choices || []).length > 3 ? 84
                             : (option.modelData.choices || []).some(c => String(c.label).length > 9) ? 136 : 96
                         value: optionList.values[option.modelData.key]
@@ -76,584 +151,429 @@ ColumnLayout {
         }
     }
 
-    // A widget kind to add: its shape, name and what it shows. `count` is
-    // how many are already there.
-    component KindTile: Pressable {
-        id: tile
-        property var kind: ({})
-        property int count: 0
-        property string action: ""
-        readonly property int hue: Widgets.kinds.findIndex(k => k.kind === tile.kind.kind) + 1
-        width: parent && parent.cell ? parent.cell : 260
-        implicitHeight: tileColumn.implicitHeight + 32
-        color: Theme.surfaceContainerHigh
-        restRadius: Theme.cornerXL
-        pressedRadius: Theme.cornerL
-        label: tile.action + ": " + (tile.kind.label || "")
-        ColumnLayout {
-            id: tileColumn
-            x: 16
-            y: 16
-            width: parent.width - 32
-            spacing: 10
-            RowLayout {
-                Layout.fillWidth: true
-                Item {
-                    implicitWidth: 46
-                    implicitHeight: 46
-                    Blob { anchors.fill: parent; lobes: tile.kind.lobes || 0; fill: Theme.hueContainer(tile.hue) }
-                    MIcon { anchors.centerIn: parent; icon: tile.kind.icon || ""; size: 24; filled: true; color: Theme.hueInk(tile.hue) }
-                }
-                Item { Layout.fillWidth: true }
-                Rectangle {
-                    implicitWidth: addRow.implicitWidth + 20
-                    implicitHeight: 30
-                    radius: 15
-                    color: tile.hovered ? Theme.primary : Theme.secondaryContainer
-                    Behavior on color { Tint {} }
-                    Row {
-                        id: addRow
-                        anchors.centerIn: parent
-                        spacing: 4
-                        MIcon { anchors.verticalCenter: parent.verticalCenter; icon: "add"; size: 16; color: tile.hovered ? Theme.inkOnPrimary : Theme.inkOnSecondaryContainer }
-                        Label {
-                            visible: tile.count > 0
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: tile.count
-                            font.pixelSize: Theme.textLabel
-                            font.weight: Font.Bold
-                            color: tile.hovered ? Theme.inkOnPrimary : Theme.inkOnSecondaryContainer
-                        }
-                    }
-                }
-            }
-            Label { Layout.fillWidth: true; elide: Text.ElideRight; text: tile.kind.label || ""; font.weight: Font.Bold }
-            Label {
-                Layout.fillWidth: true
-                Layout.topMargin: -8
-                wrapMode: Text.Wrap
-                maximumLineCount: 2
-                elide: Text.ElideRight
-                text: tile.kind.hint || ""
-                font.pixelSize: Theme.textLabel
-                color: Theme.inkMuted
-            }
-        }
-    }
-
-    // A grid of KindTiles, three in a row; a lone tile keeps its third.
-    component Gallery: Grid {
-        readonly property real cell: Math.floor((width - 20) / 3)
-        Layout.fillWidth: true
-        columns: 3
-        spacing: 10
-    }
-
-    // Small heading over a part of the page, with an optional note on the right.
+    // A small heading with an optional note on the right.
     component Heading: RowLayout {
         property string text: ""
         property string note: ""
         Layout.fillWidth: true
-        Layout.topMargin: 6
         Layout.leftMargin: 8
         Layout.rightMargin: 8
-        Label { Layout.fillWidth: true; text: parent.text; font.pixelSize: Theme.textBody; font.weight: Font.Bold; color: Theme.primary }
+        Label { Layout.fillWidth: true; text: parent.text; font.pixelSize: Theme.textTitle; font.weight: Font.Black }
         Label { visible: parent.note.length > 0; text: parent.note; font.pixelSize: Theme.textLabel; color: Theme.inkMuted }
     }
 
-    // ---- top: what there is, and which view -----------------------------------------------
-    HeroCard {
-        icon: page.view === "bar" ? "toolbar" : "widgets"
-        lobes: 8
-        active: Widgets.desktop.length + Widgets.bar.length > 0
-        title: Lang.t("Widgets")
-        subtitle: Widgets.desktop.length + Widgets.bar.length === 0 ? Lang.t("Nothing added yet. Pick some below.")
-            : Lang.t("%1 on the desktop, %2 in the bar", Widgets.desktop.length, Widgets.bar.length)
-
-        extra: Choice {
-            Layout.fillWidth: true
-            implicitHeight: 48
-            value: page.view
-            options: [
-                { value: "desktop", label: Lang.t("On the desktop") + (Widgets.desktop.length > 0 ? "  ·  " + Widgets.desktop.length : "") },
-                { value: "bar", label: Lang.t("In the bar") + (Widgets.bar.length > 0 ? "  ·  " + Widgets.bar.length : "") }
-            ]
-            onPicked: v => page.view = v
+    // A button with a symbol and words.
+    component Action: Pressable {
+        id: act
+        property string icon: ""
+        property string text: ""
+        property bool strong: false
+        implicitWidth: actRow.implicitWidth + 32
+        implicitHeight: 44
+        color: strong ? Theme.primary : Theme.secondaryContainer
+        tint: strong ? Theme.inkOnPrimary : Theme.inkOnSecondaryContainer
+        label: text
+        Row {
+            id: actRow
+            anchors.centerIn: parent
+            spacing: 8
+            MIcon { anchors.verticalCenter: parent.verticalCenter; icon: act.icon; size: 20; color: act.strong ? Theme.inkOnPrimary : Theme.inkOnSecondaryContainer }
+            Label { anchors.verticalCenter: parent.verticalCenter; text: act.text; font.weight: Font.Bold; color: act.strong ? Theme.inkOnPrimary : Theme.inkOnSecondaryContainer }
         }
     }
 
-    // =========================================================================================
-    // Desktop
-    // =========================================================================================
-    ColumnLayout {
-        visible: page.view === "desktop"
+    // Desktop widgets are drawn with Voidline's own wallpaper.
+    Rectangle {
+        visible: Config.wallpaper.length === 0
         Layout.fillWidth: true
-        spacing: 16
-
-        // Desktop widgets are drawn with Voidline's own wallpaper.
-        Rectangle {
-            visible: Config.wallpaper.length === 0
-            Layout.fillWidth: true
-            implicitHeight: note.implicitHeight + 32
-            radius: Theme.cornerL
-            color: Theme.tertiaryContainer
-            Label {
-                id: note
-                x: 20
-                y: 16
-                width: parent.width - 40
-                wrapMode: Text.Wrap
-                color: Theme.inkOnTertiaryContainer
-                text: Lang.t("Desktop widgets need a wallpaper set in Voidline (Wallpaper & colours).")
-            }
+        implicitHeight: note.implicitHeight + 32
+        radius: Theme.cornerL
+        color: Theme.tertiaryContainer
+        Label {
+            id: note
+            x: 20
+            y: 16
+            width: parent.width - 40
+            wrapMode: Text.Wrap
+            color: Theme.inkOnTertiaryContainer
+            text: Lang.t("Desktop widgets need a wallpaper set in Voidline (Wallpaper & colours).")
         }
+    }
 
-        // A small picture of the screen: drag the cards to move them, click
-        // one for its options.
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: mapColumn.implicitHeight + 40
-            radius: Theme.cornerXXL
-            color: Theme.surfaceContainerHigh
-
-            ColumnLayout {
-                id: mapColumn
-                x: 20
-                y: 20
-                width: parent.width - 40
-                spacing: 14
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 12
-                    MIcon { icon: "desktop_windows"; size: 20; color: Theme.primary }
-                    Label { Layout.fillWidth: true; text: page.screen ? page.screen.name : ""; font.weight: Font.Bold }
-                    Choice {
-                        visible: Quickshell.screens.length > 1
-                        value: page.screen ? page.screen.name : ""
-                        options: Quickshell.screens.map(s => ({ value: s.name, label: s.name }))
-                        onPicked: v => page.screenName = v
+    // ---- yours ---------------------------------------------------------------------------------
+    Heading {
+        text: Lang.t("Your widgets")
+        note: Widgets.desktop.length + Widgets.bar.length === 0 ? "" : Lang.t("%1 on the desktop, %2 in the bar", Widgets.desktop.length, Widgets.bar.length)
+    }
+    Flow {
+        Layout.fillWidth: true
+        spacing: 8
+        Label {
+            visible: Widgets.desktop.length + Widgets.bar.length === 0
+            text: Lang.t("Nothing added yet. Pick one below.")
+            color: Theme.inkMuted
+        }
+        Repeater {
+            model: Widgets.desktop.map(w => ({ mode: "desktop", kind: w.kind, id: w.id, place: Quickshell.screens.length > 1 ? Lang.t("Desktop") + " · " + page.screenOf(w) : Lang.t("Desktop") }))
+                .concat(Widgets.bar.map(k => ({ mode: "bar", kind: k, id: "bar:" + k, place: Lang.t("Bar") + " · " + ({ left: Lang.t("Left"), center: Lang.t("Middle"), right: Lang.t("Right") })[Widgets.barOptions(k).zone] })))
+            Pressable {
+                id: mine
+                required property var modelData
+                readonly property var info: Widgets.info(modelData.kind)
+                readonly property bool current: !!page.sel && page.sel.mode === modelData.mode && (modelData.mode === "bar" ? page.sel.kind === modelData.kind : page.sel.id === modelData.id)
+                readonly property int hue: Widgets.kinds.indexOf(info) + 1
+                width: mineRow.implicitWidth + 28
+                height: 52
+                color: current ? Theme.primary : Theme.surfaceContainerHigh
+                tint: current ? Theme.inkOnPrimary : Theme.ink
+                restRadius: current ? Theme.cornerL : Theme.cornerFull
+                label: info.label + ", " + modelData.place
+                Behavior on color { Tint {} }
+                onClicked: page.pick({ mode: modelData.mode, kind: modelData.kind, id: modelData.id })
+                Row {
+                    id: mineRow
+                    anchors.centerIn: parent
+                    spacing: 10
+                    Item {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 32
+                        height: 32
+                        Blob { anchors.fill: parent; lobes: mine.info.lobes; fill: mine.current ? Theme.inkOnPrimary : Theme.hueContainer(mine.hue) }
+                        MIcon { anchors.centerIn: parent; icon: mine.info.icon; size: 18; filled: true; color: mine.current ? Theme.primary : Theme.hueInk(mine.hue) }
+                    }
+                    Column {
+                        anchors.verticalCenter: parent.verticalCenter
+                        Label { text: mine.info.label; font.weight: Font.Bold; color: mine.current ? Theme.inkOnPrimary : Theme.ink }
+                        Label { text: mine.modelData.place; font.pixelSize: Theme.textLabelS; color: mine.current ? Theme.inkOnPrimary : Theme.inkMuted; opacity: 0.85 }
                     }
                 }
+            }
+        }
+    }
 
-                Rectangle {
-                    id: map
-                    readonly property real sw: page.screen ? page.screen.width : 1920
-                    readonly property real sh: page.screen ? page.screen.height : 1080
-                    readonly property real k: width / sw
-                    Layout.fillWidth: true
-                    Layout.maximumWidth: 620
-                    Layout.alignment: Qt.AlignHCenter
-                    implicitHeight: width * sh / sw
-                    radius: Theme.cornerL
-                    color: Theme.surfaceContainerHighest
-                    border.width: 6
-                    border.color: Theme.surfaceContainerHighest
-                    clip: true
+    // ---- the editor ------------------------------------------------------------------------------
+    Rectangle {
+        id: editor
+        visible: !!page.sel && !!page.selInfo
+        Layout.fillWidth: true
+        implicitHeight: visible ? editorColumn.implicitHeight + 40 : 0
+        radius: Theme.cornerXXL
+        color: Theme.surfaceContainerHigh
 
-                    Image {
+        ColumnLayout {
+            id: editorColumn
+            x: 20
+            y: 20
+            width: parent.width - 40
+            spacing: 18
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 20
+
+                // The widget as it will look.
+                Backdrop {
+                    Layout.preferredWidth: 330
+                    Layout.preferredHeight: 230
+                    Live {
                         anchors.fill: parent
-                        visible: Config.wallpaper.length > 0
-                        source: page.screen && Config.wallpaper.length > 0 ? "file://" + Config.wallpaperFor(page.screen) : ""
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        sourceSize.width: 640
-                        opacity: 0.6
+                        anchors.margins: 14
+                        kind: page.sel ? page.sel.kind : ""
+                        options: page.values
+                        card: page.where === "desktop" ? page.values.look !== "bare" : true
                     }
-                    // The bar and the dock, where they are in this style.
-                    Rectangle {
-                        width: parent.width
-                        height: Math.max(3, Style.barHeight * map.k)
-                        y: Style.barEdge === "top" ? 0 : parent.height - height
-                        color: Theme.alpha(Style.barColor, 0.95)
-                    }
-                    Rectangle {
-                        visible: Style.dock
-                        width: parent.width * 0.3
-                        height: Math.max(3, Style.dockHeight * map.k)
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: parent.height - height - 2
-                        radius: height / 3
-                        color: Theme.alpha(Theme.surfaceContainer, 0.9)
-                    }
+                }
 
-                    Repeater {
-                        model: KeyedModel { keys: page.here.map(w => w.id) }
-                        Rectangle {
-                            id: mini
-                            required property string key
-                            readonly property var entry: page.here.find(w => w.id === key) ?? null
-                            readonly property var info: entry ? Widgets.info(entry.kind) : null
-                            readonly property real size: entry ? Number(Widgets.desktopOptions(entry).size) || 1 : 1
-                            readonly property bool chosen: page.unfolded.includes(key)
-                            readonly property real wantX: !entry ? 0 : (entry.x < 0 ? map.width - width + entry.x * map.k : entry.x * map.k)
-                            readonly property real wantY: !entry ? 0 : (entry.y < 0 ? map.height - height + entry.y * map.k : entry.y * map.k)
-                            readonly property real homeX: Math.max(0, Math.min(map.width - width, wantX))
-                            readonly property real homeY: Math.max(0, Math.min(map.height - height, wantY))
-                            visible: !!entry
-                            x: homeX
-                            y: homeY
-                            z: chosen ? 2 : 1
-                            width: (info ? info.w : 300) * map.k * size
-                            height: (info ? info.h : 100) * map.k * size
-                            radius: Math.max(4, Theme.cornerXL * map.k)
-                            color: chosen || grab.drag.active ? Theme.primary : (grab.containsMouse ? Theme.primaryContainer : Theme.alpha(Theme.surfaceContainer, 0.92))
-                            border.width: 1
-                            border.color: Theme.alpha(Theme.primary, 0.7)
-                            Behavior on x { enabled: !grab.drag.active; Spring {} }
-                            Behavior on y { enabled: !grab.drag.active; Spring {} }
-                            Behavior on color { Tint {} }
-                            MIcon {
-                                anchors.centerIn: parent
-                                icon: mini.info ? mini.info.icon : ""
-                                size: Math.max(12, Math.min(22, parent.height * 0.5))
-                                color: mini.chosen || grab.drag.active ? Theme.inkOnPrimary : Theme.primary
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignTop
+                    spacing: 10
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 12
+                        Item {
+                            implicitWidth: 48
+                            implicitHeight: 48
+                            readonly property int hue: Widgets.kinds.indexOf(page.selInfo) + 1
+                            Blob { anchors.fill: parent; lobes: page.selInfo ? page.selInfo.lobes : 0; fill: Theme.hueContainer(parent.hue) }
+                            MIcon { anchors.centerIn: parent; icon: page.selInfo ? page.selInfo.icon : ""; size: 24; filled: true; color: Theme.hueInk(parent.hue) }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 0
+                            Label { text: page.selInfo ? page.selInfo.label : ""; font.pixelSize: Theme.textHeadline; font.weight: Font.Black }
+                            Label {
+                                Layout.fillWidth: true
+                                wrapMode: Text.Wrap
+                                text: !page.sel ? "" : page.sel.mode === "kind" ? (page.selInfo ? page.selInfo.hint : "")
+                                    : page.sel.mode === "bar" ? Lang.t("In the bar. A click on it shows all of it, a right click its settings.")
+                                    : Lang.t("On the desktop. Drag it there to move it.")
+                                font.pixelSize: Theme.textLabel
+                                color: Theme.inkMuted
                             }
-                            MouseArea {
-                                id: grab
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                                drag.target: mini
-                                drag.threshold: 3
-                                drag.minimumX: 0
-                                drag.maximumX: map.width - mini.width
-                                drag.minimumY: 0
-                                drag.maximumY: map.height - mini.height
-                                onReleased: {
-                                    if (!drag.active && Math.abs(mini.x - mini.homeX) + Math.abs(mini.y - mini.homeY) < 1) {
-                                        page.fold(mini.key)
-                                        return
-                                    }
-                                    Widgets.moveDesktop(mini.key, mini.x / map.k, mini.y / map.k)
-                                    mini.x = Qt.binding(() => mini.homeX)
-                                    mini.y = Qt.binding(() => mini.homeY)
-                                }
-                            }
+                        }
+                        IconBtn {
+                            Layout.alignment: Qt.AlignTop
+                            icon: "close"
+                            size: 36
+                            label: Lang.t("Close")
+                            onClicked: page.sel = null
                         }
                     }
 
-                    Label {
-                        visible: page.here.length === 0
-                        anchors.centerIn: parent
-                        text: Lang.t("No widgets on this screen yet")
-                        color: Theme.inkMuted
-                    }
-                }
-
-                Label {
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.Wrap
-                    font.pixelSize: Theme.textLabel
-                    color: Theme.inkMuted
-                    text: Lang.t("Drag a card to move it, click it for its options. On the desktop, right click a card to remove it.")
-                }
-            }
-        }
-
-        // The widgets on the desktop, with their options.
-        Heading { visible: Widgets.desktop.length > 0; text: Lang.t("Your widgets"); note: Lang.t("%1 in all", Widgets.desktop.length) }
-        SegGroup {
-            visible: Widgets.desktop.length > 0
-            Repeater {
-                model: Widgets.desktop
-                SegItem {
-                    id: row
-                    required property var modelData
-                    readonly property var info: Widgets.info(modelData.kind)
-                    readonly property bool open: page.unfolded.includes(modelData.id)
-                    icon: info.icon
-                    hue: Widgets.kinds.indexOf(info) + 1
-                    lobes: info.lobes
-                    title: info.label
-                    description: page.where(modelData)
-                    clickable: true
-                    onClicked: page.fold(modelData.id)
-                    extra: OptionList {
-                        visible: row.open
-                        list: Widgets.optionsOf(row.modelData.kind, "desktop")
-                        values: Widgets.desktopOptions(row.modelData)
-                        onChanged: (key, value) => Widgets.setOption(row.modelData.id, key, value)
-                    }
-                    Row {
+                    // What can be done with it.
+                    Flow {
+                        Layout.fillWidth: true
                         spacing: 8
-                        Dropdown {
-                            visible: Quickshell.screens.length > 1
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 170
-                            value: page.screenOf(row.modelData)
-                            options: Quickshell.screens.map(s => ({ value: s.name, label: s.name }))
-                            onPicked: v => Widgets.setScreen(row.modelData.id, v === page.mainName ? "" : v)
+                        Action {
+                            visible: !!page.sel && page.sel.mode === "kind"
+                            icon: "add_to_queue"
+                            text: Lang.t("Add to the desktop")
+                            strong: true
+                            onClicked: {
+                                const id = Widgets.addDesktop(page.sel.kind, "", page.draft)
+                                if (id.length > 0) page.pick({ mode: "desktop", kind: page.sel.kind, id: id })
+                            }
                         }
-                        IconBtn {
-                            anchors.verticalCenter: parent.verticalCenter
-                            icon: row.open ? "expand_less" : "tune"
-                            size: 40
-                            tonal: true
-                            selected: row.open
-                            label: Lang.t("Options")
-                            onClicked: page.fold(row.modelData.id)
-                        }
-                        IconBtn {
-                            anchors.verticalCenter: parent.verticalCenter
-                            icon: "delete"
-                            size: 40
-                            tonal: true
-                            label: Lang.t("Remove widget")
-                            onClicked: Widgets.removeDesktop(row.modelData.id)
-                        }
-                    }
-                }
-            }
-        }
-
-        // Everything there is, to add to the screen on show.
-        Heading { text: Lang.t("Add a widget"); note: page.screen && Quickshell.screens.length > 1 ? Lang.t("to %1", page.screen.name) : "" }
-        Gallery {
-            Repeater {
-                model: Widgets.kinds
-                KindTile {
-                    required property var modelData
-                    kind: modelData
-                    action: Lang.t("Add")
-                    count: Widgets.desktop.filter(w => w.kind === modelData.kind).length
-                    onClicked: Widgets.addDesktop(modelData.kind, page.screen && page.screen.name !== page.mainName ? page.screen.name : "")
-                }
-            }
-        }
-    }
-
-    // =========================================================================================
-    // Bar
-    // =========================================================================================
-    ColumnLayout {
-        id: barView
-        visible: page.view === "bar"
-        Layout.fillWidth: true
-        spacing: 16
-
-        // The bar as it looks now, with the real widgets in their places.
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: previewColumn.implicitHeight + 40
-            radius: Theme.cornerXXL
-            color: Theme.surfaceContainerHigh
-
-            ColumnLayout {
-                id: previewColumn
-                x: 20
-                y: 20
-                width: parent.width - 40
-                spacing: 10
-
-                // Drawn wider than there is room for, then shrunk to fit, so
-                // the places keep about the room they have in the real bar
-                // (not all of it: the text would get too small to read).
-                Item {
-                    id: stripBox
-                    readonly property real full: Math.max(width, Math.min(Shell.mainScreen ? Shell.mainScreen.width : 1920, width / 0.7))
-                    readonly property real k: Math.min(1, width / full)
-                    Layout.fillWidth: true
-                    implicitHeight: (Style.barHeight + 8) * k
-                    clip: true
-
-                    Rectangle {
-                        id: strip
-                        // Shrunk to fit: text and shapes in their scalable form.
-                        readonly property bool sharpen: stripBox.k < 1
-                        width: stripBox.full
-                        height: Style.barHeight + 8
-                        scale: stripBox.k
-                        transformOrigin: Item.TopLeft
-                        radius: Theme.cornerL / stripBox.k
-                        color: Style.barColor
-                        border.width: 1 / stripBox.k
-                        border.color: Theme.alpha(Theme.outlineVariant, 0.5)
-                        readonly property int chip: Style.macos ? 26 : 30
-
-                        BarWidgets {
-                            screen: Shell.mainScreen
-                            zone: "left"
-                            contained: Style.voidline
-                            chipHeight: strip.chip
-                            anchors.left: parent.left
-                            anchors.leftMargin: 16
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
-                        BarWidgets {
-                            screen: Shell.mainScreen
-                            zone: "center"
-                            contained: Style.voidline
-                            chipHeight: strip.chip
-                            anchors.centerIn: parent
-                        }
-                        BarWidgets {
-                            screen: Shell.mainScreen
-                            zone: "right"
-                            contained: Style.voidline
-                            chipHeight: strip.chip
-                            anchors.right: parent.right
-                            anchors.rightMargin: 16
-                            anchors.verticalCenter: parent.verticalCenter
+                        Action {
+                            visible: !!page.sel && page.sel.mode === "kind" && !!page.selInfo && page.selInfo.bar && !Widgets.bar.includes(page.sel.kind)
+                            icon: "toolbar"
+                            text: Lang.t("Add to the bar")
+                            onClicked: {
+                                const kind = page.sel.kind
+                                Widgets.addBar(kind, page.draft)
+                                page.pick({ mode: "bar", kind: kind })
+                            }
                         }
                         Label {
-                            visible: Widgets.bar.length === 0
-                            anchors.centerIn: parent
-                            text: Lang.t("No widgets in the bar yet")
-                            font.pixelSize: Theme.textBody / stripBox.k
+                            visible: !!page.sel && page.sel.mode === "kind" && !!page.selInfo && page.selInfo.bar && Widgets.bar.includes(page.sel.kind)
+                            height: 44
+                            verticalAlignment: Text.AlignVCenter
+                            text: Lang.t("Already in the bar")
                             color: Theme.inkMuted
                         }
-                    }
-                    // A picture only: clicks stay here.
-                    MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 12
-                    Layout.rightMargin: 12
-                    Label { Layout.fillWidth: true; text: Lang.t("Left"); font.pixelSize: Theme.textLabelS; color: Theme.inkMuted }
-                    Label { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: Lang.t("Middle"); font.pixelSize: Theme.textLabelS; color: Theme.inkMuted }
-                    Label { Layout.fillWidth: true; horizontalAlignment: Text.AlignRight; text: Lang.t("Right"); font.pixelSize: Theme.textLabelS; color: Theme.inkMuted }
-                }
-                Label {
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.Wrap
-                    font.pixelSize: Theme.textLabel
-                    color: Theme.inkMuted
-                    text: Lang.t("In the bar the widgets sit with the clock (left), the workspaces (middle) or the tray (right), in every style.")
-                }
-            }
-        }
-
-        // How all of them look.
-        Heading { text: Lang.t("Look") }
-        SegGroup {
-            SegItem {
-                icon: "palette"
-                hue: 2
-                lobes: 4
-                title: Lang.t("Background")
-                description: Widgets.barLook === "auto" ? Lang.t("A pill in Voidline, flat in Windows and macOS.") : ""
-                Choice {
-                    segmentWidth: 104
-                    value: Widgets.barLook
-                    options: Widgets.barLooks
-                    onPicked: v => Widgets.setBarLook(v)
-                }
-            }
-            SegItem {
-                icon: "space_bar"
-                hue: 3
-                lobes: 5
-                title: Lang.t("Spacing")
-                Choice {
-                    segmentWidth: 96
-                    value: Widgets.barGap
-                    options: Widgets.barGaps
-                    onPicked: v => Widgets.setBarGap(v)
-                }
-            }
-        }
-
-        // The widgets, by their place in the bar.
-        Repeater {
-            model: [
-                { zone: "left", label: Lang.t("Left"), icon: "align_horizontal_left" },
-                { zone: "center", label: Lang.t("Middle"), icon: "align_horizontal_center" },
-                { zone: "right", label: Lang.t("Right"), icon: "align_horizontal_right" }
-            ]
-            ColumnLayout {
-                id: zoneBox
-                required property var modelData
-                readonly property var kinds: Widgets.inZone(modelData.zone)
-                visible: kinds.length > 0
-                Layout.fillWidth: true
-                spacing: 10
-
-                Heading { text: zoneBox.modelData.label; note: zoneBox.kinds.length === 1 ? Lang.t("1 widget") : Lang.t("%1 widgets", zoneBox.kinds.length) }
-                SegGroup {
-                    Repeater {
-                        model: zoneBox.kinds
-                        SegItem {
-                            id: chip
-                            required property string modelData
-                            required property int index
-                            readonly property var info: Widgets.info(modelData)
-                            readonly property bool open: page.unfolded.includes("bar:" + modelData)
-                            icon: info.icon
-                            hue: Widgets.kinds.indexOf(info) + 1
-                            lobes: info.lobes
-                            title: info.label
-                            description: modelData === "power" ? Lang.t("Click for the modes, scroll to switch.") : Lang.t("Click to see all of it.")
-                            clickable: true
-                            onClicked: page.fold("bar:" + modelData)
-                            extra: OptionList {
-                                visible: chip.open
-                                list: Widgets.optionsOf(chip.modelData, "bar")
-                                values: Widgets.barOptions(chip.modelData)
-                                onChanged: (key, value) => Widgets.setBarOption(chip.modelData, key, value)
-                            }
-                            Row {
-                                spacing: 6
-                                IconBtn {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    icon: "arrow_back"
-                                    size: 40
-                                    tonal: true
-                                    enabled: chip.index > 0
-                                    opacity: enabled ? 1 : 0.4
-                                    label: Lang.t("Move left")
-                                    onClicked: Widgets.shiftBar(chip.modelData, -1)
-                                }
-                                IconBtn {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    icon: "arrow_forward"
-                                    size: 40
-                                    tonal: true
-                                    enabled: chip.index < zoneBox.kinds.length - 1
-                                    opacity: enabled ? 1 : 0.4
-                                    label: Lang.t("Move right")
-                                    onClicked: Widgets.shiftBar(chip.modelData, 1)
-                                }
-                                IconBtn {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    icon: chip.open ? "expand_less" : "tune"
-                                    size: 40
-                                    tonal: true
-                                    selected: chip.open
-                                    label: Lang.t("Options")
-                                    onClicked: page.fold("bar:" + chip.modelData)
-                                }
-                                IconBtn {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    icon: "delete"
-                                    size: 40
-                                    tonal: true
-                                    label: Lang.t("Remove widget")
-                                    onClicked: Widgets.removeBar(chip.modelData)
-                                }
+                        Dropdown {
+                            visible: !!page.selEntry && Quickshell.screens.length > 1
+                            width: 170
+                            value: page.selEntry ? page.screenOf(page.selEntry) : ""
+                            options: Quickshell.screens.map(s => ({ value: s.name, label: s.name }))
+                            onPicked: v => Widgets.setScreen(page.sel.id, v === page.mainName ? "" : v)
+                        }
+                        IconBtn {
+                            visible: !!page.sel && page.sel.mode === "bar"
+                            icon: "arrow_back"
+                            size: 44
+                            tonal: true
+                            enabled: !!page.sel && Widgets.inZone(page.values.zone).indexOf(page.sel.kind) > 0
+                            opacity: enabled ? 1 : 0.4
+                            label: Lang.t("Move left")
+                            onClicked: Widgets.shiftBar(page.sel.kind, -1)
+                        }
+                        IconBtn {
+                            visible: !!page.sel && page.sel.mode === "bar"
+                            icon: "arrow_forward"
+                            size: 44
+                            tonal: true
+                            enabled: !!page.sel && (() => { const z = Widgets.inZone(page.values.zone); return z.indexOf(page.sel.kind) < z.length - 1 })()
+                            opacity: enabled ? 1 : 0.4
+                            label: Lang.t("Move right")
+                            onClicked: Widgets.shiftBar(page.sel.kind, 1)
+                        }
+                        Action {
+                            visible: !!page.sel && page.sel.mode !== "kind"
+                            icon: "delete"
+                            text: Lang.t("Remove")
+                            onClicked: {
+                                if (page.sel.mode === "desktop") Widgets.removeDesktop(page.sel.id)
+                                else Widgets.removeBar(page.sel.kind)
+                                page.sel = null
                             }
                         }
                     }
                 }
             }
-        }
 
-        // The kinds that fit in the bar and are not there yet.
-        readonly property var addable: Widgets.kinds.filter(k => k.bar && !Widgets.bar.includes(k.kind))
-        Heading { visible: barView.addable.length > 0; text: Lang.t("Add to the bar"); note: Lang.t("Clock, battery, network and sound are in the bar already.") }
-        Gallery {
-            visible: barView.addable.length > 0
-            Repeater {
-                model: barView.addable
-                KindTile {
-                    required property var modelData
-                    kind: modelData
-                    action: Lang.t("Add")
-                    onClicked: Widgets.addBar(modelData.kind)
+            // The variants, each drawn live.
+            ColumnLayout {
+                visible: !!page.variantOption
+                Layout.fillWidth: true
+                spacing: 10
+                Label { text: Lang.t("Variant"); font.weight: Font.Bold; color: Theme.primary }
+                GridLayout {
+                    Layout.fillWidth: true
+                    columns: 4
+                    columnSpacing: 10
+                    rowSpacing: 10
+                    Repeater {
+                        model: page.variantOption ? page.variantOption.choices : []
+                        Pressable {
+                            id: variant
+                            required property var modelData
+                            readonly property bool current: page.values.style === modelData.value
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            implicitHeight: 150
+                            color: current ? Theme.primaryContainer : Theme.surfaceContainerHighest
+                            tint: Theme.ink
+                            restRadius: current ? Theme.cornerXL : Theme.cornerL
+                            role: Accessible.RadioButton
+                            checkable: true
+                            selected: current
+                            label: modelData.label
+                            Behavior on color { Tint {} }
+                            onClicked: page.setValue("style", modelData.value)
+                            Backdrop {
+                                x: 8
+                                y: 8
+                                width: parent.width - 16
+                                height: parent.height - 44
+                                border.width: variant.current ? 2 : 0
+                                border.color: Theme.primary
+                                Live {
+                                    anchors.fill: parent
+                                    anchors.margins: 6
+                                    kind: page.sel ? page.sel.kind : ""
+                                    options: Object.assign({}, page.values, { style: variant.modelData.value })
+                                    onClicked: page.setValue("style", variant.modelData.value)
+                                }
+                            }
+                            Label {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                anchors.bottom: parent.bottom
+                                anchors.bottomMargin: 10
+                                text: variant.modelData.label
+                                font.weight: variant.current ? Font.Black : Font.DemiBold
+                                color: variant.current ? Theme.inkOnPrimaryContainer : Theme.ink
+                            }
+                        }
+                    }
                 }
+            }
+
+            ColumnLayout {
+                visible: page.otherOptions.length > 0
+                Layout.fillWidth: true
+                spacing: 10
+                Label { text: Lang.t("Options"); font.weight: Font.Bold; color: Theme.primary }
+                OptionList {
+                    list: page.otherOptions
+                    values: page.values
+                    onChanged: (key, value) => page.setValue(key, value)
+                }
+            }
+        }
+    }
+
+    // ---- the gallery --------------------------------------------------------------------------
+    Heading { text: Lang.t("All widgets"); note: Lang.t("Click one to see its variants and add it") }
+    GridLayout {
+        Layout.fillWidth: true
+        columns: 3
+        columnSpacing: 12
+        rowSpacing: 12
+        Repeater {
+            model: Widgets.kinds
+            Pressable {
+                id: tile
+                required property var modelData
+                readonly property bool current: !!page.sel && page.sel.mode === "kind" && page.sel.kind === modelData.kind
+                readonly property int onDesktop: Widgets.desktop.filter(w => w.kind === modelData.kind).length
+                readonly property bool inBar: Widgets.bar.includes(modelData.kind)
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                implicitHeight: 226
+                color: current ? Theme.primaryContainer : Theme.surfaceContainerHigh
+                tint: Theme.ink
+                restRadius: current ? Theme.cornerXXL : Theme.cornerXL
+                pressedRadius: Theme.cornerL
+                label: modelData.label
+                Behavior on color { Tint {} }
+                onClicked: page.pick({ mode: "kind", kind: modelData.kind })
+
+                Backdrop {
+                    x: 10
+                    y: 10
+                    width: parent.width - 20
+                    height: 150
+                    Live {
+                        anchors.fill: parent
+                        anchors.margins: 10
+                        kind: tile.modelData.kind
+                        options: Widgets.optionsFor(tile.modelData.kind, {}, "desktop")
+                        onClicked: page.pick({ mode: "kind", kind: tile.modelData.kind })
+                    }
+                }
+                ColumnLayout {
+                    x: 16
+                    y: 168
+                    width: parent.width - 32
+                    spacing: 2
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        Label { Layout.fillWidth: true; elide: Text.ElideRight; text: tile.modelData.label; font.weight: Font.Black; color: tile.current ? Theme.inkOnPrimaryContainer : Theme.ink }
+                        // Where it is already.
+                        Rectangle {
+                            visible: tile.onDesktop > 0
+                            implicitWidth: deskRow.implicitWidth + 12
+                            implicitHeight: 22
+                            radius: 11
+                            color: Theme.secondaryContainer
+                            Row {
+                                id: deskRow
+                                anchors.centerIn: parent
+                                spacing: 3
+                                MIcon { anchors.verticalCenter: parent.verticalCenter; icon: "desktop_windows"; size: 13; color: Theme.inkOnSecondaryContainer }
+                                Label { visible: tile.onDesktop > 1; anchors.verticalCenter: parent.verticalCenter; text: tile.onDesktop; font.pixelSize: Theme.textLabelS; font.weight: Font.Bold; color: Theme.inkOnSecondaryContainer }
+                            }
+                        }
+                        Rectangle {
+                            visible: tile.inBar
+                            implicitWidth: 26
+                            implicitHeight: 22
+                            radius: 11
+                            color: Theme.secondaryContainer
+                            MIcon { anchors.centerIn: parent; icon: "toolbar"; size: 13; color: Theme.inkOnSecondaryContainer }
+                        }
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
+                        text: tile.modelData.hint
+                        font.pixelSize: Theme.textLabelS
+                        color: tile.current ? Theme.inkOnPrimaryContainer : Theme.inkMuted
+                    }
+                }
+            }
+        }
+    }
+
+    // ---- the bar --------------------------------------------------------------------------------
+    Heading { text: Lang.t("Widgets in the bar") }
+    SegGroup {
+        SegItem {
+            icon: "palette"
+            hue: 2
+            lobes: 4
+            title: Lang.t("Background")
+            description: Widgets.barLook === "auto" ? Lang.t("A pill in Voidline, flat in Windows and macOS.") : ""
+            Choice {
+                segmentWidth: 104
+                value: Widgets.barLook
+                options: Widgets.barLooks
+                onPicked: v => Widgets.setBarLook(v)
+            }
+        }
+        SegItem {
+            icon: "space_bar"
+            hue: 3
+            lobes: 5
+            title: Lang.t("Spacing")
+            Choice {
+                segmentWidth: 96
+                value: Widgets.barGap
+                options: Widgets.barGaps
+                onPicked: v => Widgets.setBarGap(v)
             }
         }
     }

@@ -5,12 +5,19 @@ import qs.services
 import qs.widgets
 
 // The battery: charge as a ring, charging or how long it lasts.
+// Variants (options.style): "ring", "bar" (a battery shape that fills) and
+// "big" (the number, large).
 Item {
     id: root
     property var options: ({})
+    readonly property string look: ["bar", "big"].includes(options.style) ? options.style : "ring"
 
     implicitWidth: 280
-    implicitHeight: row.implicitHeight
+    implicitHeight: look === "ring" ? row.implicitHeight : (look === "bar" ? barLook.implicitHeight : bigLook.implicitHeight)
+    readonly property color tone: Battery.percent <= 15 && !Battery.charging ? Theme.error : (Battery.charging ? Theme.tertiary : Theme.primary)
+    readonly property string status: !Battery.available ? Lang.t("Runs on mains power")
+        : Battery.charging ? (Battery.percent >= 100 ? Lang.t("Full") : (seconds > 0 ? Lang.t("Full in %1", span(seconds)) : Lang.t("charging")))
+        : (seconds > 0 ? Lang.t("%1 left", span(seconds)) : Lang.t("On battery"))
 
     readonly property var device: Battery.device
     // Seconds until empty or full, 0 when not known.
@@ -22,6 +29,7 @@ Item {
 
     RowLayout {
         id: row
+        visible: root.look === "ring"
         width: parent.width
         spacing: 16
 
@@ -49,6 +57,88 @@ Item {
                     : Battery.charging ? (Battery.percent >= 100 ? Lang.t("Full") : (root.seconds > 0 ? Lang.t("Full in %1", root.span(root.seconds)) : Lang.t("charging")))
                     : (root.seconds > 0 ? Lang.t("%1 left", root.span(root.seconds)) : Lang.t("On battery"))
             }
+        }
+    }
+
+    // ---- bar: a battery that fills ----------------------------------------------
+    ColumnLayout {
+        id: barLook
+        visible: root.look === "bar"
+        width: parent.width
+        spacing: 10
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 4
+            Rectangle {
+                id: cell
+                Layout.fillWidth: true
+                implicitHeight: 54
+                radius: 14
+                color: "transparent"
+                border.width: 3
+                border.color: Theme.alpha(Theme.ink, 0.35)
+                Rectangle {
+                    x: 6; y: 6
+                    height: parent.height - 12
+                    width: Math.max(height / 2, (parent.width - 12) * Math.max(0, Math.min(1, Battery.percent / 100)))
+                    radius: 9
+                    color: root.tone
+                    Behavior on width { Spring {} }
+                }
+                Row {
+                    anchors.centerIn: parent
+                    spacing: 6
+                    MIcon { visible: Battery.charging; anchors.verticalCenter: parent.verticalCenter; icon: "bolt"; filled: true; size: 20; color: Theme.ink }
+                    Label {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: Battery.available ? Battery.percent + " %" : "–"
+                        font.pixelSize: Theme.textTitle + 2
+                        font.weight: Font.Black
+                        style: Text.Outline
+                        styleColor: Theme.alpha(Theme.surface, 0.35)
+                    }
+                }
+            }
+            Rectangle { implicitWidth: 6; implicitHeight: 20; radius: 3; color: Theme.alpha(Theme.ink, 0.35) }
+        }
+        Label {
+            Layout.fillWidth: true
+            elide: Text.ElideRight
+            text: root.status
+            font.pixelSize: Theme.textLabel
+            color: Theme.inkMuted
+        }
+    }
+
+    // ---- big: the number --------------------------------------------------------------
+    ColumnLayout {
+        id: bigLook
+        visible: root.look === "big"
+        width: parent.width
+        spacing: -4
+        RowLayout {
+            spacing: 6
+            Label {
+                text: Battery.available ? Battery.percent : "–"
+                font.pixelSize: 84
+                font.weight: Font.Black
+                font.letterSpacing: -4
+                font.features: ({ tnum: 1 })
+                color: root.tone
+            }
+            ColumnLayout {
+                Layout.alignment: Qt.AlignBottom
+                Layout.bottomMargin: 16
+                spacing: 0
+                MIcon { icon: Battery.available ? Battery.icon : "power"; size: 26; filled: true; color: root.tone }
+                Label { text: "%"; font.pixelSize: Theme.textHeadline; font.weight: Font.Black }
+            }
+        }
+        Label {
+            Layout.fillWidth: true
+            elide: Text.ElideRight
+            text: root.status
+            color: Theme.inkMuted
         }
     }
 }

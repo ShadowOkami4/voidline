@@ -35,22 +35,30 @@ ColumnLayout {
         radius: Theme.cornerXXL
         color: Theme.primaryContainer
 
+        // A soft glow, and the Voidline logo in front of it.
         Blob {
-            x: parent.width - width * 0.72
-            y: -height * 0.18
-            size: 300
+            x: parent.width - 330
+            y: -70
+            size: 330
             lobes: 9
             turn: 0.3
             fill: Theme.primary
-            opacity: 0.9
+            opacity: 0.35
         }
-        Blob {
-            x: parent.width - 150
-            y: 96
-            size: 120
-            lobes: 4
-            turn: 0.5
-            fill: Theme.tertiary
+        LogoMark {
+            id: heroLogo
+            x: parent.width - 268
+            y: (parent.height - height) / 2
+            size: 210
+            // A slow, gentle float.
+            transform: Translate {
+                SequentialAnimation on y {
+                    loops: Animation.Infinite
+                    running: !Config.reduceMotion
+                    NumberAnimation { from: -6; to: 6; duration: 2800; easing.type: Easing.InOutSine }
+                    NumberAnimation { from: 6; to: -6; duration: 2800; easing.type: Easing.InOutSine }
+                }
+            }
         }
 
         Column {

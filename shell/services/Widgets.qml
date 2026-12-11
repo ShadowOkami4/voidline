@@ -34,6 +34,7 @@ Singleton {
     readonly property var kinds: [
         { kind: "system", icon: "monitoring", lobes: 8, label: Lang.t("System load"), hint: Lang.t("Processor, memory and heat"), w: 356, h: 160, bar: true,
             options: [
+                { key: "style", label: Lang.t("Variant"), type: "choice", variant: true, def: "rings", choices: [{ value: "rings", label: Lang.t("Rings") }, { value: "bars", label: Lang.t("Bars") }, { value: "compact", label: Lang.t("Compact") }] },
                 { key: "cpu", label: Lang.t("Processor"), type: "bool", def: true },
                 { key: "memory", label: Lang.t("Memory"), type: "bool", def: true },
                 { key: "heat", label: Lang.t("Heat"), type: "bool", def: true },
@@ -41,23 +42,29 @@ Singleton {
                 { key: "text", label: Lang.t("Show the numbers"), type: "bool", def: true, where: "bar" }
             ] },
         { kind: "power", icon: "bolt", lobes: 5, label: Lang.t("Power mode"), hint: Lang.t("Power saver, balanced or performance"), w: 336, h: 118, bar: true,
-            options: [{ key: "text", label: Lang.t("Show the name"), type: "bool", def: false, where: "bar" }] },
+            options: [
+                { key: "style", label: Lang.t("Variant"), type: "choice", variant: true, def: "track", choices: [{ value: "track", label: Lang.t("Track") }, { value: "tiles", label: Lang.t("Tiles") }, { value: "compact", label: Lang.t("Compact") }] },
+                { key: "text", label: Lang.t("Show the name"), type: "bool", def: false, where: "bar" }] },
         { kind: "phone", icon: "smartphone", lobes: 4, label: Lang.t("Phone"), hint: Lang.t("Battery, ring it, send the clipboard"), w: 336, h: 76, bar: true,
-            options: [{ key: "text", label: Lang.t("Show the battery"), type: "bool", def: true, where: "bar" }] },
+            options: [
+                { key: "style", label: Lang.t("Variant"), type: "choice", variant: true, def: "row", choices: [{ value: "row", label: Lang.t("Row") }, { value: "card", label: Lang.t("Card") }] },
+                { key: "text", label: Lang.t("Show the battery"), type: "bool", def: true, where: "bar" }] },
         { kind: "clock", icon: "schedule", lobes: 9, label: Lang.t("Clock"), hint: Lang.t("Time, date and other places"), w: 320, h: 150, bar: false,
             options: [
+                { key: "style", label: Lang.t("Variant"), type: "choice", variant: true, def: "classic", choices: [{ value: "classic", label: Lang.t("Classic") }, { value: "stacked", label: Lang.t("Stacked") }, { value: "analog", label: Lang.t("Analog") }] },
                 { key: "seconds", label: Lang.t("Seconds"), type: "bool", def: false },
                 { key: "date", label: Lang.t("Date"), type: "bool", def: true },
                 { key: "zones", label: Lang.t("Clocks for other places"), type: "bool", def: true }
             ] },
         { kind: "weather", icon: "partly_cloudy_day", lobes: 9, label: Lang.t("Weather"), hint: Lang.t("Now and the next days"), w: 336, h: 200, bar: true,
             options: [
+                { key: "style", label: Lang.t("Variant"), type: "choice", variant: true, def: "card", choices: [{ value: "card", label: Lang.t("Card") }, { value: "big", label: Lang.t("Large") }, { value: "list", label: Lang.t("List") }] },
                 { key: "forecast", label: Lang.t("Next days"), type: "bool", def: true },
                 { key: "text", label: Lang.t("Show the temperature"), type: "bool", def: true, where: "bar" }
             ] },
         { kind: "media", icon: "music_note", lobes: 5, label: Lang.t("Media"), hint: Lang.t("What is playing, with its buttons"), w: 400, h: 150, bar: true,
             options: [
-                { key: "style", label: Lang.t("Card style"), type: "choice", def: "card", choices: [
+                { key: "style", label: Lang.t("Variant"), type: "choice", variant: true, def: "card", choices: [
                     { value: "card", label: Lang.t("Card") }, { value: "wide", label: Lang.t("Long") },
                     { value: "vinyl", label: Lang.t("Vinyl") }, { value: "terminal", label: Lang.t("Terminal") }] },
                 { key: "look", label: Lang.t("Look"), type: "choice", def: "title", where: "bar", choices: [
@@ -75,17 +82,19 @@ Singleton {
             ] },
         { kind: "calendar", icon: "event", lobes: 4, label: Lang.t("Agenda"), hint: Lang.t("Your next events"), w: 336, h: 200, bar: true,
             options: [
+                { key: "style", label: Lang.t("Variant"), type: "choice", variant: true, def: "list", choices: [{ value: "list", label: Lang.t("List") }, { value: "sheet", label: Lang.t("Calendar sheet") }, { value: "next", label: Lang.t("Next event") }] },
                 { key: "days", label: Lang.t("Look ahead"), type: "choice", def: 7, choices: [
                     { value: 1, label: Lang.t("Today") }, { value: 3, label: Lang.t("3 days") }, { value: 7, label: Lang.t("A week") }, { value: 30, label: Lang.t("A month") }], where: "desktop" },
                 { key: "text", label: Lang.t("Show the next event"), type: "bool", def: true, where: "bar" }
             ] },
-        { kind: "battery", icon: "battery_full", lobes: 8, label: Lang.t("Battery"), hint: Lang.t("Charge and time left"), w: 300, h: 110, bar: false, options: [] },
-        { kind: "network", icon: "wifi", lobes: 8, label: Lang.t("Network"), hint: Lang.t("Connection, Wi-Fi on or off"), w: 320, h: 90, bar: false, options: [] },
+        { kind: "battery", icon: "battery_full", lobes: 8, label: Lang.t("Battery"), hint: Lang.t("Charge and time left"), w: 300, h: 110, bar: false, options: [{ key: "style", label: Lang.t("Variant"), type: "choice", variant: true, def: "ring", choices: [{ value: "ring", label: Lang.t("Ring") }, { value: "bar", label: Lang.t("Bar##battery") }, { value: "big", label: Lang.t("Large number") }] }] },
+        { kind: "network", icon: "wifi", lobes: 8, label: Lang.t("Network"), hint: Lang.t("Connection, Wi-Fi on or off"), w: 320, h: 90, bar: false, options: [{ key: "style", label: Lang.t("Variant"), type: "choice", variant: true, def: "row", choices: [{ value: "row", label: Lang.t("Row") }, { value: "tile", label: Lang.t("Tile") }, { value: "minimal", label: Lang.t("Minimal") }] }] },
         { kind: "sound", icon: "volume_up", lobes: 5, label: Lang.t("Sound"), hint: Lang.t("Volume and microphone"), w: 340, h: 150, bar: false,
             options: [
+                { key: "style", label: Lang.t("Variant"), type: "choice", variant: true, def: "sliders", choices: [{ value: "sliders", label: Lang.t("Sliders") }, { value: "dial", label: Lang.t("Dial") }, { value: "compact", label: Lang.t("Compact") }] },
                 { key: "mic", label: Lang.t("Microphone"), type: "bool", def: true }
             ] },
-        { kind: "timer", icon: "timer", lobes: 4, label: Lang.t("Timer"), hint: Lang.t("Start a countdown with one click"), w: 320, h: 130, bar: true, options: [] }
+        { kind: "timer", icon: "timer", lobes: 4, label: Lang.t("Timer"), hint: Lang.t("Start a countdown with one click"), w: 320, h: 130, bar: true, options: [{ key: "style", label: Lang.t("Variant"), type: "choice", variant: true, def: "presets", choices: [{ value: "presets", label: Lang.t("Buttons") }, { value: "ring", label: Lang.t("Ring") }, { value: "compact", label: Lang.t("Compact") }] }] }
     ]
     // What every bar widget has: where it sits and how it stands out.
     readonly property var barCommon: [
@@ -140,14 +149,18 @@ Singleton {
     function inZone(zone) { return bar.filter(k => barOptions(k).zone === zone) }
 
     // ---- desktop -------------------------------------------------------------------------
-    function addDesktop(kind, screenName) {
-        if (!info(kind)) return
+    // Gives the new widget's id. `options` (optional) are its first options.
+    function addDesktop(kind, screenName, options) {
+        if (!info(kind)) return ""
         let n = 1
         while (desktop.some(w => w.id === kind + "-" + n)) n += 1
         // New ones start at the right edge, away from the desktop icons, and
         // step down a little, so two added in a row do not hide each other.
         const step = desktop.length % 6
-        store.desktop = desktop.concat([{ id: kind + "-" + n, kind: kind, screen: screenName || "", x: -48 - step * 28, y: 96 + step * 28 }])
+        const entry = { id: kind + "-" + n, kind: kind, screen: screenName || "", x: -48 - step * 28, y: 96 + step * 28 }
+        if (options && Object.keys(options).length > 0) entry.options = options
+        store.desktop = desktop.concat([entry])
+        return entry.id
     }
     function removeDesktop(id) { store.desktop = desktop.filter(w => w.id !== id) }
     function moveDesktop(id, x, y) {
@@ -162,7 +175,21 @@ Singleton {
     }
 
     // ---- bar -----------------------------------------------------------------------------
-    function addBar(kind) { if (info(kind) && info(kind).bar && !bar.includes(kind)) store.bar = bar.concat([kind]) }
+    // `options` (optional): its first options, those that apply in the bar.
+    function addBar(kind, options) {
+        if (!info(kind) || !info(kind).bar || bar.includes(kind)) return
+        store.bar = bar.concat([kind])
+        if (options) {
+            const keys = optionsOf(kind, "bar").map(o => o.key)
+            const keep = {}
+            for (const k of Object.keys(options)) if (keys.includes(k)) keep[k] = options[k]
+            if (Object.keys(keep).length > 0) {
+                const all = Object.assign({}, store.barOptions || {})
+                all[kind] = Object.assign({}, all[kind] || {}, keep)
+                store.barOptions = all
+            }
+        }
+    }
     function setBarOption(kind, key, value) {
         const all = Object.assign({}, store.barOptions || {})
         all[kind] = Object.assign({}, all[kind] || {}, { [key]: value })

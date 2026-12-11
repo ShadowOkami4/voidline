@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Widget variants**: every widget has two or three looks now. Clock
+  (classic, stacked, analog), battery (ring, bar, large number), network
+  (row, tile, minimal), sound (sliders, dial, compact), timer (buttons,
+  ring, compact), system load (rings, bars, compact), weather (card,
+  large, list), agenda (list, calendar sheet, next event), phone (row,
+  card), power mode (track, tiles, compact); media keeps its four.
+- **Widgets page redesigned**: your widgets as chips on top; a click opens
+  an editor with a large live preview, the variants drawn live to pick
+  from, the options and what to do with it; below, a live gallery of all
+  widgets to add to the desktop or the bar.
+- **About** shows the Voidline logo.
 - **Voidline style bar size**: small, normal or large (Settings > Style);
   everything on the bar grows or shrinks with it.
 - **Hyprland window animations in styles**: Smooth, Pop, Slide, Fade,
