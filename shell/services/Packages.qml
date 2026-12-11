@@ -69,6 +69,7 @@ Singleton {
     // One line on what is happening, with numbers where there are some.
     readonly property string status: {
         switch (stage) {
+        case "snapshot": return Lang.t("Saving a snapshot of the system first")
         case "lists": return Lang.t("Fetching the package lists")
         case "resolve": return Lang.t("Working out what is needed")
         case "download": {
@@ -346,15 +347,27 @@ flatpak install --user -y --noninteractive flathub "$1"`, "sh", p.id])
     }
     // Brings every package up to date; also the cure when installing fails
     // because the package lists are old.
+    // With Timeshift set up, a snapshot of the system comes first, in the
+    // same password prompt; the update stops if it cannot be made. Only the
+    // newest three of Voidline's own snapshots are kept.
     function updateAll() {
+        const snap = Config.snapshotBeforeUpdate && Backup.ready
         start("update", Lang.t("System update"), ["sh", "-c", `
-if command -v pacman >/dev/null; then pkexec pacman -Syu --noconfirm || exit 1; fi
+if command -v pacman >/dev/null; then
+    if [ "$2" = snap ]; then
+        echo "@@stage snapshot"
+        pkexec sh -c 'sh -c "$1" sh "$2" || { echo "@@snapfail"; exit 5; }; exec pacman -Syu --noconfirm' sh "$3" "$4"
+        r=$?; [ $r -eq 0 ] || exit $r
+    else
+        pkexec pacman -Syu --noconfirm || exit 1
+    fi
+fi
 if command -v flatpak >/dev/null; then flatpak update -y --noninteractive; fi
 case "$1" in
     paru) paru -Sua --noconfirm --skipreview --sudo pkexec;;
     yay) yay -Sua --noconfirm --answerdiff None --answerclean None --sudo pkexec;;
 esac
-true`, "sh", aurHelper], "update")
+true`, "sh", aurHelper, snap ? "snap" : "", Backup.script, Backup.updateNote], "update")
     }
 
     Process {
@@ -367,7 +380,8 @@ true`, "sh", aurHelper], "update")
             root.lastDone = root.busy
             const kind = root.busyKind
             const needs = (root.seen.match(/@@needsaur ([^@]*)/) || ["", ""])[1].trim()
-            if (code === 4 && needs.length > 0) root.problem = Lang.t("It needs other AUR packages first: %1. Install those, then this one.", needs.split(/\s+/).join(", "))
+            if (code === 5 && root.seen.includes("@@snapfail")) root.problem = Lang.t("Not updated: the snapshot could not be made. Is there enough free space? You can switch the snapshot off below.")
+            else if (code === 4 && needs.length > 0) root.problem = Lang.t("It needs other AUR packages first: %1. Install those, then this one.", needs.split(/\s+/).join(", "))
             else if (code === 3 && root.seen.includes("@@gone")) root.problem = Lang.t("This package is no longer in the AUR.")
             else if (code === 126 || code === 127) root.problem = Lang.t("Cancelled: the password was not given.")
             else if (code !== 0) root.problem = /404|failed retrieving|not found in sync db|could not find/i.test(root.progress + root.seen)
@@ -392,6 +406,8 @@ true`, "sh", aurHelper], "update")
         if (clean.length === 0) return
         let m
         if ((m = clean.match(/^@@plan (\d+)$/))) { stepsTotal = Number(m[1]); return }
+        if (clean === "@@stage snapshot") { stage = "snapshot"; return }
+        if ((m = clean.match(/^@@snapshot (\S+)$/))) { Config.lastSnapshot = m[1]; return }
         if ((m = clean.match(/^@@dl (\d+) (\d+) (\d+) (\d+)$/))) {
             const now = Date.now(), got = Number(m[1])
             if (dlAt > 0 && now > dlAt && got >= dlLast) {
@@ -407,6 +423,7 @@ true`, "sh", aurHelper], "update")
         if ((m = clean.match(/^(installing|upgrading|reinstalling|downgrading) (\S+)\.\.\.$/))) { stage = "install"; stepsDone++; stepName = m[2] }
         else if ((m = clean.match(/^removing (\S+)\.\.\.$/))) { stage = "remove"; stepsDone++; stepName = m[1] }
         else if (/^:: Synchroni[sz]ing package databases/.test(clean)) stage = "lists"
+        else if (stage === "snapshot" && /(\d{1,3}(\.\d+)?)\s?% complete/.test(clean)) percent = Math.round(Number(clean.match(/(\d{1,3}(\.\d+)?)\s?% complete/)[1]))
         else if (/^resolving dependencies|^looking for conflicting/.test(clean)) { if (stage !== "download") stage = "resolve" }
         else if (/^:: Retrieving packages/.test(clean)) { stage = "download" }
         else if (/^(checking keyring|checking package integrity|loading package files|checking for file conflicts|checking available disk space)/.test(clean)) stage = "check"

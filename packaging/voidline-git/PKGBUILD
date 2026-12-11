@@ -41,6 +41,8 @@ optdepends=(
     'avahi: finding network printers'
     'gnome-keyring: apps keep passwords safely, unlocked by your login'
     'seahorse: see and edit saved passwords'
+    'fwupd: firmware updates'
+    'timeshift: a snapshot of the system before every update'
     'system-config-printer: printers that need a driver'
     'xdg-desktop-portal-hyprland: screen sharing on Hyprland'
     'xdg-desktop-portal-gnome: screen sharing on Niri'

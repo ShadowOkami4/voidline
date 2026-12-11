@@ -15,7 +15,17 @@ ColumnLayout {
     property string armed: ""
     Timer { id: disarm; interval: 3000; onTriggered: page.armed = "" }
 
+    // "2026-12-11_01-02-03" -> "Fri 01:02" (or the date when not this week)
+    readonly property string lastSnapshotText: {
+        const m = Config.lastSnapshot.match(/^(\d{4})-(\d\d)-(\d\d)_(\d\d)-(\d\d)/)
+        if (!m) return ""
+        const d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5])
+        return Lang.date(d, Date.now() - d.getTime() < 6 * 86400000 ? "ddd HH:mm" : "d MMM yyyy")
+    }
+
     Component.onCompleted: {
+        Firmware.refresh()
+        Backup.refresh()
         Packages.countUpdates()
         if (Shell.installQuery.length > 0) { field.text = Shell.installQuery; Shell.installQuery = ""; Packages.search(field.text) }
         field.forceActiveFocus()
@@ -203,6 +213,78 @@ ColumnLayout {
                 Label { id: go; anchors.centerIn: parent; text: Lang.t("Update"); font.weight: Font.Bold; color: Theme.inkOnPrimary }
             }
         }
+        // ---- firmware -------------------------------------------------------------------
+        SegItem {
+            icon: "memory"
+            hue: 1
+            lobes: 0
+            title: Firmware.updates.length > 0 ? Lang.t("Firmware updates") : Lang.t("Firmware")
+            description: !Firmware.read ? ""
+                : !Firmware.installed ? Lang.t("Updates for the BIOS, SSD, dock and other devices, straight from their makers. Needs fwupd.")
+                : Firmware.needsRestart ? Lang.t("Restart the computer to finish the firmware update.")
+                : Firmware.updates.length > 0 ? Firmware.updates.map(u => u.name + "  " + u.from + " → " + u.to).join("\n")
+                : Firmware.checking ? Lang.t("Asking the makers for new firmware…")
+                : (Firmware.devices > 0 ? Lang.t("Up to date. %1 devices here get firmware this way.", Firmware.devices)
+                    : Lang.t("No device here gets firmware this way."))
+                    + (Firmware.checkedAt.length > 0 ? " " + Lang.t("Checked at %1.", Firmware.checkedAt) : "")
+            Btn {
+                visible: Firmware.read
+                filled: !Firmware.installed || Firmware.updates.length > 0
+                text: !Firmware.installed ? Lang.t("Install")
+                    : Firmware.updates.length > 0 ? Lang.t("Update")
+                    : (Firmware.checking ? Lang.t("Checking…") : Lang.t("Check"))
+                enabledInput: Packages.busy.length === 0 && !Firmware.checking
+                onClicked: !Firmware.installed ? Packages.install({ source: "pacman", id: "fwupd", name: "fwupd" })
+                    : (Firmware.updates.length > 0 ? Firmware.updateAll() : Firmware.check())
+            }
+        }
+
+        // ---- snapshots ------------------------------------------------------------------
+        SegItem {
+            icon: "settings_backup_restore"
+            hue: 3
+            lobes: 4
+            title: Lang.t("Snapshot before updating")
+            description: !Backup.read ? ""
+                : !Backup.installed ? Lang.t("Saves the system before each update, so a broken update can be undone. Your own files are not touched. Needs Timeshift.")
+                : !Backup.ready ? Lang.t("Timeshift cannot make snapshots of this file system (%1).", Backup.fs)
+                : page.lastSnapshotText.length > 0 ? Lang.t("Last snapshot: %1. The newest three are kept.", page.lastSnapshotText)
+                : Backup.fs === "btrfs" ? Lang.t("Takes a moment and hardly needs space. The newest three are kept.")
+                : Lang.t("The first one copies the system (about %1 GB, %2 GB are free); later ones only store what changed. The newest three are kept.", Backup.systemGb, Backup.freeGb)
+            Btn {
+                visible: Backup.read && !Backup.installed
+                filled: true
+                text: Lang.t("Install")
+                enabledInput: Packages.busy.length === 0
+                onClicked: Packages.install({ source: "pacman", id: "timeshift", name: "Timeshift" })
+            }
+            Toggle {
+                visible: Backup.ready
+                checked: Config.snapshotBeforeUpdate
+                onToggled: v => Config.snapshotBeforeUpdate = v
+            }
+        }
+        SegItem {
+            visible: Backup.ready
+            icon: "history"
+            hue: 5
+            lobes: 8
+            title: Lang.t("Snapshots")
+            description: Lang.t("See, restore or delete them in Timeshift. If the computer no longer starts, Timeshift on a live USB stick restores them too.")
+            clickable: true
+            onClicked: Backup.openTimeshift()
+            Row {
+                spacing: 10
+                Btn {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Lang.t("Snapshot now")
+                    enabledInput: Packages.busy.length === 0
+                    onClicked: Backup.snapshotNow()
+                }
+                MIcon { anchors.verticalCenter: parent.verticalCenter; icon: "arrow_outward"; size: 22; color: Theme.inkMuted }
+            }
+        }
+
         SegItem {
             icon: "notifications"
             hue: 4
@@ -329,5 +411,25 @@ ColumnLayout {
         color: Theme.inkMuted
         text: Packages.hasFlatpak ? Lang.t("Searches the system's packages and Flathub. System packages ask for your password.")
             : Lang.t("Searches the system's packages; installing asks for your password. Install the package flatpak to search Flathub as well.")
+    }
+
+    // A text button: tonal or filled.
+    component Btn: Pressable {
+        id: btn
+        property string text: ""
+        property bool filled: false
+        width: Math.max(92, btnLabel.implicitWidth + 36)
+        height: 40
+        opacity: enabledInput ? 1 : 0.5
+        color: filled ? Theme.primary : Theme.surfaceContainerHighest
+        tint: filled ? Theme.inkOnPrimary : Theme.ink
+        Label {
+            id: btnLabel
+            anchors.centerIn: parent
+            text: btn.text
+            font.pixelSize: Theme.textLabel + 1
+            font.weight: Font.DemiBold
+            color: btn.filled ? Theme.inkOnPrimary : Theme.ink
+        }
     }
 }
