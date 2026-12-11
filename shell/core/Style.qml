@@ -59,7 +59,11 @@ Singleton {
 
     // Bar
     readonly property string barEdge: windows ? "bottom" : "top"
-    readonly property int barHeight: windows ? 52 : (macos ? 34 : 44)
+    readonly property int barHeight: windows ? (Config.winSmall ? 42 : 52) : (macos ? 34 : 44)
+    // Windows: the taskbar can hide until the pointer reaches its edge.
+    readonly property bool barAutoHide: windows && Config.winAutoHide
+    // Room that bottom panels leave for a bar that keeps none for itself.
+    readonly property int barRoom: barAutoHide && barEdge === "bottom" ? barHeight : 0
     readonly property color barColor: macos ? Theme.alpha(Theme.surface, 0.78) : Theme.surfaceContainerLow
 
     // Voidline: the bar continues into a thin frame around the screen and

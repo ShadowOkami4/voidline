@@ -13,7 +13,7 @@ PanelWindow {
     readonly property bool atTop: Style.notificationAnchor.startsWith("top")
 
     anchors { top: popups.atTop; bottom: !popups.atTop; right: true }
-    margins { top: Style.panelGap; bottom: Style.panelGap; right: Style.panelGap }
+    margins { top: Style.panelGap; bottom: Style.panelGap + Style.barRoom; right: Style.panelGap }
     implicitWidth: 380
     implicitHeight: Math.max(1, list.contentHeight)
     color: "transparent"

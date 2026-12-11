@@ -128,4 +128,10 @@ if __name__ == "__main__":
     (HERE / "voidline-logo.svg").write_text(svg(mark(), "Voidline logo"), encoding="utf-8")
     (HERE / "voidline-icon.svg").write_text(svg(tile + icon_mark, "Voidline app icon"), encoding="utf-8")
     (HERE / "voidline-logo-mono.svg").write_text(svg(mark(mono="#FFFFFF"), "Voidline logo, one colour"), encoding="utf-8")
+    # The shell is installed on its own, so it carries a copy of the two
+    # marks (the start button in the Windows and macOS styles).
+    shell = HERE.parent.parent / "shell" / "assets"
+    shell.mkdir(exist_ok=True)
+    for name in ("voidline-logo.svg", "voidline-logo-mono.svg"):
+        (shell / name).write_text((HERE / name).read_text(encoding="utf-8"), encoding="utf-8")
     print("ok")

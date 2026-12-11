@@ -118,9 +118,13 @@ Singleton {
 
     // Bar widget whose full view is open ("system", "power", "phone").
     property string widgetKind: ""
-    function openWidget(kind, onScreen) {
-        if (panel === "widget" && widgetKind === kind) { panel = ""; return }
+    // Opened with a right click: the panel also offers the widget settings.
+    property bool widgetSettings: false
+    function openWidget(kind, onScreen, withSettings) {
+        const extra = withSettings === true
+        if (panel === "widget" && widgetKind === kind && widgetSettings === extra) { panel = ""; return }
         widgetKind = kind
+        widgetSettings = extra
         screen = onScreen || here()
         panel = "widget"
     }

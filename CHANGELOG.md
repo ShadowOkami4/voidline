@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Windows style taskbar options** (Settings > Style): hide the taskbar
+  automatically (it comes up when the pointer reaches the bottom edge and
+  stays up while a panel from it is open), buttons in the middle or on
+  the left, a smaller taskbar, and the workspaces on it or not.
+- **Voidline logo on the start button** in the Windows and macOS styles,
+  in colour or in one colour, instead of the style's own symbol.
+- Bar widgets open their full view on a click; the "Widget settings"
+  button under it only comes with a right click.
 - **Media in the bar, your way.** Four looks (symbol, title, cover with
   title, or a small player with back, play and next), the artist after the
   title, how much room the title gets, titles that scroll when they do not

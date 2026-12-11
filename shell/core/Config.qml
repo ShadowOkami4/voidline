@@ -74,6 +74,16 @@ Singleton {
     // Tablet mode: a keyboard button in the bar and swiping between
     // workspaces on a touch screen.
     property alias tabletMode: data.tabletMode
+    // Windows style: the taskbar hides until the pointer reaches the bottom
+    // edge; its buttons centred or on the left; a smaller taskbar; the
+    // workspaces on it or not.
+    property alias winAutoHide: data.winAutoHide
+    property alias winAlign: data.winAlign
+    property alias winSmall: data.winSmall
+    property alias winWorkspaces: data.winWorkspaces
+    // Windows and macOS: the start button shows the style's own symbol, the
+    // Voidline logo ("logo") or the logo in one colour ("mono").
+    property alias startIcon: data.startIcon
     // Open a screenshot in the editor (swappy) before saving, when installed.
     property alias screenshotEdit: data.screenshotEdit
     // Town for the weather in the calendar; empty = no weather, nothing is requested.
@@ -263,6 +273,11 @@ Singleton {
             property real zoom: 1
             property string colourFilter: ""
             property bool tabletMode: false
+            property bool winAutoHide: false
+            property string winAlign: "center"
+            property bool winSmall: false
+            property bool winWorkspaces: true
+            property string startIcon: "symbol"
             property bool screenshotEdit: false
             property string weatherPlace: ""
             property string webSearch: "https://duckduckgo.com/?q=%s"

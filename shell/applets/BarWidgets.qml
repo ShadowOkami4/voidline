@@ -59,13 +59,14 @@ Row {
             label: (info ? info.label : "") + (modelData === "power" ? ", " + power.modeName(PowerProfiles.profile)
                 : (A11y.textIn(chip).length > 0 ? ", " + A11y.textIn(chip) : ""))
             wheelEnabled: modelData === "power" || (modelData === "media" && options.wheel === true)
-            // The media widget can play and pause on a click instead; the
-            // right button still opens its card then.
+            // A right click opens the full view with the widget settings
+            // under it. The media widget can play and pause on a left click.
             readonly property bool clickToggles: modelData === "media" && options.click === "toggle"
-            acceptedButtons: clickToggles ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
             onClicked: mouse => {
-                if (clickToggles && mouse.button === Qt.LeftButton) Media.toggle()
-                else Shell.openWidget(modelData, root.screen)
+                if (mouse.button === Qt.RightButton) Shell.openWidget(modelData, root.screen, true)
+                else if (clickToggles) Media.toggle()
+                else Shell.openWidget(modelData, root.screen, false)
             }
             property real wheelSum: 0
             onWheel: wheel => {
