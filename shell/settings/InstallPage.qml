@@ -69,6 +69,111 @@ ColumnLayout {
         color: Theme.inkMuted
     }
 
+    // ---- at a glance: updates, firmware, snapshot; the running job lives here too -------
+    readonly property bool working: Packages.busy.length > 0
+    readonly property string jobTitle: Packages.busyKind === "remove" ? Lang.t("Removing %1…", Packages.busy)
+        : (Packages.busyKind === "update" ? (Packages.busy === Lang.t("System update") ? Lang.t("Updating everything…") : Packages.busy + "…")
+        : Lang.t("Installing %1…", Packages.busy))
+    HeroCard {
+        visible: Packages.available
+        icon: page.working ? "downloading" : (Packages.updates > 0 ? "system_update_alt" : "verified")
+        lobes: 9
+        busy: page.working
+        active: page.working || Packages.updates > 0 || Firmware.updates.length > 0
+        title: page.working ? page.jobTitle
+            : Packages.updates > 0 ? (Packages.updates === 1 ? Lang.t("1 update is waiting") : Lang.t("%1 updates are waiting", Packages.updates))
+            : Packages.updates === 0 ? Lang.t("Everything is up to date") : Lang.t("Software")
+        subtitle: page.working ? (Packages.status || Lang.t("Starting…"))
+            : Lang.t("System packages, Flatpak apps") + (Packages.aurHelper.length > 0 ? Lang.t(" and AUR packages") : "")
+                + (Backup.ready && Config.snapshotBeforeUpdate ? ". " + Lang.t("A snapshot is saved first.") : ".")
+
+        Pressable {
+            visible: !page.working
+            width: go.implicitWidth + 40
+            height: 48
+            color: Theme.primary
+            restRadius: Theme.cornerFull
+            onClicked: Packages.updateAll()
+            Label { id: go; anchors.centerIn: parent; text: Lang.t("Update"); font.weight: Font.Bold; color: Theme.inkOnPrimary }
+        }
+
+        extra: ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 12
+            // Progress of the running job, and the program's own last line.
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: page.working
+                spacing: 6
+                Rectangle {
+                    Layout.fillWidth: true
+                    visible: Packages.fraction >= 0
+                    implicitHeight: 8
+                    radius: 4
+                    color: Theme.alpha(Theme.inkOnPrimaryContainer, 0.15)
+                    Rectangle {
+                        width: parent.width * Math.max(0, Packages.fraction)
+                        height: parent.height
+                        radius: 4
+                        color: Theme.primary
+                        Behavior on width { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
+                    }
+                }
+                Label {
+                    Layout.fillWidth: true
+                    visible: text.length > 0
+                    elide: Text.ElideRight
+                    text: Packages.progress
+                    font.pixelSize: Theme.textLabelS
+                    color: Theme.alpha(Theme.inkOnPrimaryContainer, 0.6)
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+                StatTile {
+                    icon: "package_2"; hue: 2; color: Theme.surfaceContainerHighest
+                    value: Packages.updates > 0 ? String(Packages.updates) : (Packages.updates === 0 ? Lang.t("None") : "–")
+                    label: Lang.t("Updates")
+                }
+                StatTile {
+                    icon: "memory"; hue: 1; color: Theme.surfaceContainerHighest
+                    value: !Firmware.installed ? Lang.t("Not set up") : (Firmware.updates.length > 0 ? String(Firmware.updates.length) : Lang.t("Current"))
+                    label: Lang.t("Firmware")
+                }
+                StatTile {
+                    icon: "settings_backup_restore"; hue: 3; color: Theme.surfaceContainerHighest
+                    value: !Backup.ready ? Lang.t("Not set up") : (page.lastSnapshotText || Lang.t("None yet"))
+                    label: Lang.t("Last snapshot")
+                }
+            }
+        }
+    }
+
+    // How the last job went wrong.
+    Rectangle {
+        Layout.fillWidth: true
+        visible: !page.working && Packages.problem.length > 0
+        implicitHeight: problemRow.implicitHeight + 28
+        radius: Theme.cornerXL
+        color: Theme.errorContainer
+        RowLayout {
+            id: problemRow
+            x: 18
+            width: parent.width - 36
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 14
+            MIcon { icon: "error"; size: 26; color: Theme.inkOnErrorContainer }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                text: Packages.problem
+                font.weight: Font.DemiBold
+                color: Theme.inkOnErrorContainer
+            }
+        }
+    }
+
     // Search
     Rectangle {
         Layout.fillWidth: true
@@ -121,72 +226,76 @@ ColumnLayout {
         }
     }
 
-    // What is happening right now, or how the last job ended.
-    Rectangle {
+    // ---- popular apps, while nothing is searched ------------------------------------------
+    // A click searches for the app, so the source can be picked from the results.
+    readonly property var popular: [
+        { name: "Firefox", query: "firefox", icon: "firefox", ids: ["firefox"] },
+        { name: "Chromium", query: "chromium", icon: "chromium", ids: ["chromium"] },
+        { name: "Thunderbird", query: "thunderbird", icon: "thunderbird", ids: ["thunderbird", "org.mozilla.thunderbird"] },
+        { name: "VLC", query: "vlc", icon: "vlc", ids: ["vlc", "org.videolan.vlc"] },
+        { name: "GIMP", query: "gimp", icon: "gimp", ids: ["gimp", "org.gimp.gimp"] },
+        { name: "Krita", query: "krita", icon: "krita", ids: ["org.kde.krita", "krita"] },
+        { name: "Blender", query: "blender", icon: "blender", ids: ["blender", "org.blender.blender"] },
+        { name: "LibreOffice", query: "libreoffice-fresh", icon: "libreoffice-main", ids: ["libreoffice-startcenter", "startcenter"] },
+        { name: "OBS Studio", query: "obs-studio", icon: "com.obsproject.Studio", ids: ["com.obsproject.studio"] },
+        { name: "Steam", query: "steam", icon: "steam", ids: ["steam"] },
+        { name: "Discord", query: "discord", icon: "discord", ids: ["discord", "com.discordapp.discord"] },
+        { name: "VS Code", query: "code", icon: "visual-studio-code", ids: ["code", "code-oss", "visual-studio-code"] }
+    ]
+    function hasApp(ids) {
+        return DesktopEntries.applications.values.some(e => ids.includes(String(e.id).toLowerCase().replace(/\.desktop$/, "")))
+    }
+    function find(text) { field.text = text; typed.stop(); Packages.search(text) }
+    readonly property int cols: width > 900 ? 4 : (width > 620 ? 3 : 2)
+
+    ColumnLayout {
         Layout.fillWidth: true
-        visible: Packages.busy.length > 0 || Packages.problem.length > 0
-        implicitHeight: status.implicitHeight + 28
-        radius: Theme.cornerXL
-        color: Packages.busy.length > 0 ? Theme.secondaryContainer : Theme.errorContainer
-        Behavior on color { Tint {} }
-        RowLayout {
-            id: status
-            x: 18
-            width: parent.width - 36
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 14
-            MIcon {
-                icon: Packages.busy.length > 0 ? "progress_activity" : "error"
-                size: 26
-                color: Packages.busy.length > 0 ? Theme.inkOnSecondaryContainer : Theme.inkOnErrorContainer
-                RotationAnimation on rotation { from: 0; to: 360; duration: 900; loops: Animation.Infinite; running: Packages.busy.length > 0 }
-                onIconChanged: rotation = 0
-            }
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 2
-                Label {
+        visible: Packages.available && field.text.trim().length < 2
+        spacing: 10
+        Label {
+            Layout.leftMargin: 4
+            text: Lang.t("Popular apps")
+            font.pixelSize: Theme.textLabel + 1
+            font.weight: Font.Bold
+            color: Theme.inkMuted
+        }
+        GridLayout {
+            Layout.fillWidth: true
+            columns: page.cols
+            columnSpacing: 10
+            rowSpacing: 10
+            Repeater {
+                model: page.popular
+                Pressable {
+                    id: pop
+                    required property var modelData
+                    readonly property bool have: page.hasApp(modelData.ids)
                     Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    text: Packages.busy.length === 0 ? Packages.problem
-                        : (Packages.busyKind === "remove" ? Lang.t("Removing %1…", Packages.busy)
-                            : (Packages.busyKind === "update" ? Lang.t("Updating everything…") : Lang.t("Installing %1…", Packages.busy)))
-                    font.weight: Font.DemiBold
-                    color: Packages.busy.length > 0 ? Theme.inkOnSecondaryContainer : Theme.inkOnErrorContainer
-                }
-                // What it is doing, with sizes and speed where known.
-                Label {
-                    Layout.fillWidth: true
-                    visible: Packages.busy.length > 0 && text.length > 0
-                    wrapMode: Text.Wrap
-                    text: Packages.status
-                    color: Theme.inkOnSecondaryContainer
-                }
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.topMargin: 6
-                    Layout.bottomMargin: 4
-                    visible: Packages.busy.length > 0 && Packages.fraction >= 0
-                    implicitHeight: 6
-                    radius: 3
-                    color: Qt.alpha(Theme.inkOnSecondaryContainer, 0.15)
-                    Rectangle {
-                        width: parent.width * Math.max(0, Packages.fraction)
-                        height: parent.height
-                        radius: 3
-                        color: Theme.inkOnSecondaryContainer
-                        Behavior on width { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
+                    Layout.preferredWidth: 1
+                    implicitHeight: 76
+                    color: Theme.surfaceContainerHigh
+                    restRadius: Theme.cornerXL
+                    pressedRadius: Theme.cornerL
+                    onClicked: page.find(modelData.query)
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 16
+                        anchors.rightMargin: 14
+                        spacing: 14
+                        AppIcon { size: 40; icon: pop.modelData.icon; name: pop.modelData.name }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 0
+                            Label { Layout.fillWidth: true; text: pop.modelData.name; elide: Text.ElideRight; font.weight: Font.Bold }
+                            Label {
+                                Layout.fillWidth: true
+                                text: pop.have ? Lang.t("Installed") : Lang.t("Get")
+                                elide: Text.ElideRight
+                                font.pixelSize: Theme.textLabel
+                                color: pop.have ? Theme.primary : Theme.inkMuted
+                            }
+                        }
                     }
-                }
-                // The program's own last line, for those who want to know.
-                Label {
-                    Layout.fillWidth: true
-                    visible: Packages.busy.length > 0 && text.length > 0
-                    elide: Text.ElideRight
-                    text: Packages.progress
-                    font.pixelSize: Theme.textLabelS
-                    color: Theme.inkOnSecondaryContainer
-                    opacity: 0.6
                 }
             }
         }
@@ -194,25 +303,7 @@ ColumnLayout {
 
     SegGroup {
         visible: Packages.available && field.text.trim().length < 2
-        title: Lang.t("Up to date")
-        SegItem {
-            icon: "system_update_alt"
-            hue: 2
-            lobes: 8
-            title: Lang.t("Update everything")
-            description: Packages.updates > 0 ? Lang.t("%1 updates are waiting.", Packages.updates)
-                : (Packages.updates === 0 ? Lang.t("Everything is up to date.") : Lang.t("Brings the system and all apps up to date."))
-            Pressable {
-                width: go.implicitWidth + 36
-                height: 44
-                enabledInput: Packages.busy.length === 0
-                opacity: enabledInput ? 1 : 0.5
-                color: Theme.primary
-                restRadius: Theme.cornerFull
-                onClicked: Packages.updateAll()
-                Label { id: go; anchors.centerIn: parent; text: Lang.t("Update"); font.weight: Font.Bold; color: Theme.inkOnPrimary }
-            }
-        }
+        title: Lang.t("Updates")
         // ---- firmware -------------------------------------------------------------------
         SegItem {
             icon: "memory"
@@ -304,12 +395,16 @@ ColumnLayout {
         color: Theme.inkMuted
     }
 
-    SegGroup {
+    // ---- results: cards with the app's logo ----------------------------------------------
+    GridLayout {
+        Layout.fillWidth: true
         visible: Packages.results.length > 0 && field.text.trim().length >= 2
-        title: Lang.t("Found")
+        columns: page.width > 700 ? 2 : 1
+        columnSpacing: 10
+        rowSpacing: 10
         Repeater {
             model: Packages.results
-            SegItem {
+            Rectangle {
                 id: row
                 required property var modelData
                 required property int index
@@ -317,54 +412,110 @@ ColumnLayout {
                 readonly property bool working: Packages.busy === modelData.name
                 readonly property bool hot: page.armed === key
                 readonly property string logo: page.logo(modelData)
-                appIcon: logo
-                icon: logo.length > 0 ? "" : (modelData.installed ? "check_circle" : (modelData.source === "flatpak" ? "deployed_code" : (modelData.source === "aur" ? "construction" : "package_2")))
-                hue: index % 6
-                lobes: [8, 0, 4, 5][index % 4]
-                title: modelData.name
-                description: (modelData.summary || modelData.id) + "\n" + (modelData.source === "flatpak" ? "Flathub" : modelData.repo) + (modelData.version ? "  ·  " + modelData.version : "")
-                    + (modelData.source === "aur" ? "  ·  " + Lang.t("%1 votes", modelData.votes) + (modelData.outOfDate ? "  ·  " + Lang.t("marked out of date") : "") : "")
-                    + (modelData.installed ? "  ·  " + Lang.t("Installed") : "")
-                // Rows arrive one after the other.
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                Layout.alignment: Qt.AlignTop
+                implicitHeight: Math.max(132, card.implicitHeight + 36)
+                radius: Theme.cornerXL
+                color: modelData.installed ? Theme.alpha(Theme.secondaryContainer, 0.55) : Theme.surfaceContainerHigh
+                // Cards arrive one after the other.
                 NumberAnimation on opacity { from: 0; to: 1; duration: Motion.effectsSlow }
                 transform: Translate { id: rise }
                 NumberAnimation { target: rise; property: "y"; from: 14 + Math.min(row.index, 8) * 6; to: 0; running: true; duration: Motion.spatial; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.spatialCurve }
 
-                // AUR: look at the package's page (and its build script) first.
-                IconBtn {
-                    visible: row.modelData.source === "aur"
-                    anchors.right: action.left
-                    anchors.rightMargin: 6
-                    anchors.verticalCenter: action.verticalCenter
-                    icon: "open_in_new"
-                    size: 40
-                    tonal: true
-                    onClicked: Apps.openUrl("https://aur.archlinux.org/packages/" + row.modelData.id)
-                }
-                Pressable {
-                    id: action
-                    x: row.modelData.source === "aur" ? 46 : 0
-                    visible: !row.modelData.installed || Packages.removable(row.modelData)
-                    width: act.implicitWidth + 36
-                    height: 44
-                    enabledInput: Packages.busy.length === 0
-                    opacity: enabledInput || row.working ? 1 : 0.5
-                    color: row.modelData.installed ? (row.hot ? Theme.errorContainer : Theme.surfaceContainerHighest) : Theme.primary
-                    restRadius: row.hot ? Theme.cornerM : Theme.cornerFull
-                    Behavior on color { Tint {} }
-                    Behavior on width { Spring {} }
-                    onClicked: {
-                        if (!row.modelData.installed) { Packages.install(row.modelData); return }
-                        if (!row.hot) { page.armed = row.key; disarm.restart(); return }
-                        page.armed = ""
-                        Packages.remove(row.modelData)
+                ColumnLayout {
+                    id: card
+                    x: 18
+                    y: 18
+                    width: parent.width - 36
+                    spacing: 10
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 14
+                        Item {
+                            implicitWidth: 52
+                            implicitHeight: 52
+                            AppIcon { anchors.fill: parent; visible: row.logo.length > 0; icon: row.logo; name: row.modelData.name; size: 52 }
+                            Blob {
+                                anchors.fill: parent
+                                visible: row.logo.length === 0
+                                lobes: [8, 0, 4, 5][row.index % 4]
+                                fill: Theme.hueContainer(row.index % 6)
+                                MIcon {
+                                    anchors.centerIn: parent
+                                    icon: row.modelData.source === "flatpak" ? "deployed_code" : (row.modelData.source === "aur" ? "construction" : "package_2")
+                                    size: 24
+                                    color: Theme.hueInk(row.index % 6)
+                                }
+                            }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            Label { Layout.fillWidth: true; text: row.modelData.name; elide: Text.ElideRight; font.pixelSize: Theme.textTitle; font.weight: Font.Bold }
+                            Label {
+                                Layout.fillWidth: true
+                                text: (row.modelData.source === "flatpak" ? "Flathub" : row.modelData.repo) + (row.modelData.version ? "  ·  " + row.modelData.version : "")
+                                    + (row.modelData.source === "aur" ? "  ·  " + Lang.t("%1 votes", row.modelData.votes) : "")
+                                elide: Text.ElideRight
+                                font.pixelSize: Theme.textLabel
+                                color: Theme.inkMuted
+                            }
+                        }
                     }
                     Label {
-                        id: act
-                        anchors.centerIn: parent
-                        text: row.working ? "…" : (!row.modelData.installed ? Lang.t("Install") : (row.hot ? Lang.t("Really remove?") : Lang.t("Remove")))
-                        font.weight: Font.Bold
-                        color: row.modelData.installed ? (row.hot ? Theme.inkOnErrorContainer : Theme.ink) : Theme.inkOnPrimary
+                        Layout.fillWidth: true
+                        text: (row.modelData.summary || row.modelData.id)
+                            + (row.modelData.outOfDate ? "  ·  " + Lang.t("marked out of date") : "")
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                        font.pixelSize: Theme.textLabel + 1
+                        color: Theme.inkMuted
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Label {
+                            Layout.fillWidth: true
+                            visible: row.modelData.installed
+                            text: "✓ " + Lang.t("Installed")
+                            font.pixelSize: Theme.textLabel
+                            font.weight: Font.Bold
+                            color: Theme.primary
+                        }
+                        Item { Layout.fillWidth: true; visible: !row.modelData.installed }
+                        // AUR: look at the package's page (and its build script) first.
+                        IconBtn {
+                            visible: row.modelData.source === "aur"
+                            icon: "open_in_new"
+                            size: 40
+                            tonal: true
+                            onClicked: Apps.openUrl("https://aur.archlinux.org/packages/" + row.modelData.id)
+                        }
+                        Pressable {
+                            visible: !row.modelData.installed || Packages.removable(row.modelData)
+                            implicitWidth: act.implicitWidth + 36
+                            implicitHeight: 42
+                            enabledInput: Packages.busy.length === 0
+                            opacity: enabledInput || row.working ? 1 : 0.5
+                            color: row.modelData.installed ? (row.hot ? Theme.errorContainer : Theme.surfaceContainerHighest) : Theme.primary
+                            restRadius: row.hot ? Theme.cornerM : Theme.cornerFull
+                            Behavior on color { Tint {} }
+                            onClicked: {
+                                if (!row.modelData.installed) { Packages.install(row.modelData); return }
+                                if (!row.hot) { page.armed = row.key; disarm.restart(); return }
+                                page.armed = ""
+                                Packages.remove(row.modelData)
+                            }
+                            Label {
+                                id: act
+                                anchors.centerIn: parent
+                                text: row.working ? "…" : (!row.modelData.installed ? Lang.t("Install") : (row.hot ? Lang.t("Really remove?") : Lang.t("Remove")))
+                                font.weight: Font.Bold
+                                color: row.modelData.installed ? (row.hot ? Theme.inkOnErrorContainer : Theme.ink) : Theme.inkOnPrimary
+                            }
+                        }
                     }
                 }
             }
