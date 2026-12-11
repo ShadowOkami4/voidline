@@ -69,8 +69,19 @@ PanelWindow {
         HoverHandler { id: surfaceHover; onHoveredChanged: bar.hover(hovered) }
 
         Loader {
+            id: layoutLoader
             anchors.fill: parent
             sourceComponent: Style.windows ? windowsLayout : (Style.macos ? macLayout : voidlineLayout)
+        }
+        // Text and symbols pick sharp, scalable glyphs when they are made
+        // (Theme.scaledUp), so the Voidline bar is made anew at a new size.
+        Connections {
+            target: Style
+            function onVoidScaleChanged() {
+                if (!Style.voidline) return
+                layoutLoader.active = false
+                layoutLoader.active = true
+            }
         }
     }
 
@@ -102,6 +113,8 @@ PanelWindow {
             height: parent.height / Style.voidScale
             scale: Style.voidScale
             transformOrigin: Item.TopLeft
+            // Enlarged or shrunk: sharp glyphs and pictures (Theme.scaledUp).
+            readonly property bool sharpen: Style.voidScale !== 1
             Clock {
                 id: voidClock
                 anchors.left: parent.left
