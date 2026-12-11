@@ -1589,5 +1589,6 @@ var words = {
 "Already in the bar": "Schon in der Leiste",
 "All widgets": "Alle Widgets",
 "Click one to see its variants and add it": "Klick eins an, um seine Varianten zu sehen und es hinzuzufügen",
-"Widgets in the bar": "Widgets in der Leiste"
+"Widgets in the bar": "Widgets in der Leiste",
+"Drag a widget to move it, click it to change it.": "Zieh ein Widget, um es zu verschieben, klick es an, um es zu ändern."
 }

@@ -14,6 +14,10 @@ ColumnLayout {
     spacing: 22
 
     readonly property string mainName: Shell.mainScreen ? Shell.mainScreen.name : ""
+    // The screen the desktop preview shows.
+    property string screenName: mainName
+    readonly property var screen: Quickshell.screens.find(s => s.name === screenName) ?? Shell.mainScreen
+    readonly property var here: Widgets.desktop.filter(w => screenOf(w) === (screen ? screen.name : ""))
     function screenOf(w) { return w.screen && w.screen.length > 0 ? w.screen : mainName }
 
     // What the editor shows: null, or
@@ -200,51 +204,213 @@ ColumnLayout {
         }
     }
 
-    // ---- yours ---------------------------------------------------------------------------------
-    Heading {
-        text: Lang.t("Your widgets")
-        note: Widgets.desktop.length + Widgets.bar.length === 0 ? "" : Lang.t("%1 on the desktop, %2 in the bar", Widgets.desktop.length, Widgets.bar.length)
-    }
-    Flow {
+    // ---- yours: the desktop drawn live, and the bar -----------------------------------------
+    Rectangle {
         Layout.fillWidth: true
-        spacing: 8
-        Label {
-            visible: Widgets.desktop.length + Widgets.bar.length === 0
-            text: Lang.t("Nothing added yet. Pick one below.")
-            color: Theme.inkMuted
-        }
-        Repeater {
-            model: Widgets.desktop.map(w => ({ mode: "desktop", kind: w.kind, id: w.id, place: Quickshell.screens.length > 1 ? Lang.t("Desktop") + " · " + page.screenOf(w) : Lang.t("Desktop") }))
-                .concat(Widgets.bar.map(k => ({ mode: "bar", kind: k, id: "bar:" + k, place: Lang.t("Bar") + " · " + ({ left: Lang.t("Left"), center: Lang.t("Middle"), right: Lang.t("Right") })[Widgets.barOptions(k).zone] })))
-            Pressable {
-                id: mine
-                required property var modelData
-                readonly property var info: Widgets.info(modelData.kind)
-                readonly property bool current: !!page.sel && page.sel.mode === modelData.mode && (modelData.mode === "bar" ? page.sel.kind === modelData.kind : page.sel.id === modelData.id)
-                readonly property int hue: Widgets.kinds.indexOf(info) + 1
-                width: mineRow.implicitWidth + 28
-                height: 52
-                color: current ? Theme.primary : Theme.surfaceContainerHigh
-                tint: current ? Theme.inkOnPrimary : Theme.ink
-                restRadius: current ? Theme.cornerL : Theme.cornerFull
-                label: info.label + ", " + modelData.place
-                Behavior on color { Tint {} }
-                onClicked: page.pick({ mode: modelData.mode, kind: modelData.kind, id: modelData.id })
-                Row {
-                    id: mineRow
-                    anchors.centerIn: parent
-                    spacing: 10
-                    Item {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 32
-                        height: 32
-                        Blob { anchors.fill: parent; lobes: mine.info.lobes; fill: mine.current ? Theme.inkOnPrimary : Theme.hueContainer(mine.hue) }
-                        MIcon { anchors.centerIn: parent; icon: mine.info.icon; size: 18; filled: true; color: mine.current ? Theme.primary : Theme.hueInk(mine.hue) }
+        implicitHeight: yoursColumn.implicitHeight + 40
+        radius: Theme.cornerXXL
+        color: Theme.surfaceContainerHigh
+
+        ColumnLayout {
+            id: yoursColumn
+            x: 20
+            y: 20
+            width: parent.width - 40
+            spacing: 16
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 12
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    Label { text: Lang.t("Your widgets"); font.pixelSize: Theme.textHeadline; font.weight: Font.Black }
+                    Label {
+                        text: Widgets.desktop.length + Widgets.bar.length === 0 ? Lang.t("Nothing added yet. Pick one below.")
+                            : Lang.t("%1 on the desktop, %2 in the bar", Widgets.desktop.length, Widgets.bar.length)
+                        font.pixelSize: Theme.textLabel
+                        color: Theme.inkMuted
                     }
-                    Column {
-                        anchors.verticalCenter: parent.verticalCenter
-                        Label { text: mine.info.label; font.weight: Font.Bold; color: mine.current ? Theme.inkOnPrimary : Theme.ink }
-                        Label { text: mine.modelData.place; font.pixelSize: Theme.textLabelS; color: mine.current ? Theme.inkOnPrimary : Theme.inkMuted; opacity: 0.85 }
+                }
+                Choice {
+                    visible: Quickshell.screens.length > 1
+                    value: page.screen ? page.screen.name : ""
+                    options: Quickshell.screens.map(s => ({ value: s.name, label: s.name }))
+                    onPicked: v => page.screenName = v
+                }
+            }
+
+            // The screen, with the real widgets where they are. Drag one to
+            // move it, click it to edit it.
+            Rectangle {
+                id: map
+                readonly property real sw: page.screen ? page.screen.width : 1920
+                readonly property real sh: page.screen ? page.screen.height : 1080
+                readonly property real k: width / sw
+                Layout.fillWidth: true
+                implicitHeight: width * sh / sw
+                radius: Theme.cornerXL
+                color: Theme.surfaceContainerHighest
+                clip: true
+
+                Image {
+                    anchors.fill: parent
+                    visible: Config.wallpaper.length > 0
+                    source: page.screen && Config.wallpaper.length > 0 ? "file://" + Config.wallpaperFor(page.screen) : ""
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    sourceSize.width: 1024
+                }
+                // The bar and the dock, where they are in this style.
+                Rectangle {
+                    width: parent.width
+                    height: Math.max(3, Style.barHeight * map.k)
+                    y: Style.barEdge === "top" ? 0 : parent.height - height
+                    color: Theme.alpha(Style.barColor, 0.95)
+                }
+                Rectangle {
+                    visible: Style.dock
+                    width: parent.width * 0.3
+                    height: Math.max(3, Style.dockHeight * map.k)
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: parent.height - height - 2
+                    radius: height / 3
+                    color: Theme.alpha(Theme.surfaceContainer, 0.9)
+                }
+
+                Repeater {
+                    model: KeyedModel { keys: page.here.map(w => w.id) }
+                    Item {
+                        id: mini
+                        required property string key
+                        readonly property var entry: page.here.find(w => w.id === key) ?? null
+                        readonly property var opts: entry ? Widgets.desktopOptions(entry) : ({})
+                        readonly property real k: map.k * (Number(opts.size) || 1)
+                        readonly property bool chosen: !!page.sel && page.sel.mode === "desktop" && page.sel.id === key
+                        readonly property real wantX: !entry ? 0 : (entry.x < 0 ? map.width - width + entry.x * map.k : entry.x * map.k)
+                        readonly property real wantY: !entry ? 0 : (entry.y < 0 ? map.height - height + entry.y * map.k : entry.y * map.k)
+                        readonly property real homeX: Math.max(0, Math.min(map.width - width, wantX))
+                        readonly property real homeY: Math.max(0, Math.min(map.height - height, wantY))
+                        visible: !!entry
+                        x: homeX
+                        y: homeY
+                        z: chosen || grab.drag.active ? 2 : 1
+                        width: face.width * k
+                        height: face.height * k
+                        Behavior on x { enabled: !grab.drag.active; Spring {} }
+                        Behavior on y { enabled: !grab.drag.active; Spring {} }
+
+                        // The card as the desktop draws it, shrunk.
+                        Rectangle {
+                            id: face
+                            readonly property bool sharpen: true
+                            width: cardView.width + 36
+                            height: cardView.height + 32
+                            scale: mini.k
+                            transformOrigin: Item.TopLeft
+                            radius: Theme.cornerXL
+                            color: mini.opts.look === "bare" ? "transparent" : Theme.alpha(Theme.surfaceContainer, mini.opts.look === "glass" ? 0.55 : 0.88)
+                            border.width: (mini.chosen || grab.containsMouse ? 3 : 1) / mini.k
+                            border.color: mini.chosen || grab.drag.active ? Theme.primary : (grab.containsMouse ? Theme.alpha(Theme.primary, 0.6) : Theme.alpha(Theme.outlineVariant, 0.5))
+                            WidgetView {
+                                id: cardView
+                                x: 18
+                                y: 16
+                                width: item ? item.implicitWidth : 0
+                                height: item ? item.implicitHeight : 0
+                                kind: mini.entry ? mini.entry.kind : ""
+                                options: mini.opts
+                                live: mini.visible
+                            }
+                        }
+                        MouseArea {
+                            id: grab
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            acceptedButtons: Qt.LeftButton
+                            cursorShape: drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                            drag.target: mini
+                            drag.threshold: 3
+                            drag.minimumX: 0
+                            drag.maximumX: map.width - mini.width
+                            drag.minimumY: 0
+                            drag.maximumY: map.height - mini.height
+                            onReleased: {
+                                if (!drag.active && Math.abs(mini.x - mini.homeX) + Math.abs(mini.y - mini.homeY) < 1) {
+                                    page.sel = { mode: "desktop", kind: mini.entry.kind, id: mini.key }
+                                    return
+                                }
+                                Widgets.moveDesktop(mini.key, mini.x / map.k, mini.y / map.k)
+                                mini.x = Qt.binding(() => mini.homeX)
+                                mini.y = Qt.binding(() => mini.homeY)
+                            }
+                        }
+                    }
+                }
+
+                Label {
+                    visible: page.here.length === 0
+                    anchors.centerIn: parent
+                    text: Lang.t("No widgets on this screen yet")
+                    color: Theme.ink
+                    style: Text.Outline
+                    styleColor: Theme.alpha(Theme.surface, 0.5)
+                }
+            }
+            Label {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                font.pixelSize: Theme.textLabel
+                color: Theme.inkMuted
+                text: Lang.t("Drag a widget to move it, click it to change it.")
+            }
+
+            // The bar's widgets, by place.
+            RowLayout {
+                visible: Widgets.bar.length > 0
+                Layout.fillWidth: true
+                spacing: 10
+                MIcon { icon: "toolbar"; size: 22; color: Theme.primary }
+                Label { text: Lang.t("In the bar"); font.weight: Font.Bold }
+            }
+            Flow {
+                visible: Widgets.bar.length > 0
+                Layout.fillWidth: true
+                spacing: 10
+                Repeater {
+                    model: Widgets.bar
+                    Pressable {
+                        id: mine
+                        required property string modelData
+                        readonly property var info: Widgets.info(modelData)
+                        readonly property bool current: !!page.sel && page.sel.mode === "bar" && page.sel.kind === modelData
+                        readonly property int hue: Widgets.kinds.indexOf(info) + 1
+                        readonly property string place: ({ left: Lang.t("Left"), center: Lang.t("Middle"), right: Lang.t("Right") })[Widgets.barOptions(modelData).zone] ?? ""
+                        width: mineRow.implicitWidth + 32
+                        height: 64
+                        color: current ? Theme.primary : Theme.surfaceContainerHighest
+                        tint: current ? Theme.inkOnPrimary : Theme.ink
+                        restRadius: current ? Theme.cornerL : Theme.cornerXL
+                        label: info.label + ", " + place
+                        Behavior on color { Tint {} }
+                        onClicked: page.pick({ mode: "bar", kind: modelData })
+                        Row {
+                            id: mineRow
+                            anchors.centerIn: parent
+                            spacing: 12
+                            Item {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 40
+                                height: 40
+                                Blob { anchors.fill: parent; lobes: mine.info.lobes; fill: mine.current ? Theme.inkOnPrimary : Theme.hueContainer(mine.hue) }
+                                MIcon { anchors.centerIn: parent; icon: mine.info.icon; size: 22; filled: true; color: mine.current ? Theme.primary : Theme.hueInk(mine.hue) }
+                            }
+                            Column {
+                                anchors.verticalCenter: parent.verticalCenter
+                                Label { text: mine.info.label; font.weight: Font.Black; color: mine.current ? Theme.inkOnPrimary : Theme.ink }
+                                Label { text: mine.place; font.pixelSize: Theme.textLabel; color: mine.current ? Theme.inkOnPrimary : Theme.inkMuted }
+                            }
+                        }
                     }
                 }
             }
