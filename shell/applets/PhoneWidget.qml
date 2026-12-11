@@ -7,6 +7,7 @@ import qs.widgets
 // Your phone through KDE Connect: its battery, send it the clipboard, ring it.
 Item {
     id: root
+    property var options: ({})
 
     implicitWidth: 300
     implicitHeight: row.implicitHeight

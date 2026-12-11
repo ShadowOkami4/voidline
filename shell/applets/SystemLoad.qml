@@ -10,6 +10,7 @@ Item {
     id: root
 
     property bool live: visible
+    property var options: ({})
     implicitWidth: 320
     implicitHeight: column.implicitHeight
 
@@ -25,10 +26,10 @@ Item {
     Component.onDestruction: if (counted) Sys.users -= 1
 
     readonly property var gauges: [
-        { icon: "memory", label: "CPU", value: Math.round(Sys.cpu * 100) + " %", level: Sys.cpu, tone: Theme.primary },
-        { icon: "memory_alt", label: Lang.t("Memory"), value: Sys.memoryGb.toFixed(1) + " GB", level: Sys.memory, tone: Theme.tertiary },
-        { icon: "device_thermostat", label: Lang.t("Heat"), value: Sys.temperature > 0 ? Sys.temperature + " °C" : "–", level: Math.max(0, Math.min(1, (Sys.temperature - 30) / 65)), tone: Theme.secondary }
-    ]
+        { key: "cpu", icon: "memory", label: "CPU", value: Math.round(Sys.cpu * 100) + " %", level: Sys.cpu, tone: Theme.primary },
+        { key: "memory", icon: "memory_alt", label: Lang.t("Memory"), value: Sys.memoryGb.toFixed(1) + " GB", level: Sys.memory, tone: Theme.tertiary },
+        { key: "heat", icon: "device_thermostat", label: Lang.t("Heat"), value: Sys.temperature > 0 ? Sys.temperature + " °C" : "–", level: Math.max(0, Math.min(1, (Sys.temperature - 30) / 65)), tone: Theme.secondary }
+    ].filter(g => root.options[g.key] !== false)
 
     ColumnLayout {
         id: column
@@ -42,7 +43,7 @@ Item {
             Label { Layout.fillWidth: true; text: Lang.t("System load"); font.weight: Font.Bold }
             Label {
                 readonly property int minutes: Math.floor(Sys.uptime / 60)
-                visible: minutes > 0
+                visible: minutes > 0 && root.options.uptime !== false
                 text: Lang.t("Up %1", minutes >= 60 ? Lang.t("%1 h %2 min", Math.floor(minutes / 60), minutes % 60) : Lang.t("%1 min", minutes))
                 font.pixelSize: Theme.textLabelS
                 color: Theme.inkMuted

@@ -8,6 +8,7 @@ import qs.widgets
 // slides between the modes (power-profiles-daemon).
 Item {
     id: root
+    property var options: ({})
 
     implicitWidth: 300
     implicitHeight: column.implicitHeight

@@ -18,6 +18,44 @@ ColumnLayout {
     function screenOf(w) { return w.screen && w.screen.length > 0 ? w.screen : mainName }
     readonly property var here: Widgets.desktop.filter(w => screenOf(w) === (screen ? screen.name : ""))
 
+    // The options of one widget: a switch or a menu each, under its row.
+    component OptionList: ColumnLayout {
+        id: optionList
+        property var list: []
+        property var values: ({})
+        signal changed(string key, var value)
+        Layout.fillWidth: true
+        spacing: 4
+        Repeater {
+            model: optionList.list
+            RowLayout {
+                id: option
+                required property var modelData
+                Layout.fillWidth: true
+                Layout.minimumHeight: 44
+                spacing: 12
+                Label { Layout.fillWidth: true; Layout.leftMargin: 58; text: option.modelData.label }
+                Toggle {
+                    visible: option.modelData.type === "bool"
+                    checked: optionList.values[option.modelData.key] === true
+                    label: option.modelData.label
+                    onToggled: v => optionList.changed(option.modelData.key, v)
+                }
+                Dropdown {
+                    visible: option.modelData.type === "choice"
+                    width: 190
+                    Layout.preferredWidth: 190
+                    value: optionList.values[option.modelData.key]
+                    options: option.modelData.choices || []
+                    onPicked: v => optionList.changed(option.modelData.key, v)
+                }
+            }
+        }
+    }
+    // Rows whose options are folded open, by widget id ("bar:kind" for the bar).
+    property var unfolded: []
+    function fold(key) { unfolded = unfolded.includes(key) ? unfolded.filter(k => k !== key) : unfolded.concat([key]) }
+
     HeroCard {
         icon: "widgets"
         lobes: 8
@@ -202,8 +240,24 @@ ColumnLayout {
                 description: (Quickshell.screens.length > 1 ? page.screenOf(modelData) + " · " : "")
                     + (modelData.x < 0 || modelData.y < 0 ? Lang.t("%1 × %2 from the edges", Math.round(modelData.x), Math.round(modelData.y))
                         : Lang.t("%1 × %2 from the top left", Math.round(modelData.x), Math.round(modelData.y)))
+                readonly property bool open: page.unfolded.includes(modelData.id)
+                extra: OptionList {
+                    visible: row.open
+                    list: Widgets.optionsOf(row.modelData.kind, "desktop")
+                    values: Widgets.desktopOptions(row.modelData)
+                    onChanged: (key, value) => Widgets.setOption(row.modelData.id, key, value)
+                }
                 Row {
                     spacing: 8
+                    IconBtn {
+                        anchors.verticalCenter: parent.verticalCenter
+                        icon: "tune"
+                        size: 40
+                        tonal: true
+                        selected: row.open
+                        label: Lang.t("Options")
+                        onClicked: page.fold(row.modelData.id)
+                    }
                     Dropdown {
                         visible: Quickshell.screens.length > 1
                         anchors.verticalCenter: parent.verticalCenter
@@ -241,8 +295,26 @@ ColumnLayout {
                 lobes: info.lobes
                 title: info.label
                 description: modelData === "power" ? Lang.t("Click for the modes, scroll to switch.") : Lang.t("Click to see all of it.")
+                readonly property var optionList: Widgets.optionsOf(modelData, "bar")
+                readonly property bool open: page.unfolded.includes("bar:" + modelData)
+                extra: OptionList {
+                    visible: chip.open
+                    list: chip.optionList
+                    values: Widgets.barOptions(chip.modelData)
+                    onChanged: (key, value) => Widgets.setBarOption(chip.modelData, key, value)
+                }
                 Row {
                     spacing: 6
+                    IconBtn {
+                        visible: chip.optionList.length > 0
+                        anchors.verticalCenter: parent.verticalCenter
+                        icon: "tune"
+                        size: 40
+                        tonal: true
+                        selected: chip.open
+                        label: Lang.t("Options")
+                        onClicked: page.fold("bar:" + chip.modelData)
+                    }
                     IconBtn {
                         anchors.verticalCenter: parent.verticalCenter
                         icon: "arrow_back"
@@ -277,7 +349,7 @@ ColumnLayout {
 
         // The kinds not in the bar yet.
         Repeater {
-            model: Widgets.kinds.filter(k => !Widgets.bar.includes(k.kind))
+            model: Widgets.kinds.filter(k => k.bar && !Widgets.bar.includes(k.kind))
             SegItem {
                 id: offer
                 required property var modelData
