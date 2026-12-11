@@ -12,7 +12,8 @@ import qs.core
 //     "desktop": [ { "id": "system-1", "kind": "system", "screen": "", "x": 40, "y": 90,
 //                    "options": { "look": "glass", "size": 1.2, "heat": false } } ],
 //     "bar": [ "power", "phone" ],
-//     "barOptions": { "system": { "heat": false } }
+//     "barOptions": { "system": { "heat": false, "zone": "left" } },
+//     "barLook": "auto", "barGap": 8
 //   }
 //
 // Desktop widgets sit at x, y (logical pixels from the top left corner of
@@ -36,10 +37,13 @@ Singleton {
                 { key: "cpu", label: Lang.t("Processor"), type: "bool", def: true },
                 { key: "memory", label: Lang.t("Memory"), type: "bool", def: true },
                 { key: "heat", label: Lang.t("Heat"), type: "bool", def: true },
-                { key: "uptime", label: Lang.t("Time since start"), type: "bool", def: true, where: "desktop" }
+                { key: "uptime", label: Lang.t("Time since start"), type: "bool", def: true, where: "desktop" },
+                { key: "text", label: Lang.t("Show the numbers"), type: "bool", def: true, where: "bar" }
             ] },
-        { kind: "power", icon: "bolt", lobes: 5, label: Lang.t("Power mode"), hint: Lang.t("Power saver, balanced or performance"), w: 336, h: 118, bar: true, options: [] },
-        { kind: "phone", icon: "smartphone", lobes: 4, label: Lang.t("Phone"), hint: Lang.t("Battery, ring it, send the clipboard"), w: 336, h: 76, bar: true, options: [] },
+        { kind: "power", icon: "bolt", lobes: 5, label: Lang.t("Power mode"), hint: Lang.t("Power saver, balanced or performance"), w: 336, h: 118, bar: true,
+            options: [{ key: "text", label: Lang.t("Show the name"), type: "bool", def: false, where: "bar" }] },
+        { kind: "phone", icon: "smartphone", lobes: 4, label: Lang.t("Phone"), hint: Lang.t("Battery, ring it, send the clipboard"), w: 336, h: 76, bar: true,
+            options: [{ key: "text", label: Lang.t("Show the battery"), type: "bool", def: true, where: "bar" }] },
         { kind: "clock", icon: "schedule", lobes: 9, label: Lang.t("Clock"), hint: Lang.t("Time, date and other places"), w: 320, h: 150, bar: false,
             options: [
                 { key: "seconds", label: Lang.t("Seconds"), type: "bool", def: false },
@@ -48,16 +52,19 @@ Singleton {
             ] },
         { kind: "weather", icon: "partly_cloudy_day", lobes: 9, label: Lang.t("Weather"), hint: Lang.t("Now and the next days"), w: 336, h: 200, bar: true,
             options: [
-                { key: "forecast", label: Lang.t("Next days"), type: "bool", def: true }
+                { key: "forecast", label: Lang.t("Next days"), type: "bool", def: true },
+                { key: "text", label: Lang.t("Show the temperature"), type: "bool", def: true, where: "bar" }
             ] },
         { kind: "media", icon: "music_note", lobes: 5, label: Lang.t("Media"), hint: Lang.t("What is playing, with its buttons"), w: 400, h: 150, bar: true,
             options: [
-                { key: "hide", label: Lang.t("Hide when nothing plays"), type: "bool", def: false, where: "desktop" }
+                { key: "hide", label: Lang.t("Hide when nothing plays"), type: "bool", def: false, where: "desktop" },
+                { key: "text", label: Lang.t("Show the title"), type: "bool", def: true, where: "bar" }
             ] },
         { kind: "calendar", icon: "event", lobes: 4, label: Lang.t("Agenda"), hint: Lang.t("Your next events"), w: 336, h: 200, bar: true,
             options: [
                 { key: "days", label: Lang.t("Look ahead"), type: "choice", def: 7, choices: [
-                    { value: 1, label: Lang.t("Today") }, { value: 3, label: Lang.t("3 days") }, { value: 7, label: Lang.t("A week") }, { value: 30, label: Lang.t("A month") }] }
+                    { value: 1, label: Lang.t("Today") }, { value: 3, label: Lang.t("3 days") }, { value: 7, label: Lang.t("A week") }, { value: 30, label: Lang.t("A month") }], where: "desktop" },
+                { key: "text", label: Lang.t("Show the next event"), type: "bool", def: true, where: "bar" }
             ] },
         { kind: "battery", icon: "battery_full", lobes: 8, label: Lang.t("Battery"), hint: Lang.t("Charge and time left"), w: 300, h: 110, bar: false, options: [] },
         { kind: "network", icon: "wifi", lobes: 8, label: Lang.t("Network"), hint: Lang.t("Connection, Wi-Fi on or off"), w: 320, h: 90, bar: false, options: [] },
@@ -67,6 +74,24 @@ Singleton {
             ] },
         { kind: "timer", icon: "timer", lobes: 4, label: Lang.t("Timer"), hint: Lang.t("Start a countdown with one click"), w: 320, h: 130, bar: true, options: [] }
     ]
+    // What every bar widget has: where it sits and how it stands out.
+    readonly property var barCommon: [
+        { key: "zone", label: Lang.t("Place in the bar"), type: "choice", def: "right", choices: [
+            { value: "left", label: Lang.t("Left") }, { value: "center", label: Lang.t("Middle") }, { value: "right", label: Lang.t("Right") }] },
+        { key: "colour", label: Lang.t("Coloured symbol"), type: "bool", def: false }
+    ]
+    // How all bar widgets look: "auto" follows the style (a pill in
+    // Voidline, flat in Windows and macOS).
+    readonly property var barLooks: [
+        { value: "auto", label: Lang.t("Like the style") }, { value: "pill", label: Lang.t("Pill") },
+        { value: "tinted", label: Lang.t("Coloured") }, { value: "flat", label: Lang.t("Flat") }]
+    readonly property var barGaps: [
+        { value: 4, label: Lang.t("Tight") }, { value: 8, label: Lang.t("Normal") }, { value: 14, label: Lang.t("Wide") }]
+    readonly property string barLook: barLooks.some(l => l.value === store.barLook) ? store.barLook : "auto"
+    readonly property int barGap: barGaps.some(g => g.value === store.barGap) ? store.barGap : 8
+    function setBarLook(v) { store.barLook = v }
+    function setBarGap(v) { store.barGap = v }
+
     // How every desktop card can look.
     readonly property var cardOptions: [
         { key: "look", label: Lang.t("Background"), type: "choice", def: "solid", choices: [
@@ -85,7 +110,7 @@ Singleton {
     function optionsFor(kind, saved, where) {
         const out = {}
         const k = info(kind)
-        const list = (k ? k.options : []).concat(where === "desktop" ? cardOptions : [])
+        const list = (k ? k.options : []).concat(where === "desktop" ? cardOptions : barCommon)
         for (const o of list) {
             const v = saved ? saved[o.key] : undefined
             out[o.key] = v === undefined || typeof v !== typeof o.def ? o.def : v
@@ -94,10 +119,12 @@ Singleton {
     }
     function optionsOf(kind, where) {
         const k = info(kind)
-        return (k ? k.options : []).filter(o => !o.where || o.where === where).concat(where === "desktop" ? cardOptions : [])
+        return (k ? k.options : []).filter(o => !o.where || o.where === where).concat(where === "desktop" ? cardOptions : barCommon)
     }
     function desktopOptions(entry) { return optionsFor(entry.kind, entry.options, "desktop") }
     function barOptions(kind) { return optionsFor(kind, (store.barOptions || {})[kind], "bar") }
+    // The bar widgets of one place ("left", "center", "right"), in order.
+    function inZone(zone) { return bar.filter(k => barOptions(k).zone === zone) }
 
     // ---- desktop -------------------------------------------------------------------------
     function addDesktop(kind, screenName) {
@@ -129,12 +156,15 @@ Singleton {
         store.barOptions = all
     }
     function removeBar(kind) { store.bar = bar.filter(k => k !== kind) }
-    // One place to the left (-1) or right (+1).
+    // One place to the left (-1) or right (+1) among the widgets of the
+    // same place in the bar.
     function shiftBar(kind, by) {
+        const zone = inZone(barOptions(kind).zone)
+        const at = zone.indexOf(kind), other = zone[at + by]
+        if (at < 0 || !other) return
         const list = bar.slice()
-        const i = list.indexOf(kind), j = i + by
-        if (i < 0 || j < 0 || j >= list.length) return
-        list[i] = list[j]
+        const i = list.indexOf(kind), j = list.indexOf(other)
+        list[i] = other
         list[j] = kind
         store.bar = list
     }
@@ -167,6 +197,8 @@ Singleton {
             property var desktop: []
             property list<string> bar: []
             property var barOptions: ({})
+            property string barLook: "auto"
+            property int barGap: 8
         }
     }
 }
