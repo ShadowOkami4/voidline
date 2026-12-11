@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Notifications redone.** A small header names the app (its real name
+  and logo, "Discord" rather than "discord") and how long ago it came in;
+  below it the sender's picture in a circle, a bold title and up to four
+  lines of text. Clicking the card does what the app does on a click (opens
+  the chat), so there is no lone "Open" button any more.
+- **Action center without the music player**; it is a widget now, for
+  those who want it.
+- The boot splash is now a single shape that keeps changing (cookie,
+  flower, clover, soft square) and stays at least two seconds; the login
+  screen draws its own background. Other notification daemons (dunst) are
+  blocked so they cannot take over the notifications at startup.
 - **New login screen.** At rest it shows the date and a large clock over
   the wallpaper; any key or click blurs the wallpaper and brings up your
   picture in a slowly turning cookie shape with the password field, which
