@@ -92,23 +92,98 @@ Rectangle {
         if (users.count === 0) who = -1
     }
 
-    // ---- wallpaper: sharp at rest, blurred while asking ----------------------------------
+    // ---- background: its own, not a wallpaper -----------------------------------------------
+    // Soft colour clouds drifting slowly over the dark, and big faint cookies
+    // turning in the corners. Set background= in theme.conf to use a picture.
+    readonly property bool ownBackground: !config.background || config.background.length === 0
+
+    // A soft round cloud of one colour.
+    component Cloud: Shape {
+        id: cloud
+        property color tint: root.accent
+        property real size: 800
+        property real fromX: 0
+        property real toX: 0
+        property real fromY: 0
+        property real toY: 0
+        property int period: 24000
+        width: size
+        height: size
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            strokeColor: "transparent"
+            fillGradient: RadialGradient {
+                centerX: cloud.size / 2; centerY: cloud.size / 2; centerRadius: cloud.size / 2
+                focalX: cloud.size / 2; focalY: cloud.size / 2
+                GradientStop { position: 0.0; color: Qt.rgba(cloud.tint.r, cloud.tint.g, cloud.tint.b, 0.55) }
+                GradientStop { position: 0.45; color: Qt.rgba(cloud.tint.r, cloud.tint.g, cloud.tint.b, 0.22) }
+                GradientStop { position: 1.0; color: Qt.rgba(cloud.tint.r, cloud.tint.g, cloud.tint.b, 0) }
+            }
+            PathAngleArc { centerX: cloud.size / 2; centerY: cloud.size / 2; radiusX: cloud.size / 2; radiusY: cloud.size / 2; startAngle: 0; sweepAngle: 360 }
+        }
+        SequentialAnimation on x {
+            loops: Animation.Infinite
+            NumberAnimation { from: cloud.fromX; to: cloud.toX; duration: cloud.period; easing.type: Easing.InOutSine }
+            NumberAnimation { from: cloud.toX; to: cloud.fromX; duration: cloud.period; easing.type: Easing.InOutSine }
+        }
+        SequentialAnimation on y {
+            loops: Animation.Infinite
+            NumberAnimation { from: cloud.fromY; to: cloud.toY; duration: cloud.period * 1.3; easing.type: Easing.InOutSine }
+            NumberAnimation { from: cloud.toY; to: cloud.fromY; duration: cloud.period * 1.3; easing.type: Easing.InOutSine }
+        }
+    }
+
+    Item {
+        id: scene
+        anchors.fill: parent
+        visible: false
+        readonly property real w: width
+        readonly property real h: height
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: "#15101F" }
+                GradientStop { position: 0.55; color: "#0C0A12" }
+                GradientStop { position: 1.0; color: "#060509" }
+            }
+        }
+        Cloud { tint: "#8E6BFF"; size: scene.h * 1.1; fromX: -scene.w * 0.2; toX: scene.w * 0.15; fromY: -scene.h * 0.35; toY: -scene.h * 0.1; period: 26000 }
+        Cloud { tint: "#F08CC0"; size: scene.h * 0.8; fromX: scene.w * 0.65; toX: scene.w * 0.5; fromY: -scene.h * 0.25; toY: scene.h * 0.05; period: 31000 }
+        Cloud { tint: "#4FD1DC"; size: scene.h * 0.75; fromX: scene.w * 0.55; toX: scene.w * 0.75; fromY: scene.h * 0.55; toY: scene.h * 0.4; period: 23000 }
+        Cloud { tint: "#5B43C9"; size: scene.h * 1.0; fromX: -scene.w * 0.1; toX: scene.w * 0.1; fromY: scene.h * 0.45; toY: scene.h * 0.6; period: 29000 }
+        // Big faint cookies, half out of the screen.
+        Cookie {
+            x: -scene.h * 0.25; y: scene.h * 0.55; width: scene.h * 0.8; height: width
+            lobes: 9; depth: 0.05; fill: Qt.rgba(1, 1, 1, 0.035)
+            RotationAnimation on rotation { from: 0; to: 360; duration: 180000; loops: Animation.Infinite }
+        }
+        Cookie {
+            x: scene.w - scene.h * 0.45; y: -scene.h * 0.2; width: scene.h * 0.65; height: width
+            lobes: 6; depth: 0.09; fill: Qt.rgba(1, 1, 1, 0.03)
+            RotationAnimation on rotation { from: 360; to: 0; duration: 150000; loops: Animation.Infinite }
+        }
+        Cookie {
+            x: scene.w * 0.62; y: scene.h * 0.78; width: scene.h * 0.32; height: width
+            lobes: 4; depth: 0.12; fill: Qt.rgba(1, 1, 1, 0.025)
+            RotationAnimation on rotation { from: 0; to: 360; duration: 120000; loops: Animation.Infinite }
+        }
+    }
     Image {
         id: wall
         anchors.fill: parent
-        source: config.background || ""
+        source: root.ownBackground ? "" : config.background
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         visible: false
     }
     MultiEffect {
         anchors.fill: parent
-        source: wall
+        source: root.ownBackground ? scene : wall
         blurEnabled: true
         blurMax: 64
-        blur: root.asking ? 1 : 0
+        blur: root.asking ? 1 : (root.ownBackground ? 0.35 : 0)
         saturation: root.asking ? -0.1 : 0
-        brightness: root.asking ? -0.18 : -0.04
+        brightness: root.asking ? (root.ownBackground ? -0.04 : -0.18) : -0.04
         scale: root.asking ? 1.06 : 1.0
         Behavior on blur { NumberAnimation { duration: 600; easing.type: Easing.BezierSpline; easing.bezierCurve: root.curve } }
         Behavior on brightness { NumberAnimation { duration: 600 } }
@@ -334,6 +409,14 @@ Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: 168 * root.u
                 height: 168 * root.u
+                // A soft halo of light behind the picture.
+                Cloud {
+                    tint: root.accent
+                    size: 620 * root.u
+                    fromX: (168 * root.u - size) / 2; toX: fromX
+                    fromY: (168 * root.u - size) / 2; toY: fromY
+                    opacity: 0.7
+                }
                 Cookie {
                     anchors.fill: parent
                     lobes: 9

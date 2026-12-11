@@ -119,9 +119,7 @@ if [[ ${1:-} == --sddm ]]; then
     sudo mkdir -p /usr/share/sddm/themes /etc/sddm.conf.d
     sudo rm -rf /usr/share/sddm/themes/voidline
     sudo cp -r "$here/sddm/voidline" /usr/share/sddm/themes/voidline
-    wall=${XDG_DATA_HOME:-$HOME/.local/share}/voidline/wallpapers/16x10/voidline-orbit.png
-    [[ -f $wall ]] || wall=$here/assets/wallpapers/16x10/voidline-orbit.png
-    sudo cp "$wall" /usr/share/sddm/themes/voidline/background.png
+    # It draws its own background; no wallpaper is copied in.
     printf '[Theme]\nCurrent=voidline\n' | sudo tee /etc/sddm.conf.d/voidline.conf >/dev/null
     say "Done. You see it at the next login. Remove /etc/sddm.conf.d/voidline.conf to go back."
     exit 0
