@@ -1,0 +1,16 @@
+[package]
+name = "voidline-portal"
+version = "0.4.0"
+edition = "2021"
+description = "Asks in Voidline's own dialog before an app may control the computer, then hands the session to xdg-desktop-portal-luminous"
+license = "MIT"
+
+[dependencies]
+zbus = { version = "5", default-features = false, features = ["tokio"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "time", "fs", "io-util"] }
+futures-util = { version = "0.3", default-features = false }
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true

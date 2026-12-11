@@ -123,6 +123,8 @@ Singleton {
     // The VPN the quick settings tile switched on last.
     property alias vpnLast: data.vpnLast
     property alias phoneFirewall: data.phoneFirewall
+    property alias remoteAllowed: data.remoteAllowed
+    property alias remoteImported: data.remoteImported
     property alias welcomed: data.welcomed
     // Light during the day (7:00 to 19:00), dark at night.
     property alias autoTheme: data.autoTheme
@@ -278,6 +280,8 @@ Singleton {
             property string updateToldOn: ""
             property string vpnLast: ""
             property bool phoneFirewall: false
+            property list<string> remoteAllowed: []
+            property bool remoteImported: false
             property bool welcomed: false
             property bool autoTheme: false
             property string font: ""

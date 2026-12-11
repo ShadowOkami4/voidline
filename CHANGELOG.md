@@ -37,6 +37,13 @@
   found nearby or accept their request, then battery, Ring it, Send
   clipboard, Ping and the KDE Connect app; the phone's notifications show
   as Voidline notifications. KDE Connect is started with the session.
+- **Remote control asks in Voidline's own dialog.** When KDE Connect,
+  RustDesk or another app wants to move the pointer and type, Voidline
+  asks (Allow once, Don't allow, Always allow). The new voidline-portal
+  sits in front of xdg-desktop-portal-luminous and passes everything on
+  to it once you agree; luminous's own dialog is switched off only while
+  this one asks. Apps you always allow are listed on the Phone page and
+  can be taken off; apps you already allowed in luminous keep that.
 - **Install apps** looks like a small store: a status card with the update
   button, progress and tiles for updates, firmware and the last snapshot;
   popular apps as tiles; results as cards with the app's logo.

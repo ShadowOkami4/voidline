@@ -61,15 +61,19 @@ pkgver() {
 }
 
 prepare() {
-    cd voidline/helper
+    cd voidline
     export RUSTUP_TOOLCHAIN=stable
-    cargo fetch --target "$(rustc -vV | sed -n 's/host: //p')"
+    for d in helper portal; do
+        cargo fetch --manifest-path "$d/Cargo.toml" --target "$(rustc -vV | sed -n 's/host: //p')"
+    done
 }
 
 build() {
-    cd voidline/helper
-    export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
-    cargo build --frozen --release
+    cd voidline
+    export RUSTUP_TOOLCHAIN=stable
+    for d in helper portal; do
+        CARGO_TARGET_DIR=$d/target cargo build --frozen --release --manifest-path "$d/Cargo.toml"
+    done
 }
 
 package() {
@@ -81,6 +85,11 @@ package() {
     # Tells install.sh and Settings > About that this is a package, and which.
     printf '%s\n' "$pkgver-$pkgrel" > "$share/build.txt"
     install -Dm755 helper/target/release/voidlinectl "$pkgdir/usr/bin/voidlinectl"
+    # Voidline's question before remote control, in front of luminous.
+    install -Dm755 portal/target/release/voidline-portal "$pkgdir/usr/bin/voidline-portal"
+    install -Dm644 portal/voidline.portal "$pkgdir/usr/share/xdg-desktop-portal/portals/voidline.portal"
+    printf '[D-BUS Service]\nName=org.freedesktop.impl.portal.desktop.voidline\nExec=/usr/bin/voidline-portal\n' \
+        | install -Dm644 /dev/stdin "$pkgdir/usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.voidline.service"
     printf '#!/bin/sh\n# Sets Voidline up for the user who runs it. Options as for install.sh.\nexec /usr/share/voidline/install.sh "$@"\n' > voidline-setup
     install -Dm755 voidline-setup "$pkgdir/usr/bin/voidline-setup"
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
