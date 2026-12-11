@@ -65,6 +65,35 @@ Singleton {
     }
     function clear() { for (const n of list) n.dismiss(); store.entries = [] }
 
+    // The app's desktop entry, for its proper name ("discord" -> "Discord")
+    // and its icon.
+    function entryOf(n) {
+        const id = String((n && (n.desktopEntry || n.appName)) || "").toLowerCase().replace(/\.desktop$/, "")
+        if (id.length === 0) return null
+        return DesktopEntries.applications.values.find(d => {
+            const did = String(d.id).toLowerCase()
+            return did === id || did.endsWith("." + id)
+        }) ?? null
+    }
+    function appTitle(n) {
+        const e = entryOf(n)
+        if (e && e.name) return e.name
+        const raw = String((n && n.appName) || "")
+        return raw.length > 0 ? raw.charAt(0).toUpperCase() + raw.slice(1) : ""
+    }
+    // When it came in, as the card says it: "Now", "5 min", "2 h".
+    property real now: Date.now()
+    Timer { interval: 30000; running: root.list.length > 0; repeat: true; onTriggered: root.now = Date.now() }
+    function age(n) {
+        const key = n ? liveKeys[n.id] : ""
+        const at = key ? Number(String(key).split("-")[1]) : 0
+        if (!at) return ""
+        const m = Math.floor((now - at) / 60000)
+        if (m < 1) return Lang.t("Now")
+        if (m < 60) return Lang.t("%1 min", m)
+        return Lang.t("%1 h", Math.floor(m / 60))
+    }
+
     // Earlier notifications, kept across restarts (the newest 40), as
     // { key, app, title, text, time }. `earlier` leaves out the ones still
     // shown above as live notifications.

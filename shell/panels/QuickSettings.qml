@@ -498,13 +498,6 @@ true`]
         }
 
 
-        MediaCard {
-            Layout.fillWidth: true
-            opacity: root.shown(5.6)
-            transform: Translate { y: (1 - root.shown(5.6)) * 22 }
-            visible: Media.available
-        }
-
         // Notifications
         RowLayout {
             Layout.fillWidth: true
@@ -592,7 +585,7 @@ true`]
                         anchors.right: chevron.left
                         anchors.verticalCenter: parent.verticalCenter
                         elide: Text.ElideRight
-                        text: noteRow.modelData.kind === "more" ? Lang.t("%1 more from %2", noteRow.modelData.count, noteRow.modelData.app || Lang.t("this app")) : ""
+                        text: noteRow.modelData.kind === "more" ? Lang.t("%1 more from %2", noteRow.modelData.count, Notifs.appTitle({ appName: noteRow.modelData.app }) || Lang.t("this app")) : ""
                         font.pixelSize: Theme.textLabel
                         font.weight: Font.DemiBold
                         color: Theme.inkMuted
