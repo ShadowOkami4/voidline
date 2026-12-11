@@ -188,7 +188,7 @@ settings (any MPRIS player).
 Also part of the shell: volume and brightness popups, screenshots and screen
 recording, clipboard history, a calendar on the clock, a window switcher, a
 command runner in the launcher (type `>`), a first-run welcome screen and a
-login screen theme (`./install.sh --sddm`).
+login screen theme (`./install.sh --sddm`) and boot splash (`./install.sh --plymouth`).
 
 Some features use small helper programs and stay switched off, with a note in
 Settings, until they are installed (`./install.sh --install-deps` installs all

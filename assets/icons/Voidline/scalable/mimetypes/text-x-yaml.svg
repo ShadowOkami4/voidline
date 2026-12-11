@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B29DFF"/><stop offset="1" stop-color="#9A80FF"/></linearGradient></defs>
+<path fill="#ECE6FA" d="M13 12 a7 7 0 0 1 7 -7 h18.5 l12.5 12.5 V52 a7 7 0 0 1 -7 7 H20 a7 7 0 0 1 -7 -7 Z"/>
+<path fill="#FFFFFF" opacity="0.55" d="M13 12 a7 7 0 0 1 7 -7 h18.5 v4 H20 a3 3 0 0 0 -3 3 V52 a3 3 0 0 0 1 2.2 A7 7 0 0 1 13 52 Z"/>
+<path fill="#CFC4EC" d="M38.5 5 l12.5 12.5 H44 a5.5 5.5 0 0 1 -5.5 -5.5 Z"/>
+<g transform="translate(32 27) scale(0.82)"><circle fill="none" stroke="#E0B45A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" cx="0" cy="0" r="3.2"/><path fill="none" stroke="#E0B45A" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M0 -10 V-6.5 M0 6.5 V10 M-10 0 H-6.5 M6.5 0 H10 M-7 -7 L-4.6 -4.6 M4.6 4.6 L7 7 M7 -7 L4.6 -4.6 M-4.6 4.6 L-7 7"/></g><rect fill="#E0B45A" x="9" y="40" width="37.0" height="14" rx="5"/><text x="27.5" y="50.6" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="8" letter-spacing="0.4" fill="#FFFFFF">YAML</text>
+</svg>

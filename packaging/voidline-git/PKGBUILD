@@ -80,7 +80,7 @@ package() {
     cd voidline
     local share="$pkgdir/usr/share/voidline"
     install -d "$share"
-    cp -r shell config assets sddm install.sh VERSION "$share/"
+    cp -r shell config assets sddm plymouth install.sh VERSION "$share/"
     rm -rf "$share/assets/showcase" "$share/assets/preview" "$share/assets/screenshots"
     # Tells install.sh and Settings > About that this is a package, and which.
     printf '%s\n' "$pkgver-$pkgrel" > "$share/build.txt"

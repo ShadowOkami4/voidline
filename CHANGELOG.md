@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- **New login screen.** At rest it shows the date and a large clock over
+  the wallpaper; any key or click blurs the wallpaper and brings up your
+  picture in a slowly turning cookie shape with the password field, which
+  has a show-password button and an arrow to sign in. A wrong password
+  shakes the field, Caps Lock is pointed out, other people on the computer
+  appear as small faces, and session and keyboard layout fold out as lists.
+  A minute without input goes back to rest. Install with
+  `./install.sh --sddm`.
+- **Boot splash** (Plymouth): a lilac cookie turning around a dark void
+  with a breathing cyan glow, small shapes on their orbits and a thin
+  progress bar; the disk password is asked in a matching field, one small
+  cookie per character. Install with `./install.sh --plymouth`.
+- **File icons for everything common.** Documents, spreadsheets,
+  presentations, e-books, code in many languages, archives, disk images,
+  packages, fonts, 3D models, keys and more each get a sheet with their
+  symbol and a coloured label (PDF, DOC, ZIP, PY ...). New folder icons for
+  cloud, locked, screenshots, books, backups, apps, camera and the system,
+  and devices from phone and printer to headphones, keyboard and network.
 - **Widgets** (Settings > Personalisation > Widgets): system load (processor,
   memory and heat as rings), power mode (power saver, balanced,
   performance) and your phone (battery, Ring it, Send clipboard) as cards on

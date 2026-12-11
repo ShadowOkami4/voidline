@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Voidline
+Description=A turning cookie around a dark void, with shapes on their orbits
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/voidline
+ScriptFile=/usr/share/plymouth/themes/voidline/voidline.script

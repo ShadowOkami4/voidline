@@ -1,0 +1,199 @@
+# Voidline boot splash.
+#
+# A lilac cookie turns around a dark void with a breathing cyan glow, four
+# small shapes circle it on their orbits, and a thin bar fills with the boot.
+# When the disk asks for its password, a field slides in under the cookie
+# and every typed character shows as a small cookie.
+#
+# The pictures are drawn by ../build.py twice the size they have on a 1080p
+# screen, and scaled here to the screen.
+
+Window.SetBackgroundTopColor(0.043, 0.039, 0.063);
+Window.SetBackgroundBottomColor(0.027, 0.024, 0.043);
+
+W = Window.GetWidth();
+H = Window.GetHeight();
+X0 = Window.GetX();
+Y0 = Window.GetY();
+s = H / 2160;
+if (W / 3840 < s) s = W / 3840;
+if (s < 0.3) s = 0.3;
+
+fun scaled(name) {
+    local.im = Image(name);
+    return local.im.Scale(Math.Int(local.im.GetWidth() * s), Math.Int(local.im.GetHeight() * s));
+}
+fun place(sprite, cx, cy, z) {
+    sprite.SetPosition(X0 + cx - sprite.GetImage().GetWidth() / 2, Y0 + cy - sprite.GetImage().GetHeight() / 2, z);
+}
+
+CX = W / 2;
+CY = H * 0.44;
+
+# ---- orbits and the shapes on them ----------------------------------------------------
+orbit_image = Image("orbit.png");
+radii[0] = 250; radii[1] = 360; radii[2] = 470;
+for (i = 0; i < 3; i++) {
+    d = Math.Int(radii[i] * 2 * s);
+    orbit[i] = Sprite(orbit_image.Scale(d, d));
+    orbit[i].SetOpacity(0.9 - i * 0.2);
+    place(orbit[i], CX, CY, 1);
+}
+
+dot_names[0] = "dot-pink.png";  dot_orbit[0] = 0; dot_speed[0] = 0.010;  dot_start[0] = 0.4;  dot_size[0] = 1.0;
+dot_names[1] = "dot-cyan.png";  dot_orbit[1] = 1; dot_speed[1] = -0.006; dot_start[1] = 2.2;  dot_size[1] = 0.9;
+dot_names[2] = "dot-lilac.png"; dot_orbit[2] = 2; dot_speed[2] = 0.004;  dot_start[2] = 4.1;  dot_size[2] = 1.2;
+dot_names[3] = "dot-amber.png"; dot_orbit[3] = 1; dot_speed[3] = -0.006; dot_start[3] = 5.3;  dot_size[3] = 0.7;
+for (i = 0; i < 4; i++) {
+    im = Image(dot_names[i]);
+    dsz = Math.Int(im.GetWidth() * s * dot_size[i]);
+    dot_image[i] = im.Scale(dsz, dsz);
+    dot[i] = Sprite(dot_image[i]);
+    dot_angle[i] = dot_start[i];
+}
+
+# ---- the cookie, the glow and the void -------------------------------------------------
+cookie_image = scaled("cookie.png");
+cookie = Sprite(cookie_image);
+place(cookie, CX, CY, 3);
+
+glow = Sprite(scaled("glow.png"));
+place(glow, CX, CY, 4);
+
+hole = Sprite(scaled("void.png"));
+place(hole, CX, CY, 5);
+
+# ---- word and progress -----------------------------------------------------------------
+word = Sprite(scaled("word.png"));
+word.SetOpacity(0.85);
+place(word, CX, CY + 380 * s, 3);
+
+track = Sprite(scaled("track.png"));
+place(track, CX, CY + 470 * s, 3);
+fill_image = Image("fill.png");
+fill_w = Math.Int(400 * s);
+fill_h = Math.Int(12 * s);
+fill = Sprite();
+fill.SetPosition(X0 + CX - fill_w / 2, Y0 + CY + 470 * s - fill_h / 2, 4);
+shown_progress = 0;
+wanted_progress = 0;
+
+mode = Plymouth.GetMode();
+if (mode == "shutdown" || mode == "reboot" || mode == "suspend" || mode == "resume") {
+    track.SetOpacity(0);
+}
+
+# ---- every frame --------------------------------------------------------------------------
+t = 0;
+turn = 0;
+fun refresh() {
+    global.t = t + 1;
+    global.turn = turn + 0.006;
+    cookie.SetImage(cookie_image.Rotate(turn));
+
+    # The glow breathes; the void stays still.
+    glow.SetOpacity(0.55 + 0.45 * Math.Sin(t * 0.045));
+
+    for (local.i = 0; local.i < 4; local.i++) {
+        dot_angle[local.i] = dot_angle[local.i] + dot_speed[local.i];
+        local.r = radii[dot_orbit[local.i]] * s;
+        dot[local.i].SetImage(dot_image[local.i].Rotate(-dot_angle[local.i] * 2));
+        place(dot[local.i], CX + local.r * Math.Cos(dot_angle[local.i]), CY + local.r * Math.Sin(dot_angle[local.i]), 2);
+    }
+
+    # The bar follows the boot softly instead of jumping.
+    if (mode == "boot" && shown_progress < wanted_progress) {
+        global.shown_progress = shown_progress + (wanted_progress - shown_progress) * 0.08;
+        local.w = Math.Int(fill_w * shown_progress);
+        if (local.w >= fill_h) fill.SetImage(fill_image.Scale(local.w, fill_h));
+    }
+}
+Plymouth.SetRefreshFunction(refresh);
+
+fun progress(duration, value) {
+    global.wanted_progress = value;
+}
+Plymouth.SetBootProgressFunction(progress);
+
+# ---- password and questions ----------------------------------------------------------------
+field = Sprite(scaled("field.png"));
+field.SetOpacity(0);
+place(field, CX, CY + 400 * s, 10);
+lock = Sprite(scaled("lock.png"));
+lock.SetOpacity(0);
+lock.SetPosition(X0 + CX - 420 * s + 36 * s, Y0 + CY + 400 * s - 32 * s, 11);
+prompt = Sprite();
+bullet_image = scaled("bullet.png");
+for (i = 0; i < 24; i++) {
+    bullet[i] = Sprite(bullet_image);
+    bullet[i].SetOpacity(0);
+}
+answer = Sprite();
+
+fun text(str, size) {
+    return Image.Text(str, 0.95, 0.93, 0.98, 1, "Sans Bold " + Math.Int(size * s));
+}
+fun muted(str, size) {
+    return Image.Text(str, 0.73, 0.70, 0.78, 1, "Sans " + Math.Int(size * s));
+}
+
+fun hide_entry() {
+    field.SetOpacity(0);
+    lock.SetOpacity(0);
+    prompt.SetOpacity(0);
+    answer.SetOpacity(0);
+    for (local.i = 0; local.i < 24; local.i++) bullet[local.i].SetOpacity(0);
+    word.SetOpacity(0.85);
+    track.SetOpacity(1);
+    fill.SetOpacity(1);
+}
+
+fun show_entry(label) {
+    word.SetOpacity(0);
+    track.SetOpacity(0);
+    fill.SetOpacity(0);
+    field.SetOpacity(1);
+    lock.SetOpacity(1);
+    prompt.SetImage(muted(label, 32));
+    place(prompt, CX, CY + 320 * s, 10);
+    prompt.SetOpacity(1);
+}
+
+fun password(label, count) {
+    local.what = label;
+    if (local.what == "") local.what = "Password for the disk";
+    show_entry(local.what);
+    answer.SetOpacity(0);
+    local.gap = 46 * s;
+    local.shown = count;
+    if (local.shown > 24) local.shown = 24;
+    local.first = CX - (local.shown - 1) * local.gap / 2;
+    for (local.i = 0; local.i < 24; local.i++) {
+        if (local.i < local.shown) {
+            place(bullet[local.i], local.first + local.i * local.gap, CY + 400 * s, 12);
+            bullet[local.i].SetOpacity(1);
+        } else {
+            bullet[local.i].SetOpacity(0);
+        }
+    }
+}
+Plymouth.SetDisplayPasswordFunction(password);
+
+fun question(label, typed) {
+    show_entry(label);
+    for (local.i = 0; local.i < 24; local.i++) bullet[local.i].SetOpacity(0);
+    answer.SetImage(text(typed, 38));
+    place(answer, CX, CY + 400 * s, 12);
+    answer.SetOpacity(1);
+}
+Plymouth.SetDisplayQuestionFunction(question);
+
+Plymouth.SetDisplayNormalFunction(hide_entry);
+
+# ---- messages, at the bottom ----------------------------------------------------------------
+message = Sprite();
+fun show_message(str) {
+    message.SetImage(muted(str, 28));
+    place(message, CX, H - 120 * s, 10);
+}
+Plymouth.SetMessageFunction(show_message);
