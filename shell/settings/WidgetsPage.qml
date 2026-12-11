@@ -458,6 +458,8 @@ ColumnLayout {
 
                     Rectangle {
                         id: strip
+                        // Shrunk to fit: text and shapes in their scalable form.
+                        readonly property bool sharpen: stripBox.k < 1
                         width: stripBox.full
                         height: Style.barHeight + 8
                         scale: stripBox.k

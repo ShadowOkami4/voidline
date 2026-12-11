@@ -31,6 +31,10 @@
   coloured or flat) and the spacing; per widget, show or hide its text
   (numbers, temperature, title, next event, mode name) and colour its
   symbol. The arrows move a widget within its place.
+- Large and small desktop widgets (and the bar preview in Settings) stay
+  sharp: text, symbols and shapes inside them switch to their scalable way
+  of drawing instead of being stretched. In the Voidline bar, widgets on
+  the left sit right after the clock when no window buttons show.
 - **Printers** page in Settings (Device → Printers): see your printers and
   what they are printing, set the default, print a test page, pause, remove,
   cancel jobs. Add printers by searching the network and USB or by address;

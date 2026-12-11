@@ -114,4 +114,14 @@ Singleton {
     function hueInk(i) { return tone(seed, hueShifts[i % hueShifts.length], dark ? 0.90 : 0.20, 0.65) }
 
     function alpha(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
+    // True when `item` sits inside something drawn larger than it is (an
+    // enlarged desktop widget, a shrunk preview: an ancestor with
+    // `sharpen: true`). Text, symbols and shapes then use their scalable
+    // way of drawing; the usual one is sharper at 1:1 but turns blocky
+    // when scaled. Follows the item when it is moved elsewhere.
+    function scaledUp(item) {
+        for (let p = item ? item.parent : null, i = 0; p && i < 48; p = p.parent, ++i)
+            if (p.sharpen === true) return true
+        return false
+    }
 }
