@@ -11,6 +11,16 @@
   power mode also switches with the mouse wheel. Kept in the hidden file
   `~/.config/voidline/.widgets.json`, which can be edited by hand. The system
   gauges read `/proc` only while one of them is on screen.
+- **More widgets:** clock (with seconds, date and the clocks for other
+  places), weather (now and the next days), media, agenda (your next
+  events), battery, network, sound (volume and microphone) and a timer with
+  one-click presets. Weather, media, agenda and timer also fit in the bar.
+- **Widget options:** each desktop card has a background (card,
+  see-through, none) and a size (small, normal, large), plus options of its
+  own: which gauges the system load shows, seconds on the clock, the weather
+  forecast, how far the agenda looks ahead, media hiding when nothing plays.
+  Bar widgets have their own options too. Open them with the tune button in
+  Settings > Widgets.
 - **Printers** page in Settings (Device → Printers): see your printers and
   what they are printing, set the default, print a test page, pause, remove,
   cancel jobs. Add printers by searching the network and USB or by address;

@@ -1,6 +1,7 @@
 import QtQuick
 import qs.core
 import qs.applets
+import qs.services
 import qs.widgets
 
 // The full view of a bar widget, opened by clicking it in the bar.
@@ -17,6 +18,7 @@ PanelSurface {
         y: 22
         width: root.panelWidth - 44
         kind: Shell.widgetKind
+        options: Widgets.barOptions(Shell.widgetKind)
         live: root.open
         opacity: root.shown(0)
     }

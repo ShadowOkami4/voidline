@@ -36,23 +36,31 @@ Item {
             id: card
             required property string key
             readonly property var entry: root.byId[key] ?? null
+            readonly property var opts: entry ? Widgets.desktopOptions(entry) : ({})
+            readonly property real size: Number(opts.size) || 1
+            // The size on screen (scaled from the top left corner).
+            readonly property real shownW: width * size
+            readonly property real shownH: height * size
             // Negative: from the right or bottom edge.
-            readonly property real wantX: !entry ? 0 : (entry.x < 0 ? root.width - width + entry.x : entry.x)
-            readonly property real wantY: !entry ? 0 : (entry.y < 0 ? root.height - height + entry.y : entry.y)
-            readonly property real homeX: Math.max(8, Math.min(root.width - width - 8, wantX))
-            readonly property real homeY: Math.max(root.topEdge, Math.min(root.bottomEdge - height, wantY))
+            readonly property real wantX: !entry ? 0 : (entry.x < 0 ? root.width - shownW + entry.x : entry.x)
+            readonly property real wantY: !entry ? 0 : (entry.y < 0 ? root.height - shownH + entry.y : entry.y)
+            readonly property real homeX: Math.max(8, Math.min(root.width - shownW - 8, wantX))
+            readonly property real homeY: Math.max(root.topEdge, Math.min(root.bottomEdge - shownH, wantY))
+            // Media can step aside while nothing plays.
+            readonly property bool idle: !!entry && entry.kind === "media" && opts.hide === true && !Media.available
 
-            visible: !!entry
+            visible: !!entry && !idle
             x: homeX
             y: homeY
             z: grip.drag.active ? 10 : 1
             width: view.width + 36
             height: view.height + 32
             radius: Theme.cornerXL
-            color: Theme.alpha(Theme.surfaceContainer, 0.88)
-            border.width: 1
+            color: opts.look === "bare" ? "transparent" : Theme.alpha(Theme.surfaceContainer, opts.look === "glass" ? 0.55 : 0.88)
+            border.width: opts.look === "bare" && !grip.drag.active && !grip.containsMouse ? 0 : 1
             border.color: grip.drag.active ? Theme.alpha(Theme.primary, 0.7) : Theme.alpha(Theme.outlineVariant, 0.5)
-            scale: grip.drag.active ? 1.03 : 1
+            transformOrigin: Item.TopLeft
+            scale: size * (grip.drag.active ? 1.03 : 1)
             Behavior on scale { Spring {} }
             Behavior on x { enabled: !grip.drag.active; Spring {} }
             Behavior on y { enabled: !grip.drag.active; Spring {} }
@@ -65,12 +73,13 @@ Item {
                 id: grip
                 anchors.fill: parent
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
+                hoverEnabled: true
                 drag.target: card
                 drag.threshold: 6
                 drag.minimumX: 8
-                drag.maximumX: root.width - card.width - 8
+                drag.maximumX: root.width - card.shownW - 8
                 drag.minimumY: root.topEdge
-                drag.maximumY: root.bottomEdge - card.height
+                drag.maximumY: root.bottomEdge - card.shownH
                 cursorShape: drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                 onPressed: mouse => {
                     root.touched()
@@ -95,7 +104,8 @@ Item {
                 y: 16
                 width: item ? item.implicitWidth : 0
                 kind: card.entry ? card.entry.kind : ""
-                live: root.live
+                options: card.opts
+                live: root.live && card.visible
             }
         }
     }
