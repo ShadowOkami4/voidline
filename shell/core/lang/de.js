@@ -1491,5 +1491,8 @@ var words = {
 "A click": "Ein Klick",
 "Opens the card": "Öffnet die Karte",
 "Plays or pauses": "Spielt oder pausiert",
-"Scrolling skips tracks": "Scrollen wechselt den Titel"
+"Scrolling skips tracks": "Scrollen wechselt den Titel",
+"Card style": "Kartenstil",
+"Terminal": "Terminal",
+"Vinyl": "Schallplatte"
 }
