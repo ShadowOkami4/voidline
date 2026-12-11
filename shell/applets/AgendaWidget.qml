@@ -6,12 +6,15 @@ import qs.services
 import qs.widgets
 
 // The next events from the calendar, today included.
+// Variants (options.style): "list", "sheet" (today's date as a calendar
+// sheet next to the list) and "next" (only the next event, large).
 Item {
     id: root
     property var options: ({})
+    readonly property string look: ["sheet", "next"].includes(options.style) ? options.style : "list"
 
-    implicitWidth: 300
-    implicitHeight: column.implicitHeight
+    implicitWidth: look === "sheet" ? 360 : 300
+    implicitHeight: look === "list" ? column.implicitHeight : (look === "sheet" ? sheet.implicitHeight : nextLook.implicitHeight)
 
     SystemClock { id: clock; precision: SystemClock.Minutes }
     readonly property date today: new Date(clock.date.getFullYear(), clock.date.getMonth(), clock.date.getDate())
@@ -33,6 +36,7 @@ Item {
 
     ColumnLayout {
         id: column
+        visible: root.look === "list"
         width: parent.width
         spacing: 10
 
@@ -77,6 +81,105 @@ Item {
                     Label { Layout.fillWidth: true; elide: Text.ElideRight; text: root.when(line.modelData); font.pixelSize: Theme.textLabelS; color: Theme.inkMuted }
                 }
             }
+        }
+    }
+
+    // ---- sheet: a calendar sheet and the list ----------------------------------------
+    RowLayout {
+        id: sheet
+        visible: root.look === "sheet"
+        width: parent.width
+        spacing: 16
+        Rectangle {
+            Layout.alignment: Qt.AlignTop
+            implicitWidth: 96
+            implicitHeight: 108
+            radius: Theme.cornerL
+            color: Theme.surfaceContainerHighest
+            clip: true
+            Rectangle {
+                width: parent.width
+                height: 30
+                color: Theme.primary
+                Label {
+                    anchors.centerIn: parent
+                    text: Lang.date(clock.date, "MMMM")
+                    font.pixelSize: Theme.textLabel
+                    font.weight: Font.Black
+                    color: Theme.inkOnPrimary
+                }
+            }
+            Label {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 30
+                text: clock.date.getDate()
+                font.pixelSize: 52
+                font.weight: Font.Black
+            }
+            Label {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 6
+                text: Lang.date(clock.date, "dddd")
+                font.pixelSize: Theme.textLabelS
+                color: Theme.inkMuted
+            }
+        }
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignTop
+            spacing: 8
+            Label {
+                visible: root.upcoming.length === 0
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.inkMuted
+                text: Lang.t("Nothing planned.")
+            }
+            Repeater {
+                model: root.upcoming.slice(0, 4)
+                ColumnLayout {
+                    id: item
+                    required property var modelData
+                    Layout.fillWidth: true
+                    spacing: 0
+                    Label { Layout.fillWidth: true; elide: Text.ElideRight; text: item.modelData.e.title; font.weight: Font.DemiBold }
+                    Label { Layout.fillWidth: true; elide: Text.ElideRight; text: root.when(item.modelData); font.pixelSize: Theme.textLabelS; color: item.modelData.inDays === 0 ? Theme.primary : Theme.inkMuted }
+                }
+            }
+        }
+    }
+
+    // ---- next: the next event, large --------------------------------------------------
+    ColumnLayout {
+        id: nextLook
+        visible: root.look === "next"
+        width: parent.width
+        spacing: 4
+        readonly property var first: root.upcoming.length > 0 ? root.upcoming[0] : null
+        Label {
+            text: nextLook.first ? root.when(nextLook.first) : Lang.t("Agenda")
+            font.pixelSize: Theme.textLabel
+            font.weight: Font.Black
+            color: Theme.primary
+        }
+        Label {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
+            elide: Text.ElideRight
+            text: nextLook.first ? nextLook.first.e.title : Lang.t("Nothing planned.")
+            font.pixelSize: Theme.textHeadline
+            font.weight: Font.Black
+            color: nextLook.first ? Theme.ink : Theme.inkMuted
+        }
+        Label {
+            visible: root.upcoming.length > 1
+            text: Lang.t("then %1", root.upcoming.length > 1 ? root.upcoming[1].e.title : "")
+            font.pixelSize: Theme.textLabel
+            color: Theme.inkMuted
+            elide: Text.ElideRight
+            Layout.fillWidth: true
         }
     }
 }

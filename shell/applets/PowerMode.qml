@@ -6,12 +6,15 @@ import qs.widgets
 
 // Power saver, balanced or performance: a thick track with a thumb that
 // slides between the modes (power-profiles-daemon).
+// Variants (options.style): "track", "tiles" (a tile per mode with its
+// name) and "compact" (the mode now; a click moves on).
 Item {
     id: root
     property var options: ({})
+    readonly property string look: ["tiles", "compact"].includes(options.style) ? options.style : "track"
 
-    implicitWidth: 300
-    implicitHeight: column.implicitHeight
+    implicitWidth: look === "compact" ? compact.implicitWidth : 300
+    implicitHeight: look === "track" ? column.implicitHeight : (look === "tiles" ? tiles.implicitHeight : compact.implicitHeight)
 
     // Coolest first.
     readonly property var modes: PowerProfiles.hasPerformanceProfile
@@ -26,6 +29,7 @@ Item {
 
     ColumnLayout {
         id: column
+        visible: root.look === "track"
         width: parent.width
         spacing: 12
 
@@ -88,6 +92,75 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+    function modeTone(m) { return m === PowerProfile.PowerSaver ? Theme.tertiary : (m === PowerProfile.Performance ? Theme.error : Theme.primary) }
+
+    // ---- tiles -----------------------------------------------------------------------------
+    RowLayout {
+        id: tiles
+        visible: root.look === "tiles"
+        width: parent.width
+        spacing: 8
+        Repeater {
+            model: root.modes
+            Pressable {
+                id: tile
+                required property var modelData
+                readonly property bool here: PowerProfiles.profile === modelData
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                implicitHeight: 84
+                color: here ? root.modeTone(modelData) : Theme.surfaceContainerHighest
+                tint: here ? Theme.inkOnPrimary : Theme.ink
+                restRadius: here ? Theme.cornerXL : Theme.cornerM
+                role: Accessible.RadioButton
+                checkable: true
+                selected: here
+                label: root.modeName(modelData)
+                Behavior on color { Tint {} }
+                onClicked: PowerProfiles.profile = modelData
+                Column {
+                    anchors.centerIn: parent
+                    width: parent.width - 10
+                    spacing: 4
+                    MIcon { anchors.horizontalCenter: parent.horizontalCenter; icon: root.modeIcon(tile.modelData); size: 26; filled: tile.here; color: tile.here ? Theme.inkOnPrimary : Theme.inkMuted }
+                    Label {
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        elide: Text.ElideRight
+                        text: root.modeName(tile.modelData)
+                        font.pixelSize: Theme.textLabel
+                        font.weight: Font.DemiBold
+                        color: tile.here ? Theme.inkOnPrimary : Theme.ink
+                    }
+                }
+            }
+        }
+    }
+
+    // ---- compact: the mode now; a click moves on -------------------------------------------
+    Pressable {
+        id: compact
+        visible: root.look === "compact"
+        implicitWidth: compactRow.implicitWidth + 28
+        implicitHeight: 52
+        color: root.modeTone(PowerProfiles.profile)
+        tint: Theme.inkOnPrimary
+        restRadius: Theme.cornerL
+        label: Lang.t("Power mode") + ": " + root.modeName(PowerProfiles.profile)
+        onClicked: {
+            const i = root.modes.indexOf(PowerProfiles.profile)
+            PowerProfiles.profile = root.modes[(i + 1) % root.modes.length]
+        }
+        Behavior on color { Tint {} }
+        Row {
+            id: compactRow
+            anchors.centerIn: parent
+            spacing: 10
+            MIcon { anchors.verticalCenter: parent.verticalCenter; icon: root.modeIcon(PowerProfiles.profile); filled: true; size: 24; color: Theme.inkOnPrimary }
+            Label { anchors.verticalCenter: parent.verticalCenter; text: root.modeName(PowerProfiles.profile); font.weight: Font.Black; color: Theme.inkOnPrimary }
         }
     }
 }
