@@ -42,7 +42,8 @@
   that folds out Sleep, Log out, Restart and Shut down. Round toggles turn
   from a circle into a cookie shape when on, and there are new ones: Keep
   awake (no automatic lock, screen off or sleep), Microphone and Colour
-  picker. Screenshot and screen recording share one split button; while
+  picker. The power mode is a thick slider two places wide: click or drag
+  from Power saver over Balanced to Performance. Screenshot and screen recording share one split button; while
   recording, its right half turns red and counts the time. Your phone
   (KDE Connect) shows its battery, with Send clipboard and Ring it.
 - **Calendar redesigned** in two columns: today large with the week

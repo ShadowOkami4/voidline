@@ -31,6 +31,12 @@ PanelSurface {
         const s = Math.max(0, Math.floor((now - Capture.since) / 1000))
         return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0")
     }
+    // Power modes, coolest first.
+    readonly property var modes: PowerProfiles.hasPerformanceProfile
+        ? [PowerProfile.PowerSaver, PowerProfile.Balanced, PowerProfile.Performance] : [PowerProfile.PowerSaver, PowerProfile.Balanced]
+    function modeName(m) { return m === PowerProfile.PowerSaver ? Lang.t("Power saver") : (m === PowerProfile.Performance ? Lang.t("Performance") : Lang.t("Balanced")) }
+    function modeIcon(m) { return m === PowerProfile.PowerSaver ? "energy_savings_leaf" : (m === PowerProfile.Performance ? "bolt" : "balance") }
+
     // The round toggles. `act` switches; `sub` replaces the name when it says more.
     readonly property var toggles: {
         const mode = PowerProfiles.profile
@@ -43,14 +49,13 @@ PanelSurface {
         if (Appearance.nightAvailable)
             list.push({ text: Lang.t("Night light"), icon: "nightlight", on: Config.nightLight, act: () => Config.nightLight = !Config.nightLight })
         list.push({ text: Lang.t("Keep awake"), icon: "coffee", on: Idle.awake, act: () => Idle.awake = !Idle.awake })
-        list.push({ text: Lang.t("Power mode"), sub: mode === PowerProfile.PowerSaver ? Lang.t("Power saver") : (mode === PowerProfile.Performance ? Lang.t("Performance") : Lang.t("Balanced")),
-            icon: mode === PowerProfile.PowerSaver ? "energy_savings_leaf" : (mode === PowerProfile.Performance ? "bolt" : "balance"),
-            on: mode !== PowerProfile.Balanced, act: () => PowerProfiles.profile = modes[(modes.indexOf(mode) + 1) % modes.length] })
         if (Audio.hasMic)
             list.push({ text: Lang.t("Microphone"), sub: Audio.micMuted ? Lang.t("Muted") : "", icon: Audio.micMuted ? "mic_off" : "mic", on: Audio.micMuted, act: () => Audio.toggleMic() })
+        // Two places wide: a slider from cool and quiet to fast.
+        list.push({ kind: "power", text: Lang.t("Power mode"), sub: root.modeName(mode), on: false, act: () => {} })
+        list.push({ text: Lang.t("Colour picker"), icon: "colorize", on: false, act: () => { Shell.close(); Capture.pickColour() } })
         if (Vpn.available)
             list.push({ text: "VPN", sub: Vpn.busy ? Lang.t("Connecting…") : "", icon: Vpn.active ? "vpn_lock" : "vpn_key_off", on: !!Vpn.active, act: () => Vpn.toggle() })
-        list.push({ text: Lang.t("Colour picker"), icon: "colorize", on: false, act: () => { Shell.close(); Capture.pickColour() } })
         return list
     }
     // "" is the normal view; "wifi" and "bluetooth" are the mini menus.
@@ -304,14 +309,84 @@ PanelSurface {
                     required property var modelData
                     required property int index
                     readonly property real step: 1.6 + index * 0.22
+                    readonly property bool wide: modelData.kind === "power"
                     Layout.fillWidth: true
-                    Layout.preferredWidth: 1
+                    Layout.preferredWidth: wide ? 2 : 1
+                    Layout.columnSpan: wide ? 2 : 1
                     implicitHeight: 86
                     opacity: root.shown(step)
                     transform: Translate { y: (1 - root.shown(tg.step)) * 22 }
 
+                    // Power mode: a thick track with a thumb that slides between the modes.
+                    Rectangle {
+                        id: track
+                        visible: tg.wide
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: parent.width - 10
+                        height: 60
+                        radius: 30
+                        color: Theme.surfaceContainerHighest
+                        readonly property int count: root.modes.length
+                        readonly property int at: Math.max(0, root.modes.indexOf(PowerProfiles.profile))
+                        readonly property real cell: (width - 8) / count
+                        function choose(x) { PowerProfiles.profile = root.modes[Math.max(0, Math.min(count - 1, Math.floor((x - 4) / cell)))] }
+
+                        Rectangle {
+                            id: thumb
+                            x: 4 + track.at * track.cell
+                            y: 4
+                            width: track.cell
+                            height: parent.height - 8
+                            radius: slide.pressed ? Theme.cornerL : 26
+                            color: track.at === 0 ? Theme.tertiary : (track.at === track.count - 1 && track.count > 2 ? Theme.error : Theme.primary)
+                            Behavior on x { Spring { duration: Motion.spatial; easing.bezierCurve: Motion.spatialCurve } }
+                            Behavior on radius { Spring {} }
+                            Behavior on color { Tint {} }
+                        }
+                        Row {
+                            x: 4
+                            y: 4
+                            Repeater {
+                                model: root.modes
+                                Pressable {
+                                    id: seg
+                                    required property var modelData
+                                    required property int index
+                                    readonly property bool here: track.at === index
+                                    width: track.cell
+                                    height: track.height - 8
+                                    color: "transparent"
+                                    tint: "transparent"
+                                    role: Accessible.RadioButton
+                                    checkable: true
+                                    selected: here
+                                    label: root.modeName(modelData)
+                                    onClicked: PowerProfiles.profile = modelData
+                                    MIcon {
+                                        anchors.centerIn: parent
+                                        icon: root.modeIcon(seg.modelData)
+                                        size: 24
+                                        filled: seg.here
+                                        color: seg.here ? Theme.inkOnPrimary : Theme.inkMuted
+                                        scale: seg.here ? 1.15 : 1
+                                        Behavior on scale { Spring {} }
+                                    }
+                                }
+                            }
+                        }
+                        // Drag or click anywhere on the track.
+                        MouseArea {
+                            id: slide
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onPressed: mouse => track.choose(mouse.x)
+                            onPositionChanged: mouse => { if (pressed) track.choose(mouse.x) }
+                        }
+                    }
+
                     Pressable {
                         id: knob
+                        visible: !tg.wide
                         anchors.horizontalCenter: parent.horizontalCenter
                         width: 60
                         height: 60
