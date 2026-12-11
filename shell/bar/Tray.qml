@@ -2,6 +2,7 @@ import Quickshell
 import Quickshell.Services.SystemTray
 import Quickshell.Widgets
 import QtQuick
+import QtQuick.Window
 import qs.core
 import qs.widgets
 
@@ -37,9 +38,13 @@ Row {
                 }
             }
 
+            // Loaded at the size it is shown at, also where the bar is
+            // scaled (Voidline style), so it does not come out blurred.
             IconImage {
+                readonly property real k: Style.voidline ? Style.voidScale * Screen.devicePixelRatio : Screen.devicePixelRatio
                 anchors.centerIn: parent
-                implicitSize: 18
+                implicitSize: Math.round(18 * k)
+                scale: 1 / k
                 source: item.modelData.icon
             }
         }
