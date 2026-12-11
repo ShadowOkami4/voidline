@@ -4,6 +4,7 @@
 #   ./install.sh                 install the shell and hook it into your compositor(s)
 #   ./install.sh --install-deps  also install missing packages with pacman (asks for sudo)
 #   ./install.sh --sddm          install the Voidline login screen theme (asks for sudo)
+#   ./install.sh --plymouth      install the Voidline boot splash (asks for sudo)
 #   ./install.sh --uninstall     remove Voidline and the lines it added
 #
 # It never replaces your compositor config. It copies one Voidline file next to
@@ -91,7 +92,24 @@ if [[ ${1:-} == --uninstall ]]; then
     rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/nautilus-python/extensions/voidline.py"
     for f in "$here"/assets/nautilus/scripts/*; do rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/nautilus/scripts/$(basename "$f")"; done
     [[ -f /etc/sddm.conf.d/voidline.conf ]] && warn "The login screen theme stays; remove it with: sudo rm -r /etc/sddm.conf.d/voidline.conf /usr/share/sddm/themes/voidline"
+    [[ -d /usr/share/plymouth/themes/voidline ]] && warn "The boot splash stays; pick another with: sudo plymouth-set-default-theme -R bgrt"
     say "Voidline removed. Your settings in $config/voidline and the wallpapers in ${XDG_DATA_HOME:-$HOME/.local/share}/voidline were kept."
+    exit 0
+fi
+
+if [[ ${1:-} == --plymouth ]]; then
+    command -v plymouth-set-default-theme >/dev/null || die "Plymouth is not installed (sudo pacman -S plymouth)."
+    say "Installing the boot splash (needs sudo)"
+    sudo rm -rf /usr/share/plymouth/themes/voidline
+    sudo cp -r "$here/plymouth/voidline" /usr/share/plymouth/themes/voidline
+    sudo rm -f /usr/share/plymouth/themes/voidline/*.py
+    # -R rebuilds the initramfs so the splash is there at the next boot.
+    sudo plymouth-set-default-theme -R voidline
+    if [[ -f /etc/mkinitcpio.conf ]] && ! grep -Eq '^HOOKS=.*plymouth' /etc/mkinitcpio.conf; then
+        warn "Add 'plymouth' to HOOKS in /etc/mkinitcpio.conf (after udev or systemd), then run: sudo mkinitcpio -P"
+    fi
+    grep -qw splash /proc/cmdline || warn "Add 'quiet splash' to your kernel command line, or the splash stays hidden."
+    say "Done. You see it at the next boot."
     exit 0
 fi
 
