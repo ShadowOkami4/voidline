@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Voidline style bar size**: small, normal or large (Settings > Style);
+  everything on the bar grows or shrinks with it.
 - **Hyprland window animations in styles**: Smooth, Pop, Slide, Fade,
   Bouncy, Unfold and Fast, each slow, normal or fast; "From hyprland.lua"
   keeps your own.

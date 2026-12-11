@@ -1556,5 +1556,7 @@ var words = {
 "Gestures": "Gesten",
 "Spacing and corners": "Abstände und Ecken",
 "Screen edge": "Bildschirmrand",
-"Between windows": "Zwischen Fenstern"
+"Between windows": "Zwischen Fenstern",
+"Bar size": "Größe der Leiste",
+"How tall the bar is; everything on it grows or shrinks with it.": "Wie hoch die Leiste ist; alles darauf wächst oder schrumpft mit."
 }

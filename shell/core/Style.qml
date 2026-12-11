@@ -65,7 +65,10 @@ Singleton {
     readonly property int startIconSize: ({ small: 22, normal: 26, big: 32 })[winSize]
     readonly property int taskCell: ({ small: 36, normal: 44, big: 54 })[winSize]
     readonly property int taskIconSize: ({ small: 22, normal: 28, big: 34 })[winSize]
-    readonly property int barHeight: windows ? ({ small: 42, normal: 52, big: 64 })[winSize] : (macos ? 34 : 44)
+    // Voidline: the bar in three sizes; its content is scaled along.
+    readonly property string voidSize: ["small", "normal", "big"].includes(Config.voidSize) ? Config.voidSize : "normal"
+    readonly property real voidScale: ({ small: 0.84, normal: 1, big: 1.2 })[voidSize]
+    readonly property int barHeight: windows ? ({ small: 42, normal: 52, big: 64 })[winSize] : (macos ? 34 : Math.round(44 * voidScale))
     // Windows: the taskbar can hide until the pointer reaches its edge.
     readonly property bool barAutoHide: windows && Config.winAutoHide
     // Room that bottom panels leave for a bar that keeps none for itself.

@@ -229,6 +229,24 @@ ColumnLayout {
         }
     }
 
+    // Only for the Voidline style: how big its bar is.
+    SegGroup {
+        visible: Config.style === "voidline"
+        title: Lang.t("Bar")
+        SegItem {
+            icon: "height"
+            hue: 3
+            lobes: 5
+            title: Lang.t("Bar size")
+            description: Lang.t("How tall the bar is; everything on it grows or shrinks with it.")
+            Choice {
+                value: Style.voidSize
+                options: [{ value: "small", label: Lang.t("Small") }, { value: "normal", label: Lang.t("Normal") }, { value: "big", label: Lang.t("Large") }]
+                onPicked: v => Config.voidSize = v
+            }
+        }
+    }
+
     SegGroup {
         title: Lang.t("Good to know")
         SegItem {

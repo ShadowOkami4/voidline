@@ -95,7 +95,13 @@ PanelWindow {
     // ---- Voidline: clock | launcher + workspaces | tray + status ----------
     Component {
         id: voidlineLayout
+        // Laid out at the normal size, then scaled to the size picked.
         Item {
+        Item {
+            width: parent.width / Style.voidScale
+            height: parent.height / Style.voidScale
+            scale: Style.voidScale
+            transformOrigin: Item.TopLeft
             Clock {
                 id: voidClock
                 anchors.left: parent.left
@@ -150,6 +156,7 @@ PanelWindow {
                 Tray { window: bar; anchors.verticalCenter: parent.verticalCenter }
                 Status { screen: bar.screen; anchors.verticalCenter: parent.verticalCenter }
             }
+        }
         }
     }
 
