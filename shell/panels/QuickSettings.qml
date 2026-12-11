@@ -17,7 +17,10 @@ PanelSurface {
     panelHeight: (view === "" ? column.implicitHeight : menu.implicitHeight) + 40
 
     property string armed: ""
-    property bool powerOpen: false
+    // Which row is folded out of the header: "power", "mode", "phone" or "".
+    property string fold: ""
+    // The load is only read while its row is folded out.
+    onFoldChanged: Sys.watching = open && fold === "mode"
     readonly property string person: Quickshell.env("USER") || ""
     readonly property string upText: {
         const m = Math.floor(Sys.uptime / 60)
@@ -39,9 +42,6 @@ PanelSurface {
 
     // The round toggles. `act` switches; `sub` replaces the name when it says more.
     readonly property var toggles: {
-        const mode = PowerProfiles.profile
-        const modes = PowerProfiles.hasPerformanceProfile
-            ? [PowerProfile.PowerSaver, PowerProfile.Balanced, PowerProfile.Performance] : [PowerProfile.PowerSaver, PowerProfile.Balanced]
         const list = [
             { text: Lang.t("Do not disturb"), sub: Config.doNotDisturb ? Lang.t("Quiet") : "", icon: Config.doNotDisturb ? "notifications_off" : "notifications", on: Config.doNotDisturb, act: () => Config.doNotDisturb = !Config.doNotDisturb },
             { text: Lang.t("Dark theme"), icon: Config.dark ? "dark_mode" : "light_mode", on: Config.dark, act: () => Config.dark = !Config.dark },
@@ -51,9 +51,10 @@ PanelSurface {
         list.push({ text: Lang.t("Keep awake"), icon: "coffee", on: Idle.awake, act: () => Idle.awake = !Idle.awake })
         if (Audio.hasMic)
             list.push({ text: Lang.t("Microphone"), sub: Audio.micMuted ? Lang.t("Muted") : "", icon: Audio.micMuted ? "mic_off" : "mic", on: Audio.micMuted, act: () => Audio.toggleMic() })
-        // Two places wide: a slider from cool and quiet to fast.
-        list.push({ kind: "power", text: Lang.t("Power mode"), sub: root.modeName(mode), on: false, act: () => {} })
         list.push({ text: Lang.t("Colour picker"), icon: "colorize", on: false, act: () => { Shell.close(); Capture.pickColour() } })
+        if (Access.hasReader)
+            list.push({ text: Lang.t("Screen reader"), icon: "record_voice_over", on: Config.screenReader, act: () => Access.toggleReader() })
+        list.push({ text: Lang.t("Keyboard"), icon: "keyboard", on: Config.onScreenKeyboard, act: () => Access.toggleKeyboard() })
         if (Vpn.available)
             list.push({ text: "VPN", sub: Vpn.busy ? Lang.t("Connecting…") : "", icon: Vpn.active ? "vpn_lock" : "vpn_key_off", on: !!Vpn.active, act: () => Vpn.toggle() })
         return list
@@ -61,8 +62,61 @@ PanelSurface {
     // "" is the normal view; "wifi" and "bluetooth" are the mini menus.
     property string view: ""
 
-    onOpenChanged: { armed = ""; view = ""; powerOpen = false; unfolded = []; Sys.watching = open; Vpn.watching = open; if (open && Phone.installed) Phone.refresh() }
+    onOpenChanged: { armed = ""; view = ""; fold = ""; unfolded = []; if (open) Sys.once(); Vpn.watching = open; if (open && Phone.installed) Phone.refresh() }
     Behavior on panelHeight { Spring { duration: Motion.spatial; easing.bezierCurve: Motion.spatialCurve } }
+
+    // A small chip in the header that folds out a row.
+    component Chip: Pressable {
+        id: chip
+        property string fold
+        property string icon
+        property string text
+        property string extra: ""
+        property bool warn: false
+        readonly property bool on: root.fold === fold
+        implicitWidth: chipRow.implicitWidth + 18
+        implicitHeight: 26
+        restRadius: 13
+        pressedRadius: 9
+        color: on ? Theme.secondaryContainer : Theme.surfaceContainerHighest
+        tint: Theme.inkOnSecondaryContainer
+        selected: on
+        Behavior on color { Tint {} }
+        onClicked: root.fold = on ? "" : fold
+        Row {
+            id: chipRow
+            anchors.centerIn: parent
+            spacing: 4
+            MIcon { anchors.verticalCenter: parent.verticalCenter; icon: chip.icon; size: 15; filled: chip.on; color: chip.warn ? Theme.error : (chip.on ? Theme.inkOnSecondaryContainer : Theme.inkMuted) }
+            Label { visible: chip.text.length > 0; anchors.verticalCenter: parent.verticalCenter; text: chip.text; font.pixelSize: Theme.textLabel; font.weight: Font.DemiBold; color: chip.on ? Theme.inkOnSecondaryContainer : Theme.inkMuted }
+            MIcon { visible: chip.extra.length > 0; anchors.verticalCenter: parent.verticalCenter; icon: chip.extra; size: 14; filled: true; color: chip.on ? Theme.inkOnSecondaryContainer : Theme.inkMuted }
+            MIcon { anchors.verticalCenter: parent.verticalCenter; icon: chip.on ? "expand_less" : "expand_more"; size: 14; color: chip.on ? Theme.inkOnSecondaryContainer : Theme.inkMuted }
+        }
+    }
+
+    // A pill in a folded-out row: icon over text.
+    component Pill: Pressable {
+        id: pill
+        property string icon
+        property string text
+        property bool on: false
+        Layout.fillWidth: true
+        Layout.preferredWidth: 1
+        implicitHeight: 62
+        restRadius: on ? Theme.cornerM : Theme.cornerL
+        color: on ? Theme.primary : Theme.surfaceContainerHighest
+        tint: on ? Theme.inkOnPrimary : Theme.ink
+        checkable: role === Accessible.RadioButton
+        selected: on
+        label: text
+        Behavior on color { Tint {} }
+        Column {
+            anchors.centerIn: parent
+            spacing: 3
+            MIcon { anchors.horizontalCenter: parent.horizontalCenter; icon: pill.icon; size: 20; filled: pill.on; color: pill.on ? Theme.inkOnPrimary : Theme.ink }
+            Label { anchors.horizontalCenter: parent.horizontalCenter; text: pill.text; font.pixelSize: Theme.textLabelS; font.weight: Font.DemiBold; color: pill.on ? Theme.inkOnPrimary : Theme.ink }
+        }
+    }
 
     // ---- motion -----------------------------------------------------------------------
     // Main view <-> mini menu: one slides out to the left, the other in from the right.
@@ -183,18 +237,24 @@ PanelSurface {
                                 font.pixelSize: Theme.textLabel
                                 color: Theme.inkMuted
                             }
-                            MIcon {
-                                visible: Battery.available
-                                Layout.leftMargin: root.upText.length > 0 ? 6 : 0
-                                icon: Battery.icon
-                                size: 15
-                                color: Battery.percent <= 15 && !Battery.charging ? Theme.error : Theme.inkMuted
+                            Item { implicitWidth: 2 }
+                            // Battery and power mode; folds out the modes.
+                            Chip {
+                                fold: "mode"
+                                icon: Battery.available ? Battery.icon : root.modeIcon(PowerProfiles.profile)
+                                text: Battery.available ? Battery.percent + " %" : root.modeName(PowerProfiles.profile)
+                                extra: Battery.available && PowerProfiles.profile !== PowerProfile.Balanced ? root.modeIcon(PowerProfiles.profile) : ""
+                                warn: Battery.available && Battery.percent <= 15 && !Battery.charging
+                                label: Lang.t("Power mode") + ": " + root.modeName(PowerProfiles.profile)
                             }
-                            Label {
-                                visible: Battery.available
-                                text: Battery.percent + " %"
-                                font.pixelSize: Theme.textLabel
-                                color: Theme.inkMuted
+                            // The phone, only while it is in reach.
+                            Chip {
+                                visible: Phone.installed && !!Phone.main && Phone.main.reachable
+                                fold: "phone"
+                                icon: "smartphone"
+                                text: Phone.main && Phone.main.charge >= 0 ? Phone.main.charge + " %" : ""
+                                extra: Phone.main && Phone.main.charging ? "bolt" : ""
+                                label: Phone.main ? Phone.main.name : ""
                             }
                             Item { Layout.fillWidth: true }
                         }
@@ -202,12 +262,12 @@ PanelSurface {
                     IconBtn { icon: "settings"; size: 40; tonal: true; label: Lang.t("Settings"); onClicked: Shell.openSettings() }
                     IconBtn { icon: "lock"; size: 40; tonal: true; label: Lang.t("Lock"); onClicked: Shell.lock() }
                     IconBtn {
-                        icon: root.powerOpen ? "close" : "power_settings_new"
+                        icon: root.fold === "power" ? "close" : "power_settings_new"
                         size: 40
-                        selected: root.powerOpen
+                        selected: root.fold === "power"
                         tonal: true
                         label: Lang.t("Power options")
-                        onClicked: { root.powerOpen = !root.powerOpen; root.armed = "" }
+                        onClicked: { root.fold = root.fold === "power" ? "" : "power"; root.armed = "" }
                     }
                 }
 
@@ -215,7 +275,7 @@ PanelSurface {
                 // click within three seconds does it.
                 RowLayout {
                     Layout.fillWidth: true
-                    visible: root.powerOpen
+                    visible: root.fold === "power"
                     spacing: 6
                     Repeater {
                         model: [
@@ -258,6 +318,104 @@ PanelSurface {
                         }
                     }
                 }
+
+                // Power modes, folded out from the battery chip.
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: root.fold === "mode"
+                    spacing: 6
+                    Repeater {
+                        model: root.modes
+                        Pill {
+                            required property var modelData
+                            on: PowerProfiles.profile === modelData
+                            icon: root.modeIcon(modelData)
+                            text: root.modeName(modelData)
+                            role: Accessible.RadioButton
+                            onClicked: PowerProfiles.profile = modelData
+                        }
+                    }
+                }
+
+                // Processor, memory and temperature, under the modes.
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: root.fold === "mode"
+                    spacing: 6
+                    Repeater {
+                        model: [
+                            { icon: "memory", label: "CPU", value: Math.round(Sys.cpu * 100) + " %", level: Sys.cpu, tone: Theme.primary },
+                            { icon: "memory_alt", label: Lang.t("Memory"), value: Sys.memoryGb.toFixed(1) + " GB", level: Sys.memory, tone: Theme.tertiary },
+                            { icon: "device_thermostat", label: Lang.t("Heat"), value: Sys.temperature > 0 ? Sys.temperature + " °C" : "–", level: Math.max(0, Math.min(1, (Sys.temperature - 30) / 65)), tone: Theme.secondary }
+                        ]
+                        Rectangle {
+                            id: gauge
+                            required property var modelData
+                            required property int index
+                            readonly property real step: 4.6 + index * 0.35
+                            readonly property color tone: modelData.level > 0.85 ? Theme.error : modelData.tone
+                            // Follows the reading softly; the ring also sweeps in on opening.
+                            property real level: Math.max(0, Math.min(1, modelData.level))
+                            Behavior on level { NumberAnimation { duration: Motion.spatialSlow; easing.type: Easing.OutCubic } }
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            implicitHeight: 64
+                            radius: Theme.cornerL
+                            color: Theme.surfaceContainerHighest
+                            opacity: root.shown(step)
+                            transform: Translate { y: (1 - root.shown(gauge.step)) * 22 }
+
+                            Item {
+                                id: ring
+                                x: 12
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 40
+                                height: 40
+                                Shape {
+                                    anchors.fill: parent
+                                    preferredRendererType: Shape.CurveRenderer
+                                    ShapePath {
+                                        fillColor: "transparent"
+                                        strokeColor: Theme.alpha(Theme.ink, 0.12)
+                                        strokeWidth: 4
+                                        PathAngleArc { centerX: 20; centerY: 20; radiusX: 17; radiusY: 17; startAngle: 0; sweepAngle: 360 }
+                                    }
+                                    ShapePath {
+                                        fillColor: "transparent"
+                                        strokeColor: gauge.tone
+                                        strokeWidth: 4
+                                        capStyle: ShapePath.RoundCap
+                                        PathAngleArc {
+                                            centerX: 20; centerY: 20; radiusX: 17; radiusY: 17
+                                            startAngle: -90
+                                            sweepAngle: Math.max(1, 360 * gauge.level * root.shown(gauge.step))
+                                        }
+                                    }
+                                }
+                                MIcon { anchors.centerIn: parent; icon: gauge.modelData.icon; size: 18; color: gauge.tone }
+                            }
+                            Column {
+                                anchors.left: ring.right
+                                anchors.leftMargin: 10
+                                anchors.right: parent.right
+                                anchors.rightMargin: 8
+                                anchors.verticalCenter: parent.verticalCenter
+                                Label { width: parent.width; elide: Text.ElideRight; text: gauge.modelData.value; font.weight: Font.Black; font.pixelSize: Theme.textBody }
+                                Label { width: parent.width; elide: Text.ElideRight; text: gauge.modelData.label; font.pixelSize: Theme.textLabelS; color: Theme.inkMuted }
+                            }
+                        }
+                    }
+                }
+
+                // The phone, folded out from its chip.
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: root.fold === "phone" && !!Phone.main && Phone.main.reachable
+                    spacing: 6
+                    Pill { icon: "content_paste_go"; text: Lang.t("Send clipboard"); onClicked: Phone.sendClipboard(Phone.main.id) }
+                    Pill { icon: "ring_volume"; text: Lang.t("Ring it"); onClicked: Phone.ring(Phone.main.id) }
+                    Pill { icon: "settings"; text: Lang.t("Phone"); onClicked: { Shell.close(); Shell.openSettings("phone") } }
+                }
             }
         }
 
@@ -297,8 +455,7 @@ PanelSurface {
         }
 
         // ---- round toggles: the shape turns from a circle into a cookie when on ------
-        // Four equal columns; the power slider spans two and starts and ends
-        // exactly where the round buttons above and below it do.
+        // Four equal columns, sized from the panel so every row lines up.
         GridLayout {
             id: toggleGrid
             Layout.fillWidth: true
@@ -314,83 +471,13 @@ PanelSurface {
                     required property var modelData
                     required property int index
                     readonly property real step: 1.6 + index * 0.22
-                    readonly property bool wide: modelData.kind === "power"
-                    Layout.preferredWidth: wide ? 2 * toggleGrid.cell + toggleGrid.columnSpacing : toggleGrid.cell
-                    Layout.columnSpan: wide ? 2 : 1
+                    Layout.preferredWidth: toggleGrid.cell
                     implicitHeight: toggleGrid.knobSize + 28
                     opacity: root.shown(step)
                     transform: Translate { y: (1 - root.shown(tg.step)) * 22 }
 
-                    // Power mode: a thick track with a thumb that slides between the modes.
-                    Rectangle {
-                        id: track
-                        visible: tg.wide
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        width: toggleGrid.cell + toggleGrid.columnSpacing + toggleGrid.knobSize
-                        height: toggleGrid.knobSize
-                        radius: height / 2
-                        color: Theme.surfaceContainerHighest
-                        readonly property int count: root.modes.length
-                        readonly property int at: Math.max(0, root.modes.indexOf(PowerProfiles.profile))
-                        readonly property real cell: (width - 8) / count
-                        function choose(x) { PowerProfiles.profile = root.modes[Math.max(0, Math.min(count - 1, Math.floor((x - 4) / cell)))] }
-
-                        Rectangle {
-                            id: thumb
-                            x: 4 + track.at * track.cell
-                            y: 4
-                            width: track.cell
-                            height: parent.height - 8
-                            radius: slide.pressed ? Theme.cornerL : 26
-                            color: track.at === 0 ? Theme.tertiary : (track.at === track.count - 1 && track.count > 2 ? Theme.error : Theme.primary)
-                            Behavior on x { Spring { duration: Motion.spatial; easing.bezierCurve: Motion.spatialCurve } }
-                            Behavior on radius { Spring {} }
-                            Behavior on color { Tint {} }
-                        }
-                        Row {
-                            x: 4
-                            y: 4
-                            Repeater {
-                                model: root.modes
-                                Pressable {
-                                    id: seg
-                                    required property var modelData
-                                    required property int index
-                                    readonly property bool here: track.at === index
-                                    width: track.cell
-                                    height: track.height - 8
-                                    color: "transparent"
-                                    tint: "transparent"
-                                    role: Accessible.RadioButton
-                                    checkable: true
-                                    selected: here
-                                    label: root.modeName(modelData)
-                                    onClicked: PowerProfiles.profile = modelData
-                                    MIcon {
-                                        anchors.centerIn: parent
-                                        icon: root.modeIcon(seg.modelData)
-                                        size: 24
-                                        filled: seg.here
-                                        color: seg.here ? Theme.inkOnPrimary : Theme.inkMuted
-                                        scale: seg.here ? 1.15 : 1
-                                        Behavior on scale { Spring {} }
-                                    }
-                                }
-                            }
-                        }
-                        // Drag or click anywhere on the track.
-                        MouseArea {
-                            id: slide
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onPressed: mouse => track.choose(mouse.x)
-                            onPositionChanged: mouse => { if (pressed) track.choose(mouse.x) }
-                        }
-                    }
-
                     Pressable {
                         id: knob
-                        visible: !tg.wide
                         anchors.horizontalCenter: parent.horizontalCenter
                         width: toggleGrid.knobSize
                         height: toggleGrid.knobSize
@@ -506,61 +593,6 @@ PanelSurface {
             }
         }
 
-        // ---- your phone, when KDE Connect knows one ----------------------------------
-        Rectangle {
-            id: phoneCard
-            Layout.fillWidth: true
-            visible: Phone.installed && !!Phone.main
-            implicitHeight: 64
-            radius: Theme.cornerXL
-            color: Theme.surfaceContainerHigh
-            opacity: root.shown(3.1)
-            transform: Translate { y: (1 - root.shown(3.1)) * 22 }
-            readonly property var dev: Phone.main
-            readonly property bool here: !!dev && dev.reachable
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 12
-                anchors.rightMargin: 10
-                spacing: 12
-                Item {
-                    implicitWidth: 40
-                    implicitHeight: 40
-                    Blob { anchors.fill: parent; lobes: 5; fill: phoneCard.here ? Theme.tertiaryContainer : Theme.surfaceContainerHighest }
-                    MIcon { anchors.centerIn: parent; icon: "smartphone"; size: 20; filled: true; color: Theme.inkOnTertiaryContainer }
-                }
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 0
-                    Label { Layout.fillWidth: true; text: Phone.main ? Phone.main.name : ""; font.weight: Font.Bold }
-                    Label {
-                        Layout.fillWidth: true
-                        font.pixelSize: Theme.textLabelS
-                        color: Theme.inkMuted
-                        text: !Phone.main ? "" : (!Phone.main.reachable ? Lang.t("Not nearby")
-                            : (Phone.main.charge >= 0 ? Lang.t("%1 % battery", Phone.main.charge) + (Phone.main.charging ? " · " + Lang.t("charging") : "") : Lang.t("Connected")))
-                    }
-                }
-                IconBtn {
-                    visible: !!Phone.main && Phone.main.reachable
-                    icon: "content_paste_go"
-                    size: 38
-                    tonal: true
-                    label: Lang.t("Send clipboard")
-                    onClicked: Phone.sendClipboard(Phone.main.id)
-                }
-                IconBtn {
-                    visible: !!Phone.main && Phone.main.reachable
-                    icon: "ring_volume"
-                    size: 38
-                    tonal: true
-                    label: Lang.t("Ring it")
-                    onClicked: Phone.ring(Phone.main.id)
-                }
-            }
-        }
-
         ExpSlider {
             Layout.fillWidth: true
             icon: Audio.icon
@@ -594,74 +626,6 @@ PanelSurface {
             }
         }
 
-        // Processor, memory and temperature, read only while this panel is open.
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 8
-            Repeater {
-                model: [
-                    { icon: "memory", label: "CPU", value: Math.round(Sys.cpu * 100) + " %", level: Sys.cpu, tone: Theme.primary },
-                    { icon: "memory_alt", label: Lang.t("Memory"), value: Sys.memoryGb.toFixed(1) + " GB", level: Sys.memory, tone: Theme.tertiary },
-                    { icon: "device_thermostat", label: Lang.t("Heat"), value: Sys.temperature > 0 ? Sys.temperature + " °C" : "–", level: Math.max(0, Math.min(1, (Sys.temperature - 30) / 65)), tone: Theme.secondary }
-                ]
-                Rectangle {
-                    id: gauge
-                    required property var modelData
-                    required property int index
-                    readonly property real step: 4.6 + index * 0.35
-                    readonly property color tone: modelData.level > 0.85 ? Theme.error : modelData.tone
-                    // Follows the reading softly; the ring also sweeps in on opening.
-                    property real level: Math.max(0, Math.min(1, modelData.level))
-                    Behavior on level { NumberAnimation { duration: Motion.spatialSlow; easing.type: Easing.OutCubic } }
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 1
-                    implicitHeight: 64
-                    radius: Theme.cornerL
-                    color: Theme.surfaceContainerHighest
-                    opacity: root.shown(step)
-                    transform: Translate { y: (1 - root.shown(gauge.step)) * 22 }
-
-                    Item {
-                        id: ring
-                        x: 12
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 40
-                        height: 40
-                        Shape {
-                            anchors.fill: parent
-                            preferredRendererType: Shape.CurveRenderer
-                            ShapePath {
-                                fillColor: "transparent"
-                                strokeColor: Theme.alpha(Theme.ink, 0.12)
-                                strokeWidth: 4
-                                PathAngleArc { centerX: 20; centerY: 20; radiusX: 17; radiusY: 17; startAngle: 0; sweepAngle: 360 }
-                            }
-                            ShapePath {
-                                fillColor: "transparent"
-                                strokeColor: gauge.tone
-                                strokeWidth: 4
-                                capStyle: ShapePath.RoundCap
-                                PathAngleArc {
-                                    centerX: 20; centerY: 20; radiusX: 17; radiusY: 17
-                                    startAngle: -90
-                                    sweepAngle: Math.max(1, 360 * gauge.level * root.shown(gauge.step))
-                                }
-                            }
-                        }
-                        MIcon { anchors.centerIn: parent; icon: gauge.modelData.icon; size: 18; color: gauge.tone }
-                    }
-                    Column {
-                        anchors.left: ring.right
-                        anchors.leftMargin: 10
-                        anchors.right: parent.right
-                        anchors.rightMargin: 8
-                        anchors.verticalCenter: parent.verticalCenter
-                        Label { width: parent.width; elide: Text.ElideRight; text: gauge.modelData.value; font.weight: Font.Black; font.pixelSize: Theme.textBody }
-                        Label { width: parent.width; elide: Text.ElideRight; text: gauge.modelData.label; font.pixelSize: Theme.textLabelS; color: Theme.inkMuted }
-                    }
-                }
-            }
-        }
 
         MediaCard {
             Layout.fillWidth: true

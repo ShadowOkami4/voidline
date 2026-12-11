@@ -41,6 +41,8 @@ Singleton {
             }
         }
     }
+    // One reading now, for things that only need it once (the uptime).
+    function once() { if (!read.running) read.running = true }
     Timer {
         interval: 2000
         running: root.watching

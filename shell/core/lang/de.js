@@ -1378,5 +1378,6 @@ var words = {
 "Esc cancels, Backspace switches the shortcut off.": "Esc bricht ab, Rücktaste schaltet das Kürzel aus.",
 "Click one, then press the keys you want. Keys that ": "Klick eines an und drück dann die gewünschten Tasten. Tasten, die ",
 "Back to the original keys": "Zurück zu den ursprünglichen Tasten",
-"Windows and keys": "Fenster und Tasten"
+"Windows and keys": "Fenster und Tasten",
+"Keyboard": "Tastatur"
 }
