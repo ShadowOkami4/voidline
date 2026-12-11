@@ -12,6 +12,8 @@ PanelSurface {
 
     open: Shell.panel === "tray" && !!Shell.trayItem
     anchor: Style.quickAnchor
+    // Under (or over) the icon that was clicked.
+    aimX: Shell.openedAt >= 0 ? Shell.openedAt - Style.frameWidth : -1
     panelWidth: 320
     panelHeight: column.implicitHeight + 28
 

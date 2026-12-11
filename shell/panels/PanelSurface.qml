@@ -15,8 +15,16 @@ Item {
     default property alias content: body.data
     readonly property bool showing: progress > 0.001
     readonly property bool attached: Style.attachedPanels && anchor.startsWith("top")
-    readonly property bool isRight: anchor.endsWith("right")
-    readonly property bool isLeft: anchor.endsWith("left")
+    // Where the thing that opened it sits (x in this host, -1: nowhere in
+    // particular): the panel then opens under or over it, kept on screen.
+    property real aimX: -1
+    readonly property bool aimed: aimX >= 0 && anchor !== "center"
+    readonly property real edge: attached ? 0 : Style.panelGap
+    readonly property real aimedX: Math.round(Math.max(edge, Math.min(width - panelWidth - edge, aimX - panelWidth / 2)))
+    // Pushed against an edge it counts as a left or right panel (joins
+    // the frame there).
+    readonly property bool isRight: aimed ? aimedX >= width - panelWidth - edge - 0.5 : anchor.endsWith("right")
+    readonly property bool isLeft: aimed ? aimedX <= edge + 0.5 : anchor.endsWith("left")
     readonly property bool isTop: anchor.startsWith("top")
     readonly property color fill: attached ? Style.barColor : Theme.surfaceContainerLow
     readonly property int r: Style.frameRadius
@@ -45,7 +53,8 @@ Item {
 
     // The host covers the work area, so (0, 0) is the corner just inside the
     // bar and frame.
-    readonly property real px: anchor.endsWith("center") ? (width - panelWidth) / 2
+    readonly property real px: aimed ? aimedX
+        : anchor.endsWith("center") ? (width - panelWidth) / 2
         : isLeft ? (attached ? 0 : Style.panelGap)
         : width - panelWidth - (attached ? 0 : Style.panelGap)
     readonly property real py: anchor === "center" ? height * 0.16

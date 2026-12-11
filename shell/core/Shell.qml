@@ -99,9 +99,13 @@ Singleton {
 
     // Tray icon whose menu is open.
     property var trayItem: null
-    function openTray(item, onScreen) {
+    // Where the icon or widget that opened a panel sits: x on its screen
+    // (-1: not known). Its panel opens there.
+    property real openedAt: -1
+    function openTray(item, onScreen, atX) {
         if (panel === "tray" && trayItem === item) { panel = ""; return }
         trayItem = item
+        openedAt = atX ?? -1
         screen = onScreen || here()
         panel = "tray"
     }
@@ -120,10 +124,11 @@ Singleton {
     property string widgetKind: ""
     // Opened with a right click: the panel also offers the widget settings.
     property bool widgetSettings: false
-    function openWidget(kind, onScreen, withSettings) {
+    function openWidget(kind, onScreen, withSettings, atX) {
         const extra = withSettings === true
         if (panel === "widget" && widgetKind === kind && widgetSettings === extra) { panel = ""; return }
         widgetKind = kind
+        openedAt = atX ?? -1
         widgetSettings = extra
         screen = onScreen || here()
         panel = "widget"

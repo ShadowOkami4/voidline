@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Bar widgets and tray icons open their panel right where they are (under
+  them, or over them in the Windows style), kept on the screen.
 - **Widget variants**: every widget has two or three looks now. Clock
   (classic, stacked, analog), battery (ring, bar, large number), network
   (row, tile, minimal), sound (sliders, dial, compact), timer (buttons,
