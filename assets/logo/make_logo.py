@@ -128,10 +128,17 @@ if __name__ == "__main__":
     (HERE / "voidline-logo.svg").write_text(svg(mark(), "Voidline logo"), encoding="utf-8")
     (HERE / "voidline-icon.svg").write_text(svg(tile + icon_mark, "Voidline app icon"), encoding="utf-8")
     (HERE / "voidline-logo-mono.svg").write_text(svg(mark(mono="#FFFFFF"), "Voidline logo, one colour"), encoding="utf-8")
-    # The shell is installed on its own, so it carries a copy of the two
-    # marks (the start button in the Windows and macOS styles).
-    shell = HERE.parent.parent / "shell" / "assets"
-    shell.mkdir(exist_ok=True)
-    for name in ("voidline-logo.svg", "voidline-logo-mono.svg"):
-        (shell / name).write_text((HERE / name).read_text(encoding="utf-8"), encoding="utf-8")
     print("ok")
+    # The shell is installed on its own, so it carries small copies of the two
+    # marks (the start button in the Windows and macOS styles). As pictures:
+    # Qt draws only SVG Tiny, without the masks and clip paths of the logo.
+    # Made from the PNGs here, so export those first after changing the logo.
+    try:
+        from PIL import Image
+    except ImportError:
+        print("Pillow is missing: the shell's copies in shell/assets were not updated")
+    else:
+        shell = HERE.parent.parent / "shell" / "assets"
+        shell.mkdir(exist_ok=True)
+        for name in ("voidline-logo", "voidline-logo-mono"):
+            Image.open(HERE / f"{name}.png").resize((128, 128), Image.LANCZOS).save(shell / f"{name}.png", optimize=True)
