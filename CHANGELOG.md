@@ -8,7 +8,9 @@
   ring, compact), system load (rings, bars, compact), weather (card,
   large, list), agenda (list, calendar sheet, next event), phone (row,
   card), power mode (track, tiles, compact); media keeps its four.
-- **Widgets page redesigned**: your widgets as chips on top; a click opens
+- **Widgets page redesigned**: your widgets on top in a large live picture
+  of the desktop (the real widgets, drag to move, click to edit) with the
+  bar's widgets as large buttons under it; a click opens
   an editor with a large live preview, the variants drawn live to pick
   from, the options and what to do with it; below, a live gallery of all
   widgets to add to the desktop or the bar.
