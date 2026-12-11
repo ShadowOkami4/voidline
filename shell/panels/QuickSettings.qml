@@ -297,11 +297,16 @@ PanelSurface {
         }
 
         // ---- round toggles: the shape turns from a circle into a cookie when on ------
+        // Four equal columns; the power slider spans two and starts and ends
+        // exactly where the round buttons above and below it do.
         GridLayout {
+            id: toggleGrid
             Layout.fillWidth: true
             columns: 4
             columnSpacing: 4
             rowSpacing: 10
+            readonly property real cell: Math.floor((column.width - 3 * columnSpacing) / 4)
+            readonly property int knobSize: Math.min(66, Math.floor(cell) - 18)
             Repeater {
                 model: root.toggles
                 Item {
@@ -310,10 +315,9 @@ PanelSurface {
                     required property int index
                     readonly property real step: 1.6 + index * 0.22
                     readonly property bool wide: modelData.kind === "power"
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: wide ? 2 : 1
+                    Layout.preferredWidth: wide ? 2 * toggleGrid.cell + toggleGrid.columnSpacing : toggleGrid.cell
                     Layout.columnSpan: wide ? 2 : 1
-                    implicitHeight: 86
+                    implicitHeight: toggleGrid.knobSize + 28
                     opacity: root.shown(step)
                     transform: Translate { y: (1 - root.shown(tg.step)) * 22 }
 
@@ -322,9 +326,9 @@ PanelSurface {
                         id: track
                         visible: tg.wide
                         anchors.horizontalCenter: parent.horizontalCenter
-                        width: parent.width - 10
-                        height: 60
-                        radius: 30
+                        width: toggleGrid.cell + toggleGrid.columnSpacing + toggleGrid.knobSize
+                        height: toggleGrid.knobSize
+                        radius: height / 2
                         color: Theme.surfaceContainerHighest
                         readonly property int count: root.modes.length
                         readonly property int at: Math.max(0, root.modes.indexOf(PowerProfiles.profile))
@@ -388,11 +392,11 @@ PanelSurface {
                         id: knob
                         visible: !tg.wide
                         anchors.horizontalCenter: parent.horizontalCenter
-                        width: 60
-                        height: 60
+                        width: toggleGrid.knobSize
+                        height: toggleGrid.knobSize
                         color: "transparent"
-                        restRadius: 30
-                        pressedRadius: 30
+                        restRadius: toggleGrid.knobSize / 2
+                        pressedRadius: toggleGrid.knobSize / 2
                         checkable: true
                         selected: tg.modelData.on
                         label: tg.modelData.text + ", " + (tg.modelData.sub || (tg.modelData.on ? Lang.t("On") : Lang.t("Off")))
@@ -410,7 +414,7 @@ PanelSurface {
                         MIcon {
                             anchors.centerIn: parent
                             icon: tg.modelData.icon
-                            size: 24
+                            size: 26
                             filled: tg.modelData.on
                             color: tg.modelData.on ? Theme.inkOnPrimary : Theme.ink
                         }
@@ -421,8 +425,9 @@ PanelSurface {
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         text: tg.modelData.sub || tg.modelData.text
+                        elide: Text.ElideRight
                         font.pixelSize: Theme.textLabelS
-                        font.weight: tg.modelData.on ? Font.Bold : Font.DemiBold
+                        font.weight: Font.DemiBold
                         color: tg.modelData.on ? Theme.ink : Theme.inkMuted
                     }
                 }
