@@ -8,7 +8,7 @@ import QtQuick
 Singleton {
     id: root
 
-    // "" | "launcher" | "quick" | "calendar" | "clipboard" | "switcher" | "emoji" | "tray" | "snap" | "keys" | "workspace"
+    // "" | "launcher" | "quick" | "calendar" | "clipboard" | "switcher" | "emoji" | "tray" | "snap" | "keys" | "workspace" | "widget"
     property string panel: ""
     property var screen: null
     // The output with the keyboard focus, set from the compositor (shell.qml).
@@ -114,6 +114,15 @@ Singleton {
         workspaceTarget = ws
         screen = onScreen || here()
         panel = "workspace"
+    }
+
+    // Bar widget whose full view is open ("system", "power", "phone").
+    property string widgetKind: ""
+    function openWidget(kind, onScreen) {
+        if (panel === "widget" && widgetKind === kind) { panel = ""; return }
+        widgetKind = kind
+        screen = onScreen || here()
+        panel = "widget"
     }
 
     // Window switcher: the first call opens it, further calls move on.

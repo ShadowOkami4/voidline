@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Widgets** (Settings > Personalisation > Widgets): system load (processor,
+  memory and heat as rings), power mode (power saver, balanced,
+  performance) and your phone (battery, Ring it, Send clipboard) as cards on
+  the desktop and as small widgets in the bar, in all three styles. Drag a
+  card on the desktop or on the little screen map in Settings to move it;
+  right click it to remove it. A bar widget opens the full one on click; the
+  power mode also switches with the mouse wheel. Kept in the hidden file
+  `~/.config/voidline/.widgets.json`, which can be edited by hand. The system
+  gauges read `/proc` only while one of them is on screen.
 - **Printers** page in Settings (Device → Printers): see your printers and
   what they are printing, set the default, print a test page, pause, remove,
   cancel jobs. Add printers by searching the network and USB or by address;

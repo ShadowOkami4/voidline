@@ -6,11 +6,13 @@ import QtQuick
 import qs.core
 
 // Processor, memory and temperature at a glance. Reads /proc only while
-// something is showing the numbers (set `watching`), every two seconds.
+// something is showing the numbers, every two seconds: `watching` for one
+// user, or count up `users` for each of several (the widgets).
 Singleton {
     id: root
 
     property bool watching: false
+    property int users: 0
     property real cpu: 0            // 0..1
     property real memory: 0         // 0..1
     property real memoryGb: 0
@@ -45,7 +47,7 @@ Singleton {
     function once() { if (!read.running) read.running = true }
     Timer {
         interval: 2000
-        running: root.watching
+        running: root.watching || root.users > 0
         repeat: true
         triggeredOnStart: true
         onTriggered: read.running = true
