@@ -331,10 +331,20 @@ Singleton {
             property JsonObject desktop: JsonObject {
                 // false: Voidline writes nothing and your own config decides.
                 property bool managed: true
+                // Space around the screen edge; between windows (-1: the same).
                 property int gaps: 10
+                property int windowGaps: -1
                 property int border: 2
                 property int rounding: 14
                 property bool themedBorders: true
+                // Border colours: "theme", "custom" (the colours below) or
+                // "wm" (the window manager's own); "": from themedBorders.
+                property string borderColours: ""
+                // The focused window's border: one colour, or two or three
+                // as a gradient at borderAngle degrees.
+                property list<string> borderActive: ["#8e6bff", "#4fd6e8"]
+                property string borderInactive: "#3a3a46"
+                property int borderAngle: 45
                 property bool animations: true
                 property string kbLayout: ""
                 property bool naturalScroll: true
@@ -344,6 +354,10 @@ Singleton {
             }
             property JsonObject hyprland: JsonObject {
                 property string layout: "dwindle"
+                // Window animations: "own" (from your hyprland.lua) or one of
+                // WmConfig.animStyles; animSpeed: "slow", "normal", "fast".
+                property string animStyle: "own"
+                property string animSpeed: "normal"
                 property bool blur: true
                 property bool shadows: true
                 property bool dimInactive: false

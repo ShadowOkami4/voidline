@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Hyprland window animations in styles**: Smooth, Pop, Slide, Fade,
+  Bouncy, Unfold and Fast, each slow, normal or fast; "From hyprland.lua"
+  keeps your own.
+- **Hyprland gaps apart**: the gap to the screen edge and the gap between
+  windows are set on their own.
+- **Hyprland border colours**: the theme's, your own (a colour picker; two
+  or three colours make a gradient at an angle you pick, plus a colour for
+  unfocused windows), or the ones from hyprland.lua.
 - **Windows style taskbar options** (Settings > Style): hide the taskbar
   automatically (it comes up when the pointer reaches the bottom edge and
   stays up while a panel from it is open), buttons in the middle or on

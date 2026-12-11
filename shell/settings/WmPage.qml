@@ -16,6 +16,8 @@ ColumnLayout {
     readonly property string wmName: hypr ? "Hyprland" : (niri ? "Niri" : "")
     readonly property var d: Config.desktop
     readonly property bool live: d.managed
+    readonly property string borderMode: WmConfig.borderMode
+    readonly property var activeList: WmConfig.borderList.map(c => "#" + c)
 
     Label {
         Layout.fillWidth: true
@@ -89,6 +91,7 @@ ColumnLayout {
             // The preview is a small desktop, about half size.
             readonly property real k: 0.6
             readonly property real gap: Math.max(0, page.d.gaps * k)
+            readonly property real inner: page.hypr && page.d.windowGaps >= 0 ? page.d.windowGaps * k : gap
             readonly property real line: page.d.border > 0 ? Math.max(1, page.d.border * k) : 0
             readonly property real round: page.d.rounding * k
             readonly property real barH: 22   // a sliver of bar
@@ -119,15 +122,16 @@ ColumnLayout {
                     required property var modelData
                     readonly property real areaW: preview.width - 2 * preview.gap
                     readonly property real areaH: preview.height - preview.barH - 2 * preview.gap
-                    x: preview.gap + modelData.x * areaW + (modelData.x > 0 ? preview.gap / 2 : 0)
-                    y: preview.barH + preview.gap + modelData.y * areaH + (modelData.y > 0 ? preview.gap / 2 : 0)
-                    width: modelData.w * areaW - (modelData.x > 0 || modelData.w < 1 ? preview.gap / 2 : 0)
-                    height: modelData.h * areaH - (modelData.h < 1 ? preview.gap / 2 : 0)
+                    x: preview.gap + modelData.x * areaW + (modelData.x > 0 ? preview.inner / 2 : 0)
+                    y: preview.barH + preview.gap + modelData.y * areaH + (modelData.y > 0 ? preview.inner / 2 : 0)
+                    width: modelData.w * areaW - (modelData.x > 0 || modelData.w < 1 ? preview.inner / 2 : 0)
+                    height: modelData.h * areaH - (modelData.h < 1 ? preview.inner / 2 : 0)
                     radius: Math.min(preview.round, height / 2)
                     color: Theme.surfaceContainerHigh
                     border.width: preview.line
-                    border.color: modelData.focused ? (page.d.themedBorders ? Theme.primary : "#d0d0d0")
-                        : (page.d.themedBorders ? Theme.outlineVariant : "#595959")
+                    border.color: modelData.focused
+                        ? (page.borderMode === "theme" ? Theme.primary : (page.borderMode === "custom" ? (page.activeList[0] ?? "#d0d0d0") : "#d0d0d0"))
+                        : (page.borderMode === "theme" ? Theme.outlineVariant : (page.borderMode === "custom" ? page.d.borderInactive : "#595959"))
                     opacity: modelData.focused || !(page.hypr && Config.hyprland.dimInactive) ? 1 : 0.8
                     Behavior on x { Spring {} }
                     Behavior on y { Spring {} }
@@ -168,11 +172,22 @@ ColumnLayout {
                 icon: "space_dashboard"
                 hue: 0
                 lobes: 4
-                title: Lang.t("Gaps")
-                description: Lang.t("Space between windows and around the screen edge.")
+                title: page.hypr ? Lang.t("Screen gap") : Lang.t("Gaps")
+                description: page.hypr ? Lang.t("Space between the windows and the screen edge.") : Lang.t("Space between windows and around the screen edge.")
                 from: 0; to: 40; step: 1; suffix: " px"
                 value: page.d.gaps
                 onChanged: v => page.d.gaps = v
+            }
+            SliderItem {
+                visible: page.hypr
+                icon: "view_column_2"
+                hue: 5
+                lobes: 6
+                title: Lang.t("Window gap")
+                description: Lang.t("Space between two windows side by side.")
+                from: 0; to: 40; step: 2; suffix: " px"
+                value: page.d.windowGaps >= 0 ? page.d.windowGaps : page.d.gaps
+                onChanged: v => page.d.windowGaps = v
             }
             SliderItem {
                 icon: "border_style"
@@ -194,6 +209,7 @@ ColumnLayout {
                 onChanged: v => page.d.rounding = v
             }
             SegItem {
+                visible: !page.hypr
                 icon: "format_color_fill"
                 hue: 3
                 lobes: 5
@@ -202,12 +218,59 @@ ColumnLayout {
                 Toggle { checked: page.d.themedBorders; onToggled: v => page.d.themedBorders = v }
             }
             SegItem {
+                visible: page.hypr
+                icon: "format_color_fill"
+                hue: 3
+                lobes: 5
+                title: Lang.t("Border colours")
+                description: page.borderMode === "theme" ? Lang.t("The accent colour for the focused window.")
+                    : (page.borderMode === "custom" ? Lang.t("Your own colours; two or three make a gradient.") : Lang.t("The colours from your hyprland.lua."))
+                Choice {
+                    segmentWidth: 96
+                    value: page.borderMode
+                    options: [{ value: "theme", label: Lang.t("Theme") }, { value: "custom", label: Lang.t("Own") }, { value: "wm", label: "Hyprland" }]
+                    onPicked: v => { page.d.borderColours = v; page.d.themedBorders = v === "theme" }
+                }
+                extra: BorderColours {
+                    visible: page.borderMode === "custom"
+                    Layout.fillWidth: true
+                }
+            }
+            SegItem {
                 icon: "animation"
                 hue: 4
                 lobes: 8
                 title: Lang.t("Window animations")
                 description: page.niri ? Lang.t("Switching this on only works if your config.kdl does not turn animations off.") : ""
                 Toggle { checked: page.d.animations; onToggled: v => page.d.animations = v }
+                extra: RowLayout {
+                    visible: page.hypr && page.d.animations
+                    Layout.fillWidth: true
+                    spacing: 12
+                    Dropdown {
+                        Layout.preferredWidth: 220
+                        value: Config.hyprland.animStyle
+                        options: [
+                            { value: "own", label: Lang.t("From hyprland.lua") },
+                            { value: "smooth", label: Lang.t("Smooth") },
+                            { value: "pop", label: Lang.t("Pop") },
+                            { value: "slide", label: Lang.t("Slide") },
+                            { value: "fade", label: Lang.t("Fade") },
+                            { value: "bouncy", label: Lang.t("Bouncy") },
+                            { value: "unfold", label: Lang.t("Unfold") },
+                            { value: "fast", label: Lang.t("Fast") }
+                        ]
+                        onPicked: v => Config.hyprland.animStyle = v
+                    }
+                    Item { Layout.fillWidth: true }
+                    Choice {
+                        visible: Config.hyprland.animStyle !== "own"
+                        segmentWidth: 84
+                        value: Config.hyprland.animSpeed
+                        options: [{ value: "slow", label: Lang.t("Slow") }, { value: "normal", label: Lang.t("Normal") }, { value: "fast", label: Lang.t("Fast") }]
+                        onPicked: v => Config.hyprland.animSpeed = v
+                    }
+                }
             }
         }
 
