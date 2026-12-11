@@ -19,7 +19,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Normal
     exclusiveZone: 0
     color: "transparent"
-    visible: wanted || launcher.showing || quick.showing || calendar.showing || clipboard.showing || switcher.showing || emoji.showing || tray.showing || snap.showing || keys.showing || spaces.showing
+    visible: wanted || launcher.showing || quick.showing || calendar.showing || clipboard.showing || switcher.showing || emoji.showing || tray.showing || snap.showing || keys.showing || spaces.showing || widget.showing
     WlrLayershell.namespace: "voidline-panel"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: wanted ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
@@ -43,6 +43,7 @@ PanelWindow {
         TrayMenu { id: tray; open: host.mine && Shell.panel === "tray" && !!Shell.trayItem }
         SnapPanel { id: snap; open: host.mine && Shell.panel === "snap" }
         WorkspaceMenu { id: spaces; open: host.mine && Shell.panel === "workspace" && !!Shell.workspaceTarget }
+        WidgetPanel { id: widget; open: host.mine && Shell.panel === "widget" && Shell.widgetKind !== "" }
         KeysPanel { id: keys; open: host.mine && Shell.panel === "keys" }
         EmojiPanel { id: emoji; open: host.mine && Shell.panel === "emoji" }
     }

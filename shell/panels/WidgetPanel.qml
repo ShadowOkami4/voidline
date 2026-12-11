@@ -1,0 +1,43 @@
+import QtQuick
+import qs.core
+import qs.applets
+import qs.widgets
+
+// The full view of a bar widget, opened by clicking it in the bar.
+PanelSurface {
+    id: root
+
+    anchor: Style.quickAnchor
+    panelWidth: 380
+    panelHeight: view.height + 64 + 24
+
+    WidgetView {
+        id: view
+        x: 22
+        y: 22
+        width: root.panelWidth - 44
+        kind: Shell.widgetKind
+        live: root.open
+        opacity: root.shown(0)
+    }
+
+    // Down to where the widgets are set up.
+    Pressable {
+        x: 14
+        y: view.y + view.height + 12
+        width: root.panelWidth - 28
+        height: 42
+        restRadius: Theme.cornerM
+        pressedRadius: Theme.cornerS
+        label: Lang.t("Widget settings")
+        opacity: root.shown(1)
+        onClicked: Shell.openSettings("widgets")
+        Row {
+            x: 10
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 12
+            MIcon { anchors.verticalCenter: parent.verticalCenter; icon: "widgets"; size: 20; color: Theme.inkMuted }
+            Label { anchors.verticalCenter: parent.verticalCenter; text: Lang.t("Widget settings"); color: Theme.inkMuted }
+        }
+    }
+}

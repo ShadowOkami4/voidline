@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.core
 import qs.compositor
+import qs.applets
 import qs.widgets
 
 // One bar window per screen. The arrangement inside depends on the style.
@@ -105,6 +106,7 @@ PanelWindow {
                     label: Lang.t("On-screen keyboard")
                     onClicked: Config.onScreenKeyboard = !Config.onScreenKeyboard
                 }
+                BarWidgets { screen: bar.screen; anchors.verticalCenter: parent.verticalCenter }
                 Tray { window: bar; anchors.verticalCenter: parent.verticalCenter }
                 Status { screen: bar.screen; anchors.verticalCenter: parent.verticalCenter }
             }
@@ -144,6 +146,7 @@ PanelWindow {
                     label: Lang.t("On-screen keyboard")
                     onClicked: Config.onScreenKeyboard = !Config.onScreenKeyboard
                 }
+                BarWidgets { screen: bar.screen; contained: false; anchors.verticalCenter: parent.verticalCenter }
                 Tray { window: bar; anchors.verticalCenter: parent.verticalCenter }
                 Status { screen: bar.screen; contained: false; anchors.verticalCenter: parent.verticalCenter }
                 Clock { layout: "stacked"; anchors.verticalCenter: parent.verticalCenter }
@@ -200,6 +203,7 @@ PanelWindow {
                     label: Lang.t("On-screen keyboard")
                     onClicked: Config.onScreenKeyboard = !Config.onScreenKeyboard
                 }
+                BarWidgets { screen: bar.screen; contained: false; chipHeight: 26; anchors.verticalCenter: parent.verticalCenter }
                 Tray { window: bar; anchors.verticalCenter: parent.verticalCenter }
                 Status { screen: bar.screen; contained: false; implicitHeight: 26; anchors.verticalCenter: parent.verticalCenter }
                 Clock { layout: "inline"; anchors.verticalCenter: parent.verticalCenter }

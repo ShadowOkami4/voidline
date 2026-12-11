@@ -4,6 +4,7 @@ import QtQuick
 import Qt.labs.folderlistmodel
 import qs.core
 import qs.compositor
+import qs.applets
 import qs.services
 import qs.widgets
 
@@ -22,6 +23,9 @@ Item {
     // Icons only on the main screen (Settings > Display), like Windows and
     // macOS; the right-click menu works on every screen.
     property bool main: true
+    // For the widgets: which screen this is, and whether windows hide it.
+    property string screenName: ""
+    property bool covered: false
     readonly property string icons: (Quickshell.env("XDG_DATA_HOME") || (Quickshell.env("HOME") + "/.local/share")) + "/icons/Voidline/scalable/"
     readonly property string statePath: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/voidline/desktop.json"
 
@@ -137,6 +141,7 @@ Item {
         onPressed: mouse => {
             root.selected = ""
             root.menuFile = null
+            widgets.closeMenu()
             if (mouse.button === Qt.RightButton) {
                 menu.x = Math.min(mouse.x, root.width - menu.width - 12)
                 menu.y = Math.min(mouse.y, root.height - menu.height - 12)
@@ -267,6 +272,16 @@ Item {
                 }
             }
         }
+    }
+
+    // Widgets (Settings > Widgets), above the icons and below the menu.
+    DesktopWidgets {
+        id: widgets
+        z: 20
+        screenName: root.screenName
+        main: root.main
+        live: !root.covered
+        onTouched: { root.selected = ""; menu.visible = false }
     }
 
     // ---- right-click menu ----------------------------------------------------------------

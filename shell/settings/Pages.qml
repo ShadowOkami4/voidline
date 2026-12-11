@@ -18,6 +18,7 @@ Singleton {
         { id: "colours", icon: "palette", lobes: 4, label: Lang.t("Wallpaper & colours"), hint: Lang.t("Theme, accent, wallpaper"), words: Lang.t("wallpaper colour color accent dark light theme palette"), view: "ColoursPage.qml" },
         { id: "style", icon: "dashboard_customize", lobes: 8, label: Lang.t("Style"), hint: "Voidline, Windows, macOS", words: Lang.t("style layout taskbar dock bar windows macos voidline"), view: "StylePage.qml" },
         { id: "interface",icon: "tune", lobes: 5, label: Lang.t("Interface"), hint: Lang.t("Size, bar, motion"), words: Lang.t("interface size scale workspaces motion animation bar"), view: "InterfacePage.qml" },
+        { id: "widgets", icon: "widgets", lobes: 8, label: Lang.t("Widgets"), hint: Lang.t("Desktop and bar"), words: Lang.t("widgets widget desktop bar system load cpu memory temperature heat power mode phone gadgets"), view: "WidgetsPage.qml" },
         { id: "menu", icon: "list_alt", lobes: 4, label: Lang.t("Start menu"), hint: Lang.t("Rename, hide, change icons"), words: Lang.t("start menu app menu launcher entries entry apps rename hide show icon command desktop file edit add new shortcut"), view: "MenuPage.qml" },
         { id: "appslook", icon: "format_paint", lobes: 8, label: Lang.t("Apps & startup"), hint: Lang.t("App theme, icons, pointer"), words: Lang.t("apps theme gtk qt dark light icons icon theme cursor pointer mouse night light warm autostart startup start login"), view: "AppsLookPage.qml" },
         { section: Lang.t("Devices") },
