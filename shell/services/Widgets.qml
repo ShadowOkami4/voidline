@@ -57,6 +57,9 @@ Singleton {
             ] },
         { kind: "media", icon: "music_note", lobes: 5, label: Lang.t("Media"), hint: Lang.t("What is playing, with its buttons"), w: 400, h: 150, bar: true,
             options: [
+                { key: "style", label: Lang.t("Card style"), type: "choice", def: "card", choices: [
+                    { value: "card", label: Lang.t("Card") }, { value: "wide", label: Lang.t("Long") },
+                    { value: "vinyl", label: Lang.t("Vinyl") }, { value: "terminal", label: Lang.t("Terminal") }] },
                 { key: "look", label: Lang.t("Look"), type: "choice", def: "title", where: "bar", choices: [
                     { value: "icon", label: Lang.t("Symbol") }, { value: "title", label: Lang.t("Title") },
                     { value: "cover", label: Lang.t("Cover") }, { value: "player", label: Lang.t("Player") }] },

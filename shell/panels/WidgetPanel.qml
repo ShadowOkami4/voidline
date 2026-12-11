@@ -9,7 +9,8 @@ PanelSurface {
     id: root
 
     anchor: Style.quickAnchor
-    panelWidth: 380
+    // As wide as the widget wants (the long media card), at least 380.
+    panelWidth: Math.max(380, (view.item ? view.item.implicitWidth : 0) + 44)
     panelHeight: view.height + 64 + 24
 
     WidgetView {

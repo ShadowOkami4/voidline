@@ -8,6 +8,10 @@
   fit, a thin progress line, a click that plays or pauses instead of
   opening the card (right click still opens it), scrolling to skip tracks,
   and hiding it while nothing plays.
+- **Media card styles**, for the bar's popup and the desktop alike: the
+  card as before, a long one with a big cover, a vinyl record that turns
+  while the music plays, and a terminal with a prompt and a progress bar
+  made of blocks. In the new ones the progress bar seeks on a click.
 - **Notifications redone.** A small header names the app (its real name
   and logo, "Discord" rather than "discord") and how long ago it came in;
   below it the sender's picture in a circle, a bold title and up to four
