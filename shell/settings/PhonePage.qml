@@ -191,6 +191,26 @@ ColumnLayout {
         }
     }
 
+    // ---- apps allowed to control this computer ---------------------------------------------
+    SegGroup {
+        visible: Config.remoteAllowed.length > 0
+        title: Lang.t("Always allowed to control this computer")
+        Repeater {
+            model: Config.remoteAllowed
+            SegItem {
+                required property string modelData
+                required property int index
+                appIcon: RemoteAccess.iconOf(modelData)
+                icon: appIcon.length > 0 ? "" : "settings_remote"
+                hue: index + 2
+                lobes: [4, 8, 0, 5][index % 4]
+                title: RemoteAccess.nameOf(modelData)
+                description: modelData + "  ·  " + Lang.t("Asks again after you take it off.")
+                Btn { text: Lang.t("Take off"); onClicked: RemoteAccess.forget(modelData) }
+            }
+        }
+    }
+
     // A text button: tonal, filled or danger.
     component Btn: Pressable {
         id: btn

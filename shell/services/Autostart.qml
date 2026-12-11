@@ -15,6 +15,9 @@ Singleton {
     readonly property string dir: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/autostart"
     // [{ file, name, icon, exec }]
     property var entries: []
+    // Starts the remote-control question with the shell (voidline-portal
+    // asks it over IPC, so it must be there before any app asks).
+    readonly property bool remoteReady: RemoteAccess.queue !== undefined
 
     function refresh() { scan.running = true }
     function remove(file) {

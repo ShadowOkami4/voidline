@@ -79,8 +79,14 @@ if [[ ${1:-} == --uninstall ]]; then
         systemctl --user try-restart xdg-desktop-portal.service >/dev/null 2>&1 || true
         say "Removed $portals"
     fi
+    # luminous asks on its own again once Voidline's portal is gone.
     luminous=$config/xdg-desktop-portal-luminous/config.toml
-    [[ $(cat "$luminous" 2>/dev/null) == 'color_scheme = "dark"' ]] && rm -f "$luminous"
+    if [[ -f $luminous ]] && [[ $(grep -cv '^#\|^color_scheme = "dark"$\|^remote_permission_check' "$luminous") -eq 0 ]]; then
+        rm -f "$luminous"
+        systemctl --user try-restart xdg-desktop-portal-luminous.service >/dev/null 2>&1 || true
+    fi
+    data=${XDG_DATA_HOME:-$HOME/.local/share}
+    rm -f "$HOME/.local/bin/voidline-portal" "$data/xdg-desktop-portal/portals/voidline.portal" "$data/dbus-1/services/org.freedesktop.impl.portal.desktop.voidline.service"
     # The Files (Nautilus) right-click entries.
     rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/nautilus-python/extensions/voidline.py"
     for f in "$here"/assets/nautilus/scripts/*; do rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/nautilus/scripts/$(basename "$f")"; done
@@ -201,6 +207,31 @@ Icon=voidline-settings
 Categories=Settings;
 EOF
 
+# --- remote control: Voidline's own question --------------------------------------
+# voidline-portal stands in front of xdg-desktop-portal-luminous and asks in
+# Voidline's dialog before an app (KDE Connect, RustDesk) may control the
+# computer. Needs luminous; the package ships it in /usr.
+portal_bin=""
+if [[ -f /usr/share/xdg-desktop-portal/portals/luminous.portal ]]; then
+    if [[ -f $here/build.txt ]]; then
+        [[ -x /usr/bin/voidline-portal ]] && portal_bin=/usr/bin/voidline-portal
+    elif command -v cargo >/dev/null; then
+        say "Building voidline-portal (Voidline's question before remote control)"
+        if cargo build --release --manifest-path "$here/portal/Cargo.toml" --quiet; then
+            install -Dm755 "$here/portal/target/release/voidline-portal" "$HOME/.local/bin/voidline-portal"
+            data=${XDG_DATA_HOME:-$HOME/.local/share}
+            install -Dm644 "$here/portal/voidline.portal" "$data/xdg-desktop-portal/portals/voidline.portal"
+            mkdir -p "$data/dbus-1/services"
+            printf '[D-BUS Service]\nName=org.freedesktop.impl.portal.desktop.voidline\nExec=%s\n' "$HOME/.local/bin/voidline-portal" \
+                > "$data/dbus-1/services/org.freedesktop.impl.portal.desktop.voidline.service"
+            busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ReloadConfig >/dev/null 2>&1 || true
+            portal_bin=$HOME/.local/bin/voidline-portal
+        else
+            warn "voidline-portal did not build; remote control keeps luminous's own question."
+        fi
+    fi
+fi
+
 # --- compositors --------------------------------------------------------------
 found=0
 if command -v Hyprland >/dev/null || command -v hyprland >/dev/null; then
@@ -222,18 +253,29 @@ if command -v Hyprland >/dev/null || command -v hyprland >/dev/null; then
         # Remote control (RustDesk and others) needs a RemoteDesktop portal,
         # which the Hyprland one does not have. With luminous installed, it
         # takes screen sharing and remote control; a choice you made is kept.
+        # With voidline-portal, the calls go through it first (Voidline asks),
+        # then on to luminous. A file Voidline wrote earlier is brought up to
+        # date; one you wrote yourself is left alone.
         portals=$config/xdg-desktop-portal/hyprland-portals.conf
-        if [[ -f /usr/share/xdg-desktop-portal/portals/luminous.portal && ! -f $portals ]]; then
+        if [[ -f /usr/share/xdg-desktop-portal/portals/luminous.portal ]] && { [[ ! -f $portals ]] || head -n1 "$portals" | grep -q '^# Added by Voidline'; }; then
+            impl=luminous; [[ -n $portal_bin ]] && impl=voidline
             mkdir -p "$(dirname "$portals")"
-            printf '# Added by Voidline: remote control (RustDesk) through luminous.\n[preferred]\ndefault=hyprland;gtk\norg.freedesktop.impl.portal.ScreenCast=luminous\norg.freedesktop.impl.portal.RemoteDesktop=luminous\norg.freedesktop.impl.portal.Clipboard=luminous\n' > "$portals"
+            printf '# Added by Voidline: remote control (RustDesk, KDE Connect) through %s.\n[preferred]\ndefault=hyprland;gtk\norg.freedesktop.impl.portal.ScreenCast=%s\norg.freedesktop.impl.portal.RemoteDesktop=%s\norg.freedesktop.impl.portal.Clipboard=%s\n' \
+                "$([[ $impl == voidline ]] && echo "Voidline's question, then luminous" || echo luminous)" "$impl" "$impl" "$impl" > "$portals"
             systemctl --user try-restart xdg-desktop-portal.service >/dev/null 2>&1 || true
-            say "Remote control now works through xdg-desktop-portal-luminous ($portals)"
+            say "Remote control goes through $impl ($portals)"
         fi
-        # Its dialogs dark, like the rest of Voidline.
+        # luminous's dialogs dark, like the rest of Voidline. Its own remote
+        # question is switched off only while Voidline's portal asks instead.
         luminous=$config/xdg-desktop-portal-luminous/config.toml
-        if [[ -f /usr/share/xdg-desktop-portal/portals/luminous.portal && ! -f $luminous ]]; then
+        if [[ -f /usr/share/xdg-desktop-portal/portals/luminous.portal ]] && { [[ ! -f $luminous ]] || { grep -q '^color_scheme = "dark"$' "$luminous" && [[ $(grep -cv '^#\|^color_scheme = "dark"$\|^remote_permission_check' "$luminous") -eq 0 ]]; }; }; then
             mkdir -p "$(dirname "$luminous")"
-            echo 'color_scheme = "dark"' > "$luminous"
+            if [[ -n $portal_bin && $(grep -c '=voidline$' "$portals" 2>/dev/null) -gt 0 ]]; then
+                printf 'color_scheme = "dark"\n# Voidline asks first (voidline-portal), so luminous does not ask again.\nremote_permission_check = false\n' > "$luminous"
+            else
+                echo 'color_scheme = "dark"' > "$luminous"
+            fi
+            systemctl --user try-restart xdg-desktop-portal-luminous.service >/dev/null 2>&1 || true
         fi
     else
         warn "Hyprland found but $hypr_main does not exist (Voidline needs the Lua config, Hyprland 0.55+). Start Hyprland once, then re-run."

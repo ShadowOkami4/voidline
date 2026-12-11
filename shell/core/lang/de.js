@@ -1305,5 +1305,14 @@ var words = {
 "Open KDE Connect on the phone, on the same Wi-Fi as this computer. It finds this one as “%1”.": "Öffne KDE Connect auf dem Handy, im selben WLAN wie dieser Computer. Es findet ihn als „%1“.",
 "Firewall rule for KDE Connect": "Firewall-Regel für KDE Connect",
 "KDE Connect": "KDE Connect",
-"phone smartphone android iphone kde connect gsconnect notifications sms ring find battery clipboard share files pair": "handy smartphone telefon android iphone kde connect gsconnect mitteilungen benachrichtigungen sms klingeln finden akku zwischenablage teilen dateien koppeln phone"
+"phone smartphone android iphone kde connect gsconnect notifications sms ring find battery clipboard share files pair": "handy smartphone telefon android iphone kde connect gsconnect mitteilungen benachrichtigungen sms klingeln finden akku zwischenablage teilen dateien koppeln phone",
+"An app": "Eine App",
+"Let %1 control this computer?": "Darf %1 diesen Computer steuern?",
+"It can move the pointer, click and type, and may see the screen. Only allow it if you started this yourself.": "Es kann den Zeiger bewegen, klicken und tippen und den Bildschirm sehen. Erlaube es nur, wenn du das selbst gestartet hast.",
+"Don't allow": "Nicht erlauben",
+"Allow once": "Einmal erlauben",
+"Always allow %1": "%1 immer erlauben",
+"Always allowed to control this computer": "Darf diesen Computer immer steuern",
+"Asks again after you take it off.": "Fragt wieder, wenn du es entfernst.",
+"Take off": "Entfernen"
 }
