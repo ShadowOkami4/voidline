@@ -1508,5 +1508,11 @@ var words = {
 "Symbol on the start button": "Symbol auf dem Startknopf",
 "The style's own symbol, the Voidline logo, or the logo in one colour.": "Das Symbol des Stils, das Voidline-Logo oder das Logo einfarbig.",
 "Logo": "Logo",
-"One colour": "Einfarbig"
+"One colour": "Einfarbig",
+"Taskbar size": "Größe der Taskleiste",
+"How tall the taskbar is, and its buttons with it.": "Wie hoch die Taskleiste ist, und ihre Knöpfe mit ihr.",
+"Dock": "Dock",
+"Hide the dock automatically": "Dock automatisch ausblenden",
+"Windows reach down to the bottom edge; the dock comes up when the pointer gets there.": "Fenster reichen bis zum unteren Rand; das Dock kommt hoch, wenn der Zeiger dort ankommt.",
+"For the menu in the top left and the apps button in the dock.": "Für das Menü oben links und den Apps-Knopf im Dock."
 }

@@ -59,7 +59,13 @@ Singleton {
 
     // Bar
     readonly property string barEdge: windows ? "bottom" : "top"
-    readonly property int barHeight: windows ? (Config.winSmall ? 42 : 52) : (macos ? 34 : 44)
+    // Windows: the taskbar in three sizes, with its buttons to match.
+    readonly property string winSize: ["small", "normal", "big"].includes(Config.winSize) ? Config.winSize : (Config.winSmall ? "small" : "normal")
+    readonly property int startSize: ({ small: 36, normal: 44, big: 54 })[winSize]
+    readonly property int startIconSize: ({ small: 22, normal: 26, big: 32 })[winSize]
+    readonly property int taskCell: ({ small: 36, normal: 44, big: 54 })[winSize]
+    readonly property int taskIconSize: ({ small: 22, normal: 28, big: 34 })[winSize]
+    readonly property int barHeight: windows ? ({ small: 42, normal: 52, big: 64 })[winSize] : (macos ? 34 : 44)
     // Windows: the taskbar can hide until the pointer reaches its edge.
     readonly property bool barAutoHide: windows && Config.winAutoHide
     // Room that bottom panels leave for a bar that keeps none for itself.
@@ -76,6 +82,9 @@ Singleton {
     // macOS: floating dock at the bottom.
     readonly property bool dock: macos
     readonly property int dockHeight: 68
+    // The dock can hide until the pointer reaches the bottom edge; windows
+    // then reach down to the edge.
+    readonly property bool dockAutoHide: dock && Config.macDockAutoHide
 
     // Where panels open: "top-center" | "top-right" | "bottom-center" |
     // "bottom-right" | "center"

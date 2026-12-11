@@ -159,13 +159,27 @@ ColumnLayout {
             hue: 5
             lobes: 9
             title: Lang.t("Symbol on the start button")
-            description: Lang.t("The style's own symbol, the Voidline logo, or the logo in one colour.")
+            description: Style.macos ? Lang.t("For the menu in the top left and the apps button in the dock.") : Lang.t("The style's own symbol, the Voidline logo, or the logo in one colour.")
             Choice {
                 segmentWidth: 104
                 value: Config.startIcon
                 options: [{ value: "symbol", label: Lang.t("Symbol") }, { value: "logo", label: Lang.t("Logo") }, { value: "mono", label: Lang.t("One colour") }]
                 onPicked: v => Config.startIcon = v
             }
+        }
+    }
+
+    // Only for the macOS style: how its dock behaves.
+    SegGroup {
+        visible: Config.style === "macos"
+        title: Lang.t("Dock")
+        SegItem {
+            icon: "vertical_align_bottom"
+            hue: 1
+            lobes: 4
+            title: Lang.t("Hide the dock automatically")
+            description: Lang.t("Windows reach down to the bottom edge; the dock comes up when the pointer gets there.")
+            Toggle { checked: Config.macDockAutoHide; label: Lang.t("Hide the dock automatically"); onToggled: v => Config.macDockAutoHide = v }
         }
     }
 
@@ -194,12 +208,16 @@ ColumnLayout {
             }
         }
         SegItem {
-            icon: "photo_size_select_small"
+            icon: "height"
             hue: 3
             lobes: 5
-            title: Lang.t("Small taskbar")
-            description: Lang.t("Lower, with smaller buttons.")
-            Toggle { checked: Config.winSmall; label: Lang.t("Small taskbar"); onToggled: v => Config.winSmall = v }
+            title: Lang.t("Taskbar size")
+            description: Lang.t("How tall the taskbar is, and its buttons with it.")
+            Choice {
+                value: Style.winSize
+                options: [{ value: "small", label: Lang.t("Small") }, { value: "normal", label: Lang.t("Normal") }, { value: "big", label: Lang.t("Large") }]
+                onPicked: v => { Config.winSize = v; Config.winSmall = false }
+            }
         }
         SegItem {
             icon: "view_carousel"

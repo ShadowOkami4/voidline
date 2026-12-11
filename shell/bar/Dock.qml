@@ -11,11 +11,38 @@ PanelWindow {
 
     anchors { bottom: true; left: true; right: true }
     implicitHeight: Style.dockHeight + 10
-    exclusiveZone: Style.dockHeight + 6
+    // Hiding itself, it keeps no room: windows reach down to the edge.
+    exclusiveZone: Style.dockAutoHide ? 0 : Style.dockHeight + 6
     color: "transparent"
     WlrLayershell.namespace: "voidline-dock"
     WlrLayershell.layer: WlrLayer.Top
-    mask: Region { item: plate }
+    // One input area that changes its size (switching the region between
+    // items leaves it empty): the dock, or a thin strip at the edge.
+    mask: Region { item: hit }
+
+    // Auto-hide: down under the edge, up when the pointer reaches it, down
+    // a moment after it leaves, up while a panel is open.
+    property bool reached: false
+    readonly property bool tucked: Style.dockAutoHide && !reached && Shell.panel === ""
+    property real tuck: tucked ? Style.dockHeight + 14 : 0
+    Behavior on tuck { NumberAnimation { duration: dock.tucked ? 260 : 200; easing.type: Easing.OutCubic } }
+    Timer {
+        id: leave
+        interval: 700
+        onTriggered: dock.reached = false
+    }
+    function hover(on) {
+        if (on) { leave.stop(); reached = true }
+        else if (!plateHover.hovered && !edgeHover.hovered) leave.restart()
+    }
+    Item {
+        id: hit
+        x: dock.tucked ? 0 : plate.x
+        y: dock.tucked ? dock.height - 3 : plate.y
+        width: dock.tucked ? dock.width : plate.width
+        height: dock.tucked ? 3 : plate.height
+        HoverHandler { id: edgeHover; onHoveredChanged: dock.hover(hovered) }
+    }
 
     Rectangle {
         id: plate
@@ -29,7 +56,8 @@ PanelWindow {
         border.color: Theme.alpha(Theme.outlineVariant, 0.6)
         Behavior on width { Spring {} }
         // Style changes slide the dock out under the screen edge and back.
-        transform: Translate { y: Style.slide * (Style.dockHeight + 16) }
+        transform: Translate { y: Style.slide * (Style.dockHeight + 16) + dock.tuck }
+        HoverHandler { id: plateHover; onHoveredChanged: dock.hover(hovered) }
 
         Row {
             id: row
@@ -37,8 +65,9 @@ PanelWindow {
             spacing: 6
 
             IconBtn {
+                id: apps
                 anchors.verticalCenter: parent.verticalCenter
-                icon: "apps"
+                icon: Config.startIcon === "symbol" ? "apps" : ""
                 size: 48
                 iconSize: 28
                 tonal: true
@@ -46,6 +75,12 @@ PanelWindow {
                 selected: Shell.panel === "launcher"
                 label: Lang.t("Apps")
                 onClicked: Shell.toggle("launcher", dock.screen)
+                LogoMark {
+                    anchors.centerIn: parent
+                    visible: Config.startIcon !== "symbol"
+                    mono: Config.startIcon === "mono"
+                    size: 34
+                }
             }
 
             Rectangle {

@@ -80,6 +80,10 @@ Singleton {
     property alias winAutoHide: data.winAutoHide
     property alias winAlign: data.winAlign
     property alias winSmall: data.winSmall
+    // "small" | "normal" | "big"; empty: from winSmall (older settings).
+    property alias winSize: data.winSize
+    // macOS style: the dock hides until the pointer reaches the bottom edge.
+    property alias macDockAutoHide: data.macDockAutoHide
     property alias winWorkspaces: data.winWorkspaces
     // Windows and macOS: the start button shows the style's own symbol, the
     // Voidline logo ("logo") or the logo in one colour ("mono").
@@ -276,6 +280,8 @@ Singleton {
             property bool winAutoHide: false
             property string winAlign: "center"
             property bool winSmall: false
+            property string winSize: ""
+            property bool macDockAutoHide: false
             property bool winWorkspaces: true
             property string startIcon: "symbol"
             property bool screenshotEdit: false

@@ -5,8 +5,12 @@
 - **Windows style taskbar options** (Settings > Style): hide the taskbar
   automatically (it comes up when the pointer reaches the bottom edge and
   stays up while a panel from it is open), buttons in the middle or on
-  the left, a smaller taskbar, and the workspaces on it or not.
-- **Voidline logo on the start button** in the Windows and macOS styles,
+  the left, the taskbar small, normal or large, and the workspaces on it
+  or not.
+- **macOS style dock auto-hide**: windows reach down to the bottom edge and
+  the dock comes up when the pointer gets there.
+- **Voidline logo on the start button** in the Windows and macOS styles
+  (in macOS on the menu in the top left and the apps button in the dock),
   in colour or in one colour, instead of the style's own symbol.
 - Bar widgets open their full view on a click; the "Widget settings"
   button under it only comes with a right click.
