@@ -171,8 +171,8 @@ PanelWindow {
                     id: winStart
                     anchors.verticalCenter: parent.verticalCenter
                     icon: Config.startIcon === "symbol" ? "grid_view" : ""
-                    size: Config.winSmall ? 36 : 44
-                    iconSize: Config.winSmall ? 22 : 26
+                    size: Style.startSize
+                    iconSize: Style.startIconSize
                     LogoMark {
                         anchors.centerIn: parent
                         visible: Config.startIcon !== "symbol"
@@ -184,7 +184,7 @@ PanelWindow {
                     label: Lang.t("Apps")
                     onClicked: Shell.toggle("launcher", bar.screen)
                 }
-                TaskList { anchors.verticalCenter: parent.verticalCenter; cell: Config.winSmall ? 36 : 44; iconSize: Config.winSmall ? 22 : 28 }
+                TaskList { anchors.verticalCenter: parent.verticalCenter; cell: Style.taskCell; iconSize: Style.taskIconSize }
                 BarWidgets { screen: bar.screen; zone: "center"; contained: false; anchors.verticalCenter: parent.verticalCenter }
             }
             Row {

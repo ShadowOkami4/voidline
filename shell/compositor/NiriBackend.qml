@@ -80,7 +80,7 @@ Item {
     }
     // Room the shell itself takes at the screen edges (bar, frame, dock).
     function reserved() {
-        const f = Style.frameWidth, bar = Style.barHeight, dock = Style.dock ? Style.dockHeight + 6 : 0
+        const f = Style.frameWidth, bar = Style.barAutoHide ? 0 : Style.barHeight, dock = Style.dock && !Style.dockAutoHide ? Style.dockHeight + 6 : 0
         const bottomBar = Style.barEdge === "bottom"
         return { left: f, right: f, top: bottomBar ? 0 : bar, bottom: (bottomBar ? bar : f) + dock }
     }
