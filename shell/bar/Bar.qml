@@ -75,8 +75,16 @@ PanelWindow {
                 layout: "split"
             }
             WindowButtons {
+                id: voidButtons
                 anchors.left: voidClock.right
                 anchors.leftMargin: 18
+                anchors.verticalCenter: parent.verticalCenter
+            }
+            BarWidgets {
+                screen: bar.screen
+                zone: "left"
+                anchors.left: voidButtons.right
+                anchors.leftMargin: 12
                 anchors.verticalCenter: parent.verticalCenter
             }
             Row {
@@ -91,6 +99,7 @@ PanelWindow {
                     onClicked: Shell.toggle("launcher", bar.screen)
                 }
                 Workspaces { anchors.verticalCenter: parent.verticalCenter }
+                BarWidgets { screen: bar.screen; zone: "center"; anchors.verticalCenter: parent.verticalCenter }
             }
             Row {
                 anchors.right: parent.right
@@ -131,6 +140,7 @@ PanelWindow {
                     onClicked: Shell.toggle("launcher", bar.screen)
                 }
                 TaskList { anchors.verticalCenter: parent.verticalCenter }
+                BarWidgets { screen: bar.screen; zone: "center"; contained: false; anchors.verticalCenter: parent.verticalCenter }
             }
             Row {
                 anchors.right: parent.right
@@ -151,10 +161,13 @@ PanelWindow {
                 Status { screen: bar.screen; contained: false; anchors.verticalCenter: parent.verticalCenter }
                 Clock { layout: "stacked"; anchors.verticalCenter: parent.verticalCenter }
             }
-            Workspaces {
+            Row {
                 anchors.left: parent.left
                 anchors.leftMargin: 14
                 anchors.verticalCenter: parent.verticalCenter
+                spacing: 12
+                Workspaces { anchors.verticalCenter: parent.verticalCenter }
+                BarWidgets { screen: bar.screen; zone: "left"; contained: false; anchors.verticalCenter: parent.verticalCenter }
             }
         }
     }
@@ -184,10 +197,13 @@ PanelWindow {
                     font.pixelSize: 13
                     font.weight: Font.Bold
                 }
+                BarWidgets { screen: bar.screen; zone: "left"; contained: false; chipHeight: 26; anchors.verticalCenter: parent.verticalCenter }
             }
-            Workspaces {
+            Row {
                 anchors.centerIn: parent
-                implicitHeight: 22
+                spacing: 10
+                Workspaces { anchors.verticalCenter: parent.verticalCenter; implicitHeight: 22 }
+                BarWidgets { screen: bar.screen; zone: "center"; contained: false; chipHeight: 26; anchors.verticalCenter: parent.verticalCenter }
             }
             Row {
                 anchors.right: parent.right

@@ -5,19 +5,25 @@ import qs.core
 import qs.services
 import qs.widgets
 
-// The widgets chosen for the bar, small, in the order of the widgets file.
-// A click opens the full widget in a panel; the wheel changes the power mode.
-// `contained` gives each one a pill (Voidline); the other styles draw them
-// flat like the status icons next to them.
+// The widgets chosen for one place of the bar (`zone`), small, in the order
+// of the widgets file. A click opens the full widget in a panel; the wheel
+// changes the power mode. `contained` is the style's own look (a pill in
+// Voidline, flat in the others); Settings can choose pill, coloured or flat
+// for all of them instead.
 Row {
     id: root
 
     required property var screen
+    property string zone: "right"
     property bool contained: true
     property int chipHeight: 30
 
-    spacing: 8
-    visible: Widgets.bar.length > 0
+    readonly property var kinds: Widgets.inZone(zone)
+    readonly property bool pill: Widgets.barLook === "auto" ? contained : Widgets.barLook !== "flat"
+    readonly property bool tinted: Widgets.barLook === "tinted"
+
+    spacing: Widgets.barGap
+    visible: kinds.length > 0
 
     // Small text as the status icons have it.
     component Small: Label {
@@ -28,20 +34,23 @@ Row {
     }
 
     Repeater {
-        model: Widgets.bar
+        model: root.kinds
 
         Pressable {
             id: chip
             required property string modelData
             readonly property var info: Widgets.info(modelData)
             readonly property var options: Widgets.barOptions(modelData)
-            readonly property color ink: selected ? Theme.inkOnPrimaryContainer : Theme.inkMuted
+            readonly property color ink: selected ? Theme.inkOnPrimaryContainer : (root.tinted ? Theme.inkOnSecondaryContainer : Theme.inkMuted)
+            // The symbol: in the accent colour when asked for.
+            readonly property color glyph: options.colour && !selected ? Theme.primary : ink
+            readonly property bool text: options.text !== false
 
             anchors.verticalCenter: parent ? parent.verticalCenter : undefined
-            implicitWidth: (content.item ? content.item.implicitWidth : 0) + (root.contained ? 22 : 12)
+            implicitWidth: (content.item ? content.item.implicitWidth : 0) + (root.pill ? 22 : 12)
             implicitHeight: root.chipHeight
             selected: Shell.panel === "widget" && Shell.widgetKind === modelData
-            color: selected ? Theme.primaryContainer : (root.contained ? Theme.surfaceContainerHigh : "transparent")
+            color: selected ? Theme.primaryContainer : (root.tinted ? Theme.secondaryContainer : (root.pill ? Theme.surfaceContainerHigh : "transparent"))
             restRadius: selected ? Theme.cornerM : Theme.cornerFull
             Behavior on color { Tint {} }
             label: (info ? info.label : "") + (modelData === "power" ? ", " + power.modeName(PowerProfiles.profile)
@@ -94,7 +103,7 @@ Row {
                             spacing: 5
                             leftPadding: index > 0 ? 4 : 0
                             Ring { anchors.verticalCenter: parent.verticalCenter; size: 16; thickness: 3; level: gauge.modelData.level; tone: gauge.modelData.tone }
-                            Small { text: gauge.modelData.text; color: chip.ink }
+                            Small { visible: chip.text; text: gauge.modelData.text; color: chip.ink }
                         }
                     }
                 }
@@ -102,12 +111,17 @@ Row {
 
             Component {
                 id: mode
-                MIcon {
-                    icon: power.modeIcon(PowerProfiles.profile)
-                    filled: true
-                    size: 17
-                    color: PowerProfiles.profile === PowerProfile.Performance ? Theme.error
-                        : (PowerProfiles.profile === PowerProfile.PowerSaver ? Theme.tertiary : chip.ink)
+                Row {
+                    spacing: 5
+                    MIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        icon: power.modeIcon(PowerProfiles.profile)
+                        filled: true
+                        size: 17
+                        color: PowerProfiles.profile === PowerProfile.Performance ? Theme.error
+                            : (PowerProfiles.profile === PowerProfile.PowerSaver ? Theme.tertiary : chip.glyph)
+                    }
+                    Small { visible: chip.text; text: power.modeName(PowerProfiles.profile); color: chip.ink }
                 }
             }
 
@@ -125,10 +139,10 @@ Row {
                         icon: "smartphone"
                         filled: phoneRow.here
                         size: 17
-                        color: phoneRow.here && phoneRow.dev.charge >= 0 && phoneRow.dev.charge <= 15 && !phoneRow.dev.charging ? Theme.error : chip.ink
+                        color: phoneRow.here && phoneRow.dev.charge >= 0 && phoneRow.dev.charge <= 15 && !phoneRow.dev.charging ? Theme.error : chip.glyph
                     }
                     Small {
-                        visible: phoneRow.here && phoneRow.dev.charge >= 0
+                        visible: chip.text && phoneRow.here && phoneRow.dev.charge >= 0
                         text: phoneRow.here ? phoneRow.dev.charge + "%" : ""
                         color: chip.ink
                     }
@@ -141,8 +155,8 @@ Row {
                 Row {
                     spacing: 4
                     opacity: Weather.ready ? 1 : 0.5
-                    MIcon { anchors.verticalCenter: parent.verticalCenter; icon: Weather.ready ? Weather.icon(Weather.code) : "partly_cloudy_day"; filled: true; size: 17; color: chip.ink }
-                    Small { visible: Weather.ready; text: Weather.temperature + "°"; color: chip.ink }
+                    MIcon { anchors.verticalCenter: parent.verticalCenter; icon: Weather.ready ? Weather.icon(Weather.code) : "partly_cloudy_day"; filled: true; size: 17; color: chip.glyph }
+                    Small { visible: chip.text && Weather.ready; text: Weather.temperature + "°"; color: chip.ink }
                 }
             }
 
@@ -152,9 +166,9 @@ Row {
                 Row {
                     spacing: 5
                     opacity: Media.available ? 1 : 0.5
-                    MIcon { anchors.verticalCenter: parent.verticalCenter; icon: Media.playing ? "pause" : (Media.available ? "play_arrow" : "music_note"); filled: true; size: 17; color: Media.playing ? Theme.primary : chip.ink }
+                    MIcon { anchors.verticalCenter: parent.verticalCenter; icon: Media.playing ? "pause" : (Media.available ? "play_arrow" : "music_note"); filled: true; size: 17; color: Media.playing ? Theme.primary : chip.glyph }
                     Small {
-                        visible: Media.available
+                        visible: chip.text && Media.available
                         width: Math.min(implicitWidth, 150)
                         elide: Text.ElideRight
                         text: Media.title
@@ -173,9 +187,9 @@ Row {
                     readonly property var today: { void Events.all; return Events.on(now.date) }
                     readonly property string at: Qt.formatTime(now.date, "HH:mm")
                     readonly property var next: today.find(e => e.time && e.time >= at) ?? null
-                    MIcon { anchors.verticalCenter: parent.verticalCenter; icon: "event"; filled: agendaRow.today.length > 0; size: 17; color: agendaRow.next ? Theme.primary : chip.ink }
+                    MIcon { anchors.verticalCenter: parent.verticalCenter; icon: "event"; filled: agendaRow.today.length > 0; size: 17; color: agendaRow.next ? Theme.primary : chip.glyph }
                     Small {
-                        visible: agendaRow.today.length > 0
+                        visible: chip.text && agendaRow.today.length > 0
                         width: Math.min(implicitWidth, 150)
                         elide: Text.ElideRight
                         text: agendaRow.next ? agendaRow.next.time + " " + agendaRow.next.title : String(agendaRow.today.length)
@@ -189,7 +203,7 @@ Row {
                 id: timer
                 Row {
                     spacing: 4
-                    MIcon { anchors.verticalCenter: parent.verticalCenter; icon: "timer"; filled: Countdown.running; size: 17; color: Countdown.running ? Theme.primary : chip.ink }
+                    MIcon { anchors.verticalCenter: parent.verticalCenter; icon: "timer"; filled: Countdown.running; size: 17; color: Countdown.running ? Theme.primary : chip.glyph }
                     Small { visible: Countdown.running; text: Countdown.text; color: Countdown.left <= 10 ? Theme.error : chip.ink }
                 }
             }

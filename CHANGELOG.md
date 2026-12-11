@@ -21,6 +21,16 @@
   forecast, how far the agenda looks ahead, media hiding when nothing plays.
   Bar widgets have their own options too. Open them with the tune button in
   Settings > Widgets.
+- **Widgets page redesigned:** a switch between the desktop and the bar on
+  top; the desktop view has a larger screen map (click a card for its
+  options) and a gallery of all widgets to add; the bar view shows a live
+  preview of the bar.
+- **More customizing for bar widgets:** put each one on the left (by the
+  clock), in the middle (by the workspaces) or on the right (by the tray),
+  in all three styles; choose the look of all of them (like the style, pill,
+  coloured or flat) and the spacing; per widget, show or hide its text
+  (numbers, temperature, title, next event, mode name) and colour its
+  symbol. The arrows move a widget within its place.
 - **Printers** page in Settings (Device → Printers): see your printers and
   what they are printing, set the default, print a test page, pause, remove,
   cancel jobs. Add printers by searching the network and USB or by address;
