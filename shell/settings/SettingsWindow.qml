@@ -22,6 +22,14 @@ FloatingWindow {
     // Follows Shell.settingsPage in both directions: a click in the list must
     // not stop "open Settings on page X" from working afterwards.
     QtObject { id: state; property string page: Shell.settingsPage; onPageChanged: Shell.settingsPage = page }
+    // Keyboard: the sidebar entry of the open page, and whether a page chosen
+    // from the keyboard takes the focus once it is loaded. F6 switches sides.
+    property Item currentNav: null
+    property bool jumpIn: false
+    function focusPage() {
+        const first = content.nextItemInFocusChain(true)
+        if (first && first !== currentNav) first.forceActiveFocus(Qt.TabFocusReason)
+    }
     Connections {
         target: Shell
         function onSettingsPageChanged() { if (state.page !== Shell.settingsPage) state.page = Shell.settingsPage }
@@ -129,13 +137,28 @@ FloatingWindow {
                             }
 
                             Pressable {
+                                id: navBtn
                                 visible: !row.header
                                 anchors.fill: parent
                                 color: row.current ? Theme.secondaryContainer : "transparent"
                                 restRadius: row.current ? Theme.cornerFull : Theme.cornerXL
                                 pressedRadius: Theme.cornerL
                                 Behavior on color { Tint {} }
-                                onClicked: window.page = row.modelData.id
+                                role: Accessible.PageTab
+                                selected: row.current
+                                Component.onCompleted: if (row.current) window.currentNav = navBtn
+                                Connections {
+                                    target: row
+                                    function onCurrentChanged() { if (row.current) window.currentNav = navBtn }
+                                }
+                                Keys.onPressed: event => { if (event.key === Qt.Key_F6) { window.focusPage(); event.accepted = true } }
+                                onClicked: {
+                                    if (activeFocus) {
+                                        if (window.page === row.modelData.id) window.focusPage()
+                                        else window.jumpIn = true
+                                    }
+                                    window.page = row.modelData.id
+                                }
 
                                 Item {
                                     id: badge
@@ -199,6 +222,10 @@ FloatingWindow {
             color: Theme.surfaceContainerLow
             clip: true
 
+            Keys.onPressed: event => {
+                if (event.key === Qt.Key_F6 && window.currentNav) { window.currentNav.forceActiveFocus(Qt.TabFocusReason); event.accepted = true }
+            }
+
             Flickable {
                 id: flick
                 anchors.fill: parent
@@ -224,6 +251,7 @@ FloatingWindow {
                         Layout.fillWidth: true
                         source: window.current.view
                         onSourceChanged: { flick.contentY = 0; enter.restart() }
+                        onLoaded: if (window.jumpIn) { window.jumpIn = false; Qt.callLater(window.focusPage) }
 
                         // Pages spring up into place.
                         transform: Translate { id: shift }

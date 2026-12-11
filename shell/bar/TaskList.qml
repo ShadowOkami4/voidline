@@ -29,6 +29,8 @@ Row {
             pressedRadius: Theme.cornerS
             color: modelData.focused ? Theme.alpha(Theme.ink, 0.10) : "transparent"
             acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+            label: (modelData.title || modelData.appId || "") + (modelData.minimized ? ", " + Lang.t("minimised") : "")
+            selected: modelData.focused
             Behavior on color { Tint {} }
 
             onClicked: mouse => {

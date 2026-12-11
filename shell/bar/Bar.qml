@@ -86,6 +86,7 @@ PanelWindow {
                     icon: "apps"
                     size: 30
                     selected: Shell.panel === "launcher"
+                    label: Lang.t("Apps")
                     onClicked: Shell.toggle("launcher", bar.screen)
                 }
                 Workspaces { anchors.verticalCenter: parent.verticalCenter }
@@ -101,6 +102,7 @@ PanelWindow {
                     icon: "keyboard"
                     size: 30
                     selected: Config.onScreenKeyboard
+                    label: Lang.t("On-screen keyboard")
                     onClicked: Config.onScreenKeyboard = !Config.onScreenKeyboard
                 }
                 Tray { window: bar; anchors.verticalCenter: parent.verticalCenter }
@@ -123,6 +125,7 @@ PanelWindow {
                     iconSize: 26
                     restRadius: Theme.cornerM
                     selected: Shell.panel === "launcher"
+                    label: Lang.t("Apps")
                     onClicked: Shell.toggle("launcher", bar.screen)
                 }
                 TaskList { anchors.verticalCenter: parent.verticalCenter }
@@ -138,6 +141,7 @@ PanelWindow {
                     icon: "keyboard"
                     size: 30
                     selected: Config.onScreenKeyboard
+                    label: Lang.t("On-screen keyboard")
                     onClicked: Config.onScreenKeyboard = !Config.onScreenKeyboard
                 }
                 Tray { window: bar; anchors.verticalCenter: parent.verticalCenter }
@@ -166,6 +170,7 @@ PanelWindow {
                     icon: "blur_on"
                     size: 26
                     selected: Shell.panel === "launcher"
+                    label: Lang.t("Apps")
                     onClicked: Shell.toggle("launcher", bar.screen)
                 }
                 WindowButtons { anchors.verticalCenter: parent.verticalCenter }
@@ -192,6 +197,7 @@ PanelWindow {
                     icon: "keyboard"
                     size: 30
                     selected: Config.onScreenKeyboard
+                    label: Lang.t("On-screen keyboard")
                     onClicked: Config.onScreenKeyboard = !Config.onScreenKeyboard
                 }
                 Tray { window: bar; anchors.verticalCenter: parent.verticalCenter }

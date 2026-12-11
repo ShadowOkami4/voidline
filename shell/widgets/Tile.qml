@@ -16,6 +16,10 @@ Pressable {
     property bool hasMore: false
     signal more()
 
+    checkable: true
+    selected: active
+    label: subtitle.length > 0 ? title + ", " + subtitle : title
+
     implicitHeight: 64
     color: active ? Theme.primary : Theme.surfaceContainerHighest
     tint: active ? Theme.inkOnPrimary : Theme.ink

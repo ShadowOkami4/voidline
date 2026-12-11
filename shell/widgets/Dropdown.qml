@@ -25,6 +25,9 @@ Pressable {
     border.width: open ? 2 : 0
     border.color: Theme.primary
     onClicked: open = !open
+    role: Accessible.ComboBox
+    label: (A11y.contextOf(root) || "") + (root.current ? (A11y.contextOf(root) ? ": " : "") + root.current.label : "")
+    Keys.onEscapePressed: event => { event.accepted = open; open = false }
     onVisibleChanged: if (!visible) open = false
 
     Label {

@@ -14,6 +14,9 @@ Rectangle {
     readonly property real seg: (width - 8) / Math.max(1, options.length)
     signal picked(var value)
 
+    Accessible.role: Accessible.Grouping
+    Accessible.name: A11y.contextOf(root)
+
     implicitWidth: options.length * segmentWidth + 8
     implicitHeight: 40
     radius: height / 2
@@ -33,6 +36,10 @@ Rectangle {
                 color: current ? Theme.primary : "transparent"
                 tint: current ? Theme.inkOnPrimary : Theme.ink
                 restRadius: current ? Theme.cornerFull : Theme.cornerS
+                role: Accessible.RadioButton
+                checkable: true
+                selected: current
+                label: seg.modelData.label
                 Behavior on color { Tint {} }
                 onClicked: root.picked(modelData.value)
                 Label {

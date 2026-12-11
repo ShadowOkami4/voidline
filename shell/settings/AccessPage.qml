@@ -196,13 +196,23 @@ ColumnLayout {
             Toggle { checked: Config.tabletMode; onToggled: v => Config.tabletMode = v }
         }
         SegItem {
+            visible: Access.hasReader
+            icon: "record_voice_over"
+            hue: 3
+            lobes: 9
+            title: Lang.t("Screen reader")
+            description: Lang.t("Orca reads apps and Voidline aloud. %1 switches it on and off from anywhere. Tab moves between buttons, Space presses one, and F6 jumps between the list and the page in Settings.",
+                Keybinds.parts(Keybinds.combo("reader")).join(" + ") || "Super + Alt + O")
+            Toggle { checked: Config.screenReader; onToggled: v => Config.screenReader = v }
+        }
+        SegItem {
             visible: !Access.canType || !Access.hasReader
             icon: "download"
             hue: 1
             lobes: 4
             title: Lang.t("Missing helpers")
             description: (!Access.canType ? Lang.t("The on-screen keyboard needs the package “wtype”.") + " " : "")
-                + (!Access.hasReader ? Lang.t("The screen reader needs the package “orca”; it reads apps aloud, Voidline's own bar and menus not yet.") : "")
+                + (!Access.hasReader ? Lang.t("The screen reader needs the package “orca”.") : "")
         }
     }
 }

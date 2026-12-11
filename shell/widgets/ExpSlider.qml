@@ -9,7 +9,37 @@ Item {
     property real value: 0
     property string icon: ""
     property color accent: Theme.primary
+    // What a screen reader says; empty: the row's title, else the symbol.
+    property string label: ""
+    // Read by screen readers as the slider's range.
+    readonly property real from: 0
+    readonly property real to: 1
+    readonly property real stepSize: 0.05
     signal moved(real value)
+
+    // Arrow keys move it 5 %, Page keys 20 %, Home and End to the ends.
+    function nudge(by) { moved(Math.max(0, Math.min(1, value + by))) }
+    activeFocusOnTab: visible
+    Keys.onLeftPressed: nudge(-0.05)
+    Keys.onRightPressed: nudge(0.05)
+    Keys.onDownPressed: nudge(-0.05)
+    Keys.onUpPressed: nudge(0.05)
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_PageUp) nudge(0.2)
+        else if (event.key === Qt.Key_PageDown) nudge(-0.2)
+        else if (event.key === Qt.Key_Home) moved(0)
+        else if (event.key === Qt.Key_End) moved(1)
+        else return
+        event.accepted = true
+    }
+    Accessible.role: Accessible.Slider
+    Accessible.name: label.length > 0 ? label : (A11y.contextOf(root) || (/^volume/.test(icon) ? Lang.t("Volume")
+        : /^mic/.test(icon) ? Lang.t("Microphone") : /brightness/.test(icon) ? Lang.t("Brightness") : icon.replace(/_/g, " ")))
+    Accessible.focusable: true
+    Accessible.focused: activeFocus
+    onActiveFocusChanged: if (activeFocus) A11y.reveal(this)
+    Accessible.onIncreaseAction: nudge(0.05)
+    Accessible.onDecreaseAction: nudge(-0.05)
 
     implicitHeight: 44
     implicitWidth: 240
@@ -57,6 +87,16 @@ Item {
         radius: 2
         color: root.accent
         Behavior on width { Spring {} }
+    }
+
+    Rectangle {
+        visible: root.activeFocus
+        anchors.fill: parent
+        anchors.margins: -4
+        radius: Theme.cornerL + 4
+        color: "transparent"
+        border.width: 2
+        border.color: Theme.primary
     }
 
     MouseArea {

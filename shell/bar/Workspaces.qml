@@ -59,6 +59,10 @@ Item {
             required property var modelData
             required property int index
             readonly property bool active: index === root.current
+            Accessible.role: Accessible.PageTab
+            Accessible.name: Lang.t("Workspace %1", Config.workspaceName(modelData.index) || modelData.name || String(index + 1)) + (modelData.occupied ? "" : ", " + Lang.t("empty"))
+            Accessible.selected: active
+            Accessible.onPressAction: Compositor.focusWorkspace(modelData)
             x: 8 + index * root.step + (index > root.current ? root.pill - 8 : 0)
             anchors.verticalCenter: parent.verticalCenter
             width: 8

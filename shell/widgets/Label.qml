@@ -13,4 +13,9 @@ Text {
     // 90 %) Qt drops thin letters like i, l, r and t from them. There the
     // scalable glyphs are used instead.
     renderType: Screen.devicePixelRatio < 0.9 ? Text.QtRendering : Text.NativeRendering
+    // Read out by screen readers when they look over a window.
+    Accessible.role: Accessible.StaticText
+    Accessible.name: text
+    Accessible.ignored: !visible || text.length === 0
+    Accessible.focusable: false
 }
