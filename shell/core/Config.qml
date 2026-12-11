@@ -82,6 +82,8 @@ Singleton {
     property alias winSmall: data.winSmall
     // "small" | "normal" | "big"; empty: from winSmall (older settings).
     property alias winSize: data.winSize
+    // Voidline style: the bar "small" | "normal" | "big".
+    property alias voidSize: data.voidSize
     // macOS style: the dock hides until the pointer reaches the bottom edge.
     property alias macDockAutoHide: data.macDockAutoHide
     property alias winWorkspaces: data.winWorkspaces
@@ -281,6 +283,7 @@ Singleton {
             property string winAlign: "center"
             property bool winSmall: false
             property string winSize: ""
+            property string voidSize: "normal"
             property bool macDockAutoHide: false
             property bool winWorkspaces: true
             property string startIcon: "symbol"
