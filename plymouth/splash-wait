@@ -1,0 +1,14 @@
+#!/bin/sh
+# Keeps the Voidline boot splash on screen for at least $1 seconds (default 2),
+# counted from when Plymouth started, so a fast boot does not just flash it.
+# Run before "plymouth quit" (a drop-in for plymouth-quit.service); on a slow
+# boot it returns at once.
+min=${1:-2}
+pid=$(pgrep -o -x plymouthd) || exit 0
+hz=$(getconf CLK_TCK)
+while [ -r "/proc/$pid/stat" ]; do
+    start=$(sed 's/.*) //' "/proc/$pid/stat" | cut -d' ' -f20)
+    up=$(cut -d' ' -f1 /proc/uptime)
+    awk -v s="$start" -v h="$hz" -v u="$up" -v m="$min" 'BEGIN { exit !(u - s / h < m) }' || exit 0
+    sleep 0.1
+done

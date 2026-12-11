@@ -92,7 +92,7 @@ if [[ ${1:-} == --uninstall ]]; then
     rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/nautilus-python/extensions/voidline.py"
     for f in "$here"/assets/nautilus/scripts/*; do rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/nautilus/scripts/$(basename "$f")"; done
     [[ -f /etc/sddm.conf.d/voidline.conf ]] && warn "The login screen theme stays; remove it with: sudo rm -r /etc/sddm.conf.d/voidline.conf /usr/share/sddm/themes/voidline"
-    [[ -d /usr/share/plymouth/themes/voidline ]] && warn "The boot splash stays; pick another with: sudo plymouth-set-default-theme -R bgrt"
+    [[ -d /usr/share/plymouth/themes/voidline ]] && warn "The boot splash stays; pick another with: sudo plymouth-set-default-theme -R bgrt; sudo rm -r /etc/systemd/system/plymouth-quit.service.d/voidline.conf /usr/local/bin/voidline-splash-wait"
     say "Voidline removed. Your settings in $config/voidline and the wallpapers in ${XDG_DATA_HOME:-$HOME/.local/share}/voidline were kept."
     exit 0
 fi
@@ -103,6 +103,11 @@ if [[ ${1:-} == --plymouth ]]; then
     sudo rm -rf /usr/share/plymouth/themes/voidline
     sudo cp -r "$here/plymouth/voidline" /usr/share/plymouth/themes/voidline
     sudo rm -f /usr/share/plymouth/themes/voidline/*.py
+    # On a fast boot the splash would only flash: keep it at least 2 s.
+    sudo install -Dm755 "$here/plymouth/splash-wait" /usr/local/bin/voidline-splash-wait
+    sudo mkdir -p /etc/systemd/system/plymouth-quit.service.d
+    printf '[Service]\nExecStartPre=-/usr/local/bin/voidline-splash-wait 2\n' | sudo tee /etc/systemd/system/plymouth-quit.service.d/voidline.conf >/dev/null
+    sudo systemctl daemon-reload
     # -R rebuilds the initramfs so the splash is there at the next boot.
     sudo plymouth-set-default-theme -R voidline
     if [[ -f /etc/mkinitcpio.conf ]] && ! cat /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d/*.conf 2>/dev/null | grep -Eq '^HOOKS=.*plymouth'; then
