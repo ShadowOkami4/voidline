@@ -1542,5 +1542,15 @@ var words = {
 "Colour of unfocused windows": "Farbe inaktiver Fenster",
 "Angle": "Winkel",
 "Gradient angle": "Winkel des Verlaufs",
-"Colour as hex": "Farbe als Hex"
+"Colour as hex": "Farbe als Hex",
+"Layout and spacing": "Anordnung und Abstände",
+"Borders": "Rahmen",
+"Width": "Breite",
+"Motion": "Bewegung",
+"Effects": "Effekte",
+"How windows open, close and move, and how workspaces change.": "Wie Fenster aufgehen, schließen und sich bewegen, und wie Arbeitsflächen wechseln.",
+"Play the window animation": "Fensteranimation abspielen",
+"Focused window": "Aktives Fenster",
+"Other windows": "Andere Fenster",
+"Gradient, %1°": "Verlauf, %1°"
 }

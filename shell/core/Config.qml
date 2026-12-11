@@ -345,6 +345,9 @@ Singleton {
                 property list<string> borderActive: ["#8e6bff", "#4fd6e8"]
                 property string borderInactive: "#3a3a46"
                 property int borderAngle: 45
+                // Unfocused windows, the same way; empty: borderInactive alone.
+                property list<string> borderOthers: []
+                property int borderOthersAngle: 45
                 property bool animations: true
                 property string kbLayout: ""
                 property bool naturalScroll: true
