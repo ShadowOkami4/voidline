@@ -15,6 +15,10 @@ Item {
     implicitWidth: loader.implicitWidth
     implicitHeight: loader.implicitHeight
 
+    Accessible.role: Accessible.Button
+    Accessible.name: timeText + ", " + Qt.formatDate(clock.date, Qt.locale().dateFormat(Locale.LongFormat))
+    Accessible.onPressAction: Shell.toggle("calendar", null)
+
     // Opens the calendar.
     MouseArea {
         anchors.fill: parent

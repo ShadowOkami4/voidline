@@ -22,6 +22,7 @@ Row {
             height: 28
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
             selected: Shell.panel === "tray" && Shell.trayItem === modelData
+            label: modelData.tooltipTitle || modelData.title || modelData.id || ""
             // Scrolling over an icon is passed on (volume for players, for example).
             wheelEnabled: true
             onWheel: wheel => modelData.scroll(wheel.angleDelta.y, false)

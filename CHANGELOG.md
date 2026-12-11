@@ -37,6 +37,14 @@
   found nearby or accept their request, then battery, Ring it, Send
   clipboard, Ping and the KDE Connect app; the phone's notifications show
   as Voidline notifications. KDE Connect is started with the session.
+- **The screen reader reads Voidline too.** Buttons, switches, sliders,
+  tabs and texts of the bar, panels and Settings tell Orca what they are,
+  what they are called and whether they are on. Icon-only buttons have
+  words ("Shut down", not "power settings new"). Everything clickable is
+  reached with Tab, pressed with Space or Enter and shows a ring; sliders
+  move with the arrow keys; pages scroll along. In Settings, a page chosen
+  from the keyboard takes the focus and F6 jumps between the list and the
+  page. Super + Alt + O switches Orca on and off from anywhere.
 - **Remote control asks in Voidline's own dialog.** When KDE Connect,
   RustDesk or another app wants to move the pointer and type, Voidline
   asks (Allow once, Don't allow, Always allow). The new voidline-portal

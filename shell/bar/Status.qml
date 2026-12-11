@@ -22,6 +22,8 @@ Pressable {
 
     wheelEnabled: true
     onClicked: Shell.toggle("quick", screen)
+    // Read out with what the icons show (battery, volume…), as far as it is text.
+    label: Lang.t("Quick settings") + (A11y.textIn(root).length > 0 ? ", " + A11y.textIn(root) : "")
     // 5 % per wheel notch; a touchpad's many small steps are added up first.
     property real wheelSum: 0
     onWheel: wheel => {

@@ -44,6 +44,7 @@ PanelWindow {
                 tonal: true
                 restRadius: Theme.cornerL
                 selected: Shell.panel === "launcher"
+                label: Lang.t("Apps")
                 onClicked: Shell.toggle("launcher", dock.screen)
             }
 

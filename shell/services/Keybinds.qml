@@ -35,6 +35,8 @@ Singleton {
         { id: "zoomIn", icon: "zoom_in", label: Lang.t("Magnify (zoom in)"), combo: "SUPER+ALT+plus", ipc: ["zoom", "in"] },
         { id: "zoomOut", icon: "zoom_out", label: Lang.t("Zoom out"), combo: "SUPER+ALT+minus", ipc: ["zoom", "out"] },
         { id: "osk", icon: "keyboard", label: Lang.t("Show or hide the on-screen keyboard"), combo: "SUPER+ALT+K", ipc: ["keyboard"] },
+        { id: "reader", icon: "record_voice_over", label: Lang.t("Turn the screen reader on or off"), combo: "SUPER+ALT+O", ipc: [],
+          hypr: 'hl.dsp.exec_cmd("qs -c voidline ipc call access reader")', niri: 'spawn "qs" "-c" "voidline" "ipc" "call" "access" "reader"' },
         { id: "snap", icon: "view_quilt", label: Lang.t("Arrange the window (snap layouts)"), combo: "SUPER+Z", ipc: ["toggle", "snap"] },
         { id: "keys", icon: "keyboard_command_key", label: Lang.t("Show all shortcuts"), combo: "SUPER+H", ipc: ["toggle", "keys"] },
         { id: "lock", icon: "lock", label: Lang.t("Lock the screen"), combo: "SUPER+L", ipc: ["lock"] },

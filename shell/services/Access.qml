@@ -11,8 +11,9 @@ import qs.compositor
 //  - Typing goes through "wtype", which hands key presses to the compositor.
 //    It types characters as such, so the keyboard does not depend on the
 //    layout set for the real keyboard.
-//  - The screen reader is Orca. The shell only starts and stops it and tells
-//    apps to describe themselves; Voidline's own bar and panels are not read.
+//  - The screen reader is Orca. The shell starts and stops it and tells apps
+//    to describe themselves. Voidline's own controls describe themselves too
+//    (see core/A11y.qml and widgets/Pressable.qml) and are reached with Tab.
 Singleton {
     id: root
 
@@ -79,6 +80,12 @@ Singleton {
 
     // ---- screen reader --------------------------------------------------------------
     readonly property bool reading: Config.screenReader && hasReader
+    function toggleReader() { Config.screenReader = !Config.screenReader }
+    // Super+Alt+O from anywhere (Keybinds.qml).
+    IpcHandler {
+        target: "access"
+        function reader(): void { root.toggleReader() }
+    }
     onReadingChanged: {
         const v = reading ? "true" : "false"
         Quickshell.execDetached(["gsettings", "set", "org.gnome.desktop.interface", "toolkit-accessibility", v])

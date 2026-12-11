@@ -7,7 +7,22 @@ Item {
     id: root
 
     property bool checked: false
+    // What a screen reader says; empty: the title of the row it sits in.
+    property string label: ""
     signal toggled(bool checked)
+
+    activeFocusOnTab: visible
+    Keys.onSpacePressed: event => { toggled(!checked); event.accepted = true }
+    Keys.onReturnPressed: event => { toggled(!checked); event.accepted = true }
+    Accessible.role: Accessible.CheckBox
+    Accessible.name: label.length > 0 ? label : A11y.contextOf(root)
+    Accessible.checkable: true
+    Accessible.checked: checked
+    Accessible.focusable: true
+    Accessible.focused: activeFocus
+    onActiveFocusChanged: if (activeFocus) A11y.reveal(this)
+    Accessible.onPressAction: toggled(!checked)
+    Accessible.onToggleAction: toggled(!checked)
 
     implicitWidth: 52
     implicitHeight: 32
@@ -19,6 +34,16 @@ Item {
         border.width: root.checked ? 0 : 2
         border.color: Theme.outline
         Behavior on color { Tint {} }
+    }
+
+    Rectangle {
+        visible: root.activeFocus
+        anchors.fill: parent
+        anchors.margins: -4
+        radius: height / 2
+        color: "transparent"
+        border.width: 2
+        border.color: Theme.primary
     }
 
     Rectangle {

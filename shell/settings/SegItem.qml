@@ -28,6 +28,19 @@ Rectangle {
     readonly property int outer: Theme.cornerXL
     readonly property int inner: area.pressed ? Theme.cornerL : Theme.cornerXS
 
+    // A screen reader hears the row's title and description as the
+    // context of the switch or button in it; a clickable row is a button.
+    Accessible.role: clickable ? Accessible.Button : Accessible.Grouping
+    Accessible.name: title
+    Accessible.description: description
+    Accessible.focusable: clickable
+    Accessible.focused: activeFocus
+    onActiveFocusChanged: if (activeFocus) A11y.reveal(this)
+    Accessible.onPressAction: if (clickable) root.clicked()
+    activeFocusOnTab: clickable && visible
+    Keys.onSpacePressed: event => { if (clickable) root.clicked(); event.accepted = clickable }
+    Keys.onReturnPressed: event => { if (clickable) root.clicked(); event.accepted = clickable }
+
     Layout.fillWidth: true
     implicitHeight: layout.implicitHeight + 28
     color: Theme.surfaceContainerHigh
@@ -47,7 +60,7 @@ Rectangle {
         bottomLeftRadius: parent.bottomLeftRadius
         bottomRightRadius: parent.bottomRightRadius
         color: Theme.ink
-        opacity: !root.clickable ? 0 : (area.pressed ? 0.12 : (area.containsMouse ? 0.06 : 0))
+        opacity: !root.clickable ? 0 : (area.pressed ? 0.12 : (area.containsMouse || root.activeFocus ? 0.06 : 0))
         Behavior on opacity { Fade {} }
     }
 
