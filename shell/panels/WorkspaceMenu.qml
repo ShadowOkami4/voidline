@@ -12,7 +12,7 @@ PanelSurface {
     id: root
 
     open: Shell.panel === "workspace" && !!Shell.workspaceTarget
-    anchor: Style.calendarAnchor
+    anchor: Style.workspaceAnchor
     panelWidth: 340
     panelHeight: column.implicitHeight + 32
     Behavior on panelHeight { Spring { duration: Motion.spatial; easing.bezierCurve: Motion.spatialCurve } }

@@ -229,7 +229,58 @@ PanelSurface {
                 }
             }
 
-            // Weather, when a place is set in Settings > Date & time.
+            // No place yet: type one in right here.
+            Rectangle {
+                Layout.fillWidth: true
+                visible: Config.loaded && !Weather.wanted
+                implicitHeight: 96
+                radius: Theme.cornerXL
+                color: Theme.secondaryContainer
+                opacity: root.shown(1)
+                transform: Translate { y: (1 - root.shown(1)) * 18 }
+                Column {
+                    x: 16
+                    y: 14
+                    width: parent.width - 32
+                    spacing: 10
+                    Row {
+                        spacing: 8
+                        MIcon { anchors.verticalCenter: parent.verticalCenter; icon: "partly_cloudy_day"; filled: true; size: 22; color: Theme.inkOnSecondaryContainer }
+                        Label { anchors.verticalCenter: parent.verticalCenter; text: Lang.t("Weather"); font.weight: Font.Bold; color: Theme.inkOnSecondaryContainer }
+                    }
+                    Rectangle {
+                        width: parent.width
+                        height: 36
+                        radius: town.activeFocus ? Theme.cornerM : height / 2
+                        color: Theme.alpha(Theme.surface, 0.55)
+                        border.width: town.activeFocus ? 2 : 0
+                        border.color: Theme.primary
+                        Behavior on radius { Spring {} }
+                        Label {
+                            visible: town.text.length === 0
+                            x: 14
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Lang.t("Your town, then Enter")
+                            color: Theme.inkMuted
+                        }
+                        TextInput {
+                            id: town
+                            x: 14
+                            width: parent.width - 28
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: Theme.ink
+                            selectionColor: Theme.primaryContainer
+                            font.family: Theme.font
+                            font.pixelSize: Theme.textBody
+                            clip: true
+                            Accessible.name: Lang.t("Town for the weather")
+                            onAccepted: if (text.trim().length > 0) Config.weatherPlace = text.trim()
+                        }
+                    }
+                }
+            }
+
+            // Weather, when a place is set (here or in Settings > Date & time).
             Rectangle {
                 Layout.fillWidth: true
                 visible: Weather.wanted
