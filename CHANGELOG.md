@@ -37,17 +37,15 @@
   found nearby or accept their request, then battery, Ring it, Send
   clipboard, Ping and the KDE Connect app; the phone's notifications show
   as Voidline notifications. KDE Connect is started with the session.
-- **Quick settings redesigned.** A header with your name, how long the
-  computer has been on, a battery chip and, while your phone (KDE Connect)
-  is in reach, a phone chip; settings, lock and a power button. Each chip
-  and the power button fold out one row: Sleep, Log out, Restart and Shut
-  down; the power modes with processor, memory and heat underneath (only
-  read while open); or Send clipboard, Ring it and the phone settings.
+- **Quick settings redesigned.** A header with your picture, name, how
+  long the computer has been on and the battery; settings, lock and a
+  power button that folds out Sleep, Log out, Restart and Shut down.
   Eight round toggles turn from a circle into a cookie shape when on, new
   among them Keep awake (no automatic lock, screen off or sleep),
   Microphone, Colour picker, Screen reader and On-screen keyboard.
   Screenshot and screen recording share one split button; while
-  recording, its right half turns red and counts the time.
+  recording, its right half turns red and counts the time. The system
+  gauges left the panel; they return later as widgets.
 - **Calendar redesigned** in two columns: today large with the week
   number, places and weather on the left, plus "Coming up" with the next
   two weeks; the month on the right, today as a cookie shape.
