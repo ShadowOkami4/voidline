@@ -16,21 +16,24 @@ Singleton {
     // Kept for the Settings page: the timers always work now.
     readonly property bool hasSwayidle: true
     readonly property bool ready: Config.loaded
+    // "Keep awake" in quick settings: no automatic lock, screen off or sleep
+    // until it is switched off again or the session ends.
+    property bool awake: false
 
     IdleMonitor {
-        enabled: root.ready && Config.lockAfter > 0
+        enabled: root.ready && !root.awake && Config.lockAfter > 0
         timeout: Math.max(1, Config.lockAfter) * 60
         respectInhibitors: true
         onIsIdleChanged: if (isIdle) Shell.lock()
     }
     IdleMonitor {
-        enabled: root.ready && Config.screenOffAfter > 0
+        enabled: root.ready && !root.awake && Config.screenOffAfter > 0
         timeout: Math.max(1, Config.screenOffAfter) * 60
         respectInhibitors: true
         onIsIdleChanged: Compositor.screenPower(!isIdle)
     }
     IdleMonitor {
-        enabled: root.ready && Config.sleepAfter > 0
+        enabled: root.ready && !root.awake && Config.sleepAfter > 0
         timeout: Math.max(1, Config.sleepAfter) * 60
         respectInhibitors: true
         onIsIdleChanged: if (isIdle) Quickshell.execDetached(["systemctl", "suspend"])

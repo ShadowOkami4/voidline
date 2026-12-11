@@ -14,6 +14,7 @@ Singleton {
     property bool canShoot: false
     property bool canRecord: false
     readonly property bool recording: recorder.running
+    property real since: 0          // when the running recording started (ms)
 
     Process {
         running: true
@@ -71,6 +72,7 @@ notify-send -a Voidline -i voidline-colorize "Colour copied" "#$hex"`])
         if (recorder.running) { recorder.signal(2); return }       // SIGINT lets it finish the file
         if (!canRecord) { Quickshell.execDetached(["notify-send", "-a", "Voidline", "-i", "voidline-videocam", Lang.t("Screen recording needs the package wf-recorder")]); return }
         Shell.close()
+        since = Date.now()
         recorder.running = true
     }
     Process {

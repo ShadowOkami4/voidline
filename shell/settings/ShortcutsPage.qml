@@ -59,79 +59,134 @@ ColumnLayout {
         onActiveFocusChanged: if (!activeFocus) page.recording = ""
     }
 
-    Rectangle {
+    // Sorted by what they are for; anything new lands in "More".
+    readonly property var groups: [
+        { title: Lang.t("Apps and panels"), ids: ["launcher", "launcherTap", "terminal", "quick", "settings", "clipboard", "emoji", "keys"] },
+        { title: Lang.t("Windows"), ids: ["switcher", "snap", "minimize", "restore", "peek", "style", "layout", "lock"] },
+        { title: Lang.t("Screen"), ids: ["shot", "shotRegion", "shotRegionKeys", "record", "colour"] },
+        { title: Lang.t("Accessibility"), ids: ["zoomIn", "zoomOut", "osk", "reader"] }
+    ]
+    readonly property var usable: Keybinds.actions.filter(a => !a.hyprOnly || Compositor.name === "hyprland")
+    readonly property var sorted: {
+        const known = groups.reduce((all, g) => all.concat(g.ids), [])
+        const rest = usable.filter(a => !known.includes(a.id)).map(a => a.id)
+        return groups.concat(rest.length > 0 ? [{ title: Lang.t("More"), ids: rest }] : [])
+            .map(g => ({ title: g.title, items: g.ids.map(id => usable.find(a => a.id === id)).filter(a => !!a) }))
+            .filter(g => g.items.length > 0)
+    }
+
+    // A key as a cap.
+    component Cap: Rectangle {
+        property string text: ""
+        property bool big: false
+        width: Math.max(big ? 64 : 38, capText.implicitWidth + (big ? 30 : 22))
+        height: big ? 56 : 38
+        radius: big ? Theme.cornerM : Theme.cornerS
+        color: Theme.surfaceContainerHighest
+        border.width: 1
+        border.color: Theme.outlineVariant
+        // The lower edge of a key.
+        Rectangle {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.margins: 1
+            height: parent.big ? 5 : 3
+            radius: parent.radius
+            color: Theme.alpha(Theme.shadow, 0.25)
+        }
+        Label { id: capText; anchors.centerIn: parent; anchors.verticalCenterOffset: -1; text: parent.text; font.weight: Font.Bold; font.pixelSize: parent.big ? Theme.textTitle : Theme.textLabel + 1 }
+    }
+
+    HeroCard {
         Layout.fillWidth: true
-        implicitHeight: hint.implicitHeight + 32
-        radius: Theme.cornerXL
-        color: page.recording ? Theme.primaryContainer : Theme.surfaceContainerHigh
-        Behavior on color { Tint {} }
-        RowLayout {
-            id: hint
-            x: 20
-            y: 16
-            width: parent.width - 40
-            spacing: 16
-            MIcon { icon: page.recording ? "keyboard" : "info"; filled: true; size: 24; color: page.recording ? Theme.inkOnPrimaryContainer : Theme.inkMuted }
-            Label {
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                color: page.recording ? Theme.inkOnPrimaryContainer : Theme.inkMuted
-                text: page.recording ? Lang.t("Press the new shortcut now. Esc cancels, Backspace switches the shortcut off.")
-                    : Lang.t("Click a shortcut, then press the keys you want. Keys that ") + (Compositor.name === "niri" ? "Niri" : "Hyprland")
-                        + Lang.t(" already uses for something else in your own config cannot be picked up here.")
+        icon: page.recording ? "keyboard" : "keyboard_command_key"
+        lobes: 8
+        active: page.recording.length > 0
+        title: page.recording ? Lang.t("Press the new keys") : Lang.t("Your shortcuts")
+        subtitle: page.recording ? Lang.t("Esc cancels, Backspace switches the shortcut off.")
+            : Lang.t("Click one, then press the keys you want. Keys that ") + (Compositor.name === "niri" ? "Niri" : "Hyprland")
+                + Lang.t(" already uses for something else in your own config cannot be picked up here.")
+        // The ones to remember.
+        extra: GridLayout {
+            Layout.fillWidth: true
+            columns: 2
+            columnSpacing: 10
+            rowSpacing: 10
+            Repeater {
+                model: ["launcher", "switcher", "quick", "keys"].map(id => page.usable.find(a => a.id === id)).filter(a => !!a)
+                Rectangle {
+                    id: fav
+                    required property var modelData
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    implicitHeight: 92
+                    radius: Theme.cornerXL
+                    color: Theme.alpha(Theme.surfaceContainerLow, 0.55)
+                    Column {
+                        x: 16
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 8
+                        Row {
+                            spacing: 6
+                            Repeater {
+                                model: Keybinds.parts(Keybinds.combo(fav.modelData.id))
+                                Cap { required property string modelData; text: modelData; big: true }
+                            }
+                        }
+                        Label { text: fav.modelData.label; font.pixelSize: Theme.textLabel; color: Theme.inkMuted }
+                    }
+                }
             }
         }
     }
 
-    SegGroup {
-        title: "Voidline"
-        Repeater {
-            model: Keybinds.actions.filter(a => !a.hyprOnly || Compositor.name === "hyprland")
-            SegItem {
-                id: row
-                required property var modelData
-                required property int index
-                readonly property bool hot: page.recording === modelData.id
-                readonly property string combo: Keybinds.combo(modelData.id)
-                icon: modelData.icon
-                hue: index
-                lobes: [8, 0, 4, 5][index % 4]
-                title: modelData.label
-                description: hot ? Lang.t("Waiting for keys…") : (Keybinds.isDefault(modelData.id) ? "" : Lang.t("Changed"))
-                clickable: true
-                color: hot ? Theme.secondaryContainer : Theme.surfaceContainerHigh
-                Behavior on color { Tint {} }
-                onClicked: page.record(modelData.id)
+    Repeater {
+        model: page.sorted
+        SegGroup {
+            id: group
+            required property var modelData
+            required property int index
+            title: modelData.title
+            Repeater {
+                model: group.modelData.items
+                SegItem {
+                    id: row
+                    required property var modelData
+                    required property int index
+                    readonly property bool hot: page.recording === modelData.id
+                    readonly property string combo: Keybinds.combo(modelData.id)
+                    icon: modelData.icon
+                    hue: group.index * 2 + index
+                    lobes: [8, 0, 4, 5][(group.index + index) % 4]
+                    title: modelData.label
+                    description: hot ? Lang.t("Waiting for keys…") : (Keybinds.isDefault(modelData.id) ? "" : Lang.t("Changed"))
+                    clickable: true
+                    color: hot ? Theme.secondaryContainer : Theme.surfaceContainerHigh
+                    Behavior on color { Tint {} }
+                    onClicked: page.record(modelData.id)
 
-                Row {
-                    spacing: 6
-                    Repeater {
-                        model: Keybinds.parts(row.combo)
-                        Rectangle {
-                            required property string modelData
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Math.max(38, cap.implicitWidth + 22)
-                            height: 38
-                            radius: Theme.cornerS
-                            color: Theme.surfaceContainerHighest
-                            border.width: 1
-                            border.color: Theme.outlineVariant
-                            Label { id: cap; anchors.centerIn: parent; text: parent.modelData; font.weight: Font.Bold; font.pixelSize: Theme.textLabel + 1 }
+                    Row {
+                        spacing: 6
+                        Repeater {
+                            model: Keybinds.parts(row.combo)
+                            Cap { required property string modelData; anchors.verticalCenter: parent.verticalCenter; text: modelData }
                         }
-                    }
-                    Label {
-                        visible: row.combo.length === 0
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: Lang.t("Off")
-                        color: Theme.inkMuted
-                        font.weight: Font.DemiBold
-                    }
-                    IconBtn {
-                        visible: !Keybinds.isDefault(row.modelData.id)
-                        anchors.verticalCenter: parent.verticalCenter
-                        icon: "undo"
-                        size: 38
-                        onClicked: Keybinds.reset(row.modelData.id)
+                        Label {
+                            visible: row.combo.length === 0
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: Lang.t("Off")
+                            color: Theme.inkMuted
+                            font.weight: Font.DemiBold
+                        }
+                        IconBtn {
+                            visible: !Keybinds.isDefault(row.modelData.id)
+                            anchors.verticalCenter: parent.verticalCenter
+                            icon: "undo"
+                            size: 38
+                            label: Lang.t("Back to the original keys")
+                            onClicked: Keybinds.reset(row.modelData.id)
+                        }
                     }
                 }
             }
