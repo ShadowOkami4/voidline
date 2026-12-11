@@ -1552,5 +1552,9 @@ var words = {
 "Play the window animation": "Fensteranimation abspielen",
 "Focused window": "Aktives Fenster",
 "Other windows": "Andere Fenster",
-"Gradient, %1°": "Verlauf, %1°"
+"Gradient, %1°": "Verlauf, %1°",
+"Gestures": "Gesten",
+"Spacing and corners": "Abstände und Ecken",
+"Screen edge": "Bildschirmrand",
+"Between windows": "Zwischen Fenstern"
 }

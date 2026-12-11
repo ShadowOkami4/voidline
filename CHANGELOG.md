@@ -10,9 +10,10 @@
 - **Hyprland border colours**: the theme's, your own (a colour picker; two
   or three colours make a gradient at an angle you pick, for focused and
   for unfocused windows alike), or the ones from hyprland.lua.
-- **Hyprland page redesigned**: a larger preview that draws the border
-  gradients and plays the chosen window animation, then Layout and
-  spacing, Borders, Motion (styles as tiles) and Effects.
+- **Hyprland page redesigned**: a preview of the desktop on your wallpaper
+  (border gradients, shadows, dimming, and the window animation, which
+  loops while the Motion tab is open), then short tabs: Look, Motion,
+  Input and Gestures (Niri on Niri). Gaps and corners share one row.
 - **Windows style taskbar options** (Settings > Style): hide the taskbar
   automatically (it comes up when the pointer reaches the bottom edge and
   stays up while a panel from it is open), buttons in the middle or on
