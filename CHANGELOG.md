@@ -32,6 +32,14 @@
   keyboard, screen reader, calm windows) as one-tap tiles on top; Apps &
   startup shows how apps look (dark or light, icon set, pointer, colours)
   with real app icons, and startup entries carry their app's icon.
+- **Snapshots before updates**: with Timeshift installed (one click in
+  Install apps), "Update everything" first saves a snapshot of the system,
+  in the same password prompt, and stops if it cannot; the newest three are
+  kept. "Snapshot now" and Timeshift's own app for restoring are next to it.
+  Works on ext4 (rsync) and Btrfs; your home folder is left out.
+- **Firmware updates** through fwupd in Install apps: which devices get
+  firmware this way, a check with the makers (LVFS), and one Update button;
+  says when a restart is needed. The installer now recommends fwupd.
 - **Keyring**: Settings > Users & region > Passwords shows whether apps can
   keep passwords safely, installs gnome-keyring with one click (the login
   screen unlocks it), tells Chromium, Chrome, Brave, VS Code and Electron

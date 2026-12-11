@@ -114,6 +114,8 @@ Singleton {
     property alias automount: data.automount
     // A notification when updates are waiting.
     property alias updateNotify: data.updateNotify
+    property alias snapshotBeforeUpdate: data.snapshotBeforeUpdate
+    property alias lastSnapshot: data.lastSnapshot
     // Also search the AUR (packages made by other Arch users, not checked).
     property alias aurSearch: data.aurSearch
     // The day the last update notice was shown, so restarts do not repeat it.
@@ -269,6 +271,8 @@ Singleton {
             property list<string> screenWallpapers: []
             property bool automount: true
             property bool updateNotify: true
+            property bool snapshotBeforeUpdate: true
+            property string lastSnapshot: ""
             property bool aurSearch: false
             property string updateToldOn: ""
             property string vpnLast: ""
