@@ -12,7 +12,8 @@ Text {
     // less than one device pixel per pixel (scale 1 with a UI size below
     // 90 %) Qt drops thin letters like i, l, r and t from them. There the
     // scalable glyphs are used instead.
-    renderType: Screen.devicePixelRatio < 0.9 ? Text.QtRendering : Text.NativeRendering
+    // Scaled widgets (Theme.scaledUp) need the scalable glyphs as well.
+    renderType: Screen.devicePixelRatio < 0.9 || Theme.scaledUp(this) ? Text.QtRendering : Text.NativeRendering
     // Read out by screen readers when they look over a window.
     Accessible.role: Accessible.StaticText
     Accessible.name: text

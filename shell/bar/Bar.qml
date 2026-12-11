@@ -80,11 +80,13 @@ PanelWindow {
                 anchors.leftMargin: 18
                 anchors.verticalCenter: parent.verticalCenter
             }
+            // Right after the clock, or after the window buttons while
+            // they show (hidden they keep their width, so not anchored to them then).
             BarWidgets {
                 screen: bar.screen
                 zone: "left"
-                anchors.left: voidButtons.right
-                anchors.leftMargin: 12
+                anchors.left: voidButtons.visible ? voidButtons.right : voidClock.right
+                anchors.leftMargin: voidButtons.visible ? 12 : 18
                 anchors.verticalCenter: parent.verticalCenter
             }
             Row {

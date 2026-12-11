@@ -3,7 +3,7 @@ import qs.core
 
 // Material 3 Expressive shape: a circle (lobes = 0), a soft polygon (3-5) or a
 // scalloped "cookie" (6+). Painted once, repainted only when it changes.
-Canvas {
+Item {
     id: root
 
     property color fill: Theme.primaryContainer
@@ -14,33 +14,46 @@ Canvas {
 
     implicitWidth: size
     implicitHeight: size
-    antialiasing: true
 
-    onFillChanged: requestPaint()
-    onLobesChanged: requestPaint()
-    onDepthChanged: requestPaint()
-    onTurnChanged: requestPaint()
-    onWidthChanged: requestPaint()
-    onHeightChanged: requestPaint()
+    // Where it is drawn enlarged (Theme.scaledUp) it is painted at twice the
+    // resolution and shrunk back into place, so the edge stays smooth.
+    readonly property real density: Theme.scaledUp(this) ? 2 : 1
 
-    onPaint: {
-        const ctx = getContext("2d")
-        ctx.reset()
-        const cx = width / 2, cy = height / 2, base = Math.min(width, height) / 2
-        ctx.fillStyle = fill
-        ctx.beginPath()
-        if (lobes === 0) {
-            ctx.arc(cx, cy, base, 0, Math.PI * 2)
-        } else {
-            const steps = 120
-            for (let i = 0; i <= steps; ++i) {
-                const a = i / steps * Math.PI * 2
-                const r = base * (1 - depth + depth * Math.cos(lobes * a))
-                const x = cx + r * Math.cos(a + turn), y = cy + r * Math.sin(a + turn)
-                if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
+    Canvas {
+        id: paper
+        width: root.width * root.density
+        height: root.height * root.density
+        scale: 1 / root.density
+        transformOrigin: Item.TopLeft
+        antialiasing: true
+
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+
+        onPaint: {
+            const ctx = getContext("2d")
+            ctx.reset()
+            const cx = width / 2, cy = height / 2, base = Math.min(width, height) / 2
+            ctx.fillStyle = root.fill
+            ctx.beginPath()
+            if (root.lobes === 0) {
+                ctx.arc(cx, cy, base, 0, Math.PI * 2)
+            } else {
+                const steps = 120
+                for (let i = 0; i <= steps; ++i) {
+                    const a = i / steps * Math.PI * 2
+                    const r = base * (1 - root.depth + root.depth * Math.cos(root.lobes * a))
+                    const x = cx + r * Math.cos(a + root.turn), y = cy + r * Math.sin(a + root.turn)
+                    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
+                }
             }
+            ctx.closePath()
+            ctx.fill()
         }
-        ctx.closePath()
-        ctx.fill()
     }
+
+    onFillChanged: paper.requestPaint()
+    onLobesChanged: paper.requestPaint()
+    onDepthChanged: paper.requestPaint()
+    onTurnChanged: paper.requestPaint()
 }

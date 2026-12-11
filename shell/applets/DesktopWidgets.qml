@@ -38,6 +38,8 @@ Item {
             readonly property var entry: root.byId[key] ?? null
             readonly property var opts: entry ? Widgets.desktopOptions(entry) : ({})
             readonly property real size: Number(opts.size) || 1
+            // Drawn larger than it is: text and shapes in their scalable form.
+            readonly property bool sharpen: size !== 1
             // The size on screen (scaled from the top left corner).
             readonly property real shownW: width * size
             readonly property real shownH: height * size
