@@ -105,7 +105,7 @@ if [[ ${1:-} == --plymouth ]]; then
     sudo rm -f /usr/share/plymouth/themes/voidline/*.py
     # -R rebuilds the initramfs so the splash is there at the next boot.
     sudo plymouth-set-default-theme -R voidline
-    if [[ -f /etc/mkinitcpio.conf ]] && ! grep -Eq '^HOOKS=.*plymouth' /etc/mkinitcpio.conf; then
+    if [[ -f /etc/mkinitcpio.conf ]] && ! cat /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d/*.conf 2>/dev/null | grep -Eq '^HOOKS=.*plymouth'; then
         warn "Add 'plymouth' to HOOKS in /etc/mkinitcpio.conf (after udev or systemd), then run: sudo mkinitcpio -P"
     fi
     grep -qw splash /proc/cmdline || warn "Add 'quiet splash' to your kernel command line, or the splash stays hidden."
