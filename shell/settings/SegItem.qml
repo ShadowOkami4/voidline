@@ -142,8 +142,13 @@ Rectangle {
             id: below
             // Always present, so it notices content that appears later; the
             // gap above it exists only while it has something to show.
+            // When folded content is hidden, Qt keeps the layout's old height
+            // for a nested layout, so the row would stay tall with nothing in
+            // it: the height is taken from what is actually visible.
+            readonly property bool showing: visibleChildren.some(c => c.implicitHeight > 0 || c.height > 0)
             Layout.fillWidth: true
-            Layout.topMargin: implicitHeight > 0 ? 14 : 0
+            Layout.preferredHeight: showing ? implicitHeight : 0
+            Layout.topMargin: showing ? 14 : 0
             spacing: 10
         }
     }
