@@ -9,6 +9,9 @@ PanelSurface {
     id: root
 
     anchor: Style.quickAnchor
+    // Under (or over) the widget that was clicked; the panel host starts
+    // after the frame.
+    aimX: Shell.openedAt >= 0 ? Shell.openedAt - Style.frameWidth : -1
     // As wide as the widget wants (the long media card), at least 380.
     panelWidth: Math.max(380, (view.item ? view.item.implicitWidth : 0) + 44)
     panelHeight: view.height + 44 + (Shell.widgetSettings ? 44 : 0)

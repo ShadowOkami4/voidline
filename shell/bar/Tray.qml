@@ -30,7 +30,7 @@ Row {
 
             onClicked: mouse => {
                 if (mouse.button === Qt.RightButton || modelData.onlyMenu) {
-                    if (modelData.hasMenu) Shell.openTray(modelData, root.window.screen)
+                    if (modelData.hasMenu) Shell.openTray(modelData, root.window.screen, item.mapToItem(null, item.width / 2, 0).x)
                 } else if (mouse.button === Qt.MiddleButton) {
                     modelData.secondaryActivate()
                 } else {

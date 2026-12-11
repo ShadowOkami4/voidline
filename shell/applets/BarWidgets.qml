@@ -63,10 +63,13 @@ Row {
             // under it. The media widget can play and pause on a left click.
             readonly property bool clickToggles: modelData === "media" && options.click === "toggle"
             acceptedButtons: Qt.LeftButton | Qt.RightButton
+            // Its middle on the screen (the bar spans the screen), so the
+            // panel opens right at it.
+            function middle() { return chip.mapToItem(null, chip.width / 2, 0).x }
             onClicked: mouse => {
-                if (mouse.button === Qt.RightButton) Shell.openWidget(modelData, root.screen, true)
+                if (mouse.button === Qt.RightButton) Shell.openWidget(modelData, root.screen, true, middle())
                 else if (clickToggles) Media.toggle()
-                else Shell.openWidget(modelData, root.screen, false)
+                else Shell.openWidget(modelData, root.screen, false, middle())
             }
             property real wheelSum: 0
             onWheel: wheel => {
