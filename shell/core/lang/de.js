@@ -1494,5 +1494,19 @@ var words = {
 "Scrolling skips tracks": "Scrollen wechselt den Titel",
 "Card style": "Kartenstil",
 "Terminal": "Terminal",
-"Vinyl": "Schallplatte"
+"Vinyl": "Schallplatte",
+"Taskbar": "Taskleiste",
+"Hide the taskbar automatically": "Taskleiste automatisch ausblenden",
+"Windows get the whole screen; the taskbar comes up when the pointer reaches the bottom edge.": "Fenster bekommen den ganzen Bildschirm; die Taskleiste kommt hoch, wenn der Zeiger den unteren Rand erreicht.",
+"Taskbar buttons": "Taskleisten-Knöpfe",
+"Start and your apps in the middle, or on the left.": "Start und deine Apps in der Mitte oder links.",
+"Small taskbar": "Kleine Taskleiste",
+"Lower, with smaller buttons.": "Niedriger, mit kleineren Knöpfen.",
+"Workspaces on the taskbar": "Arbeitsflächen in der Taskleiste",
+"The dots for your workspaces next to the buttons.": "Die Punkte für deine Arbeitsflächen neben den Knöpfen.",
+"Start button": "Startknopf",
+"Symbol on the start button": "Symbol auf dem Startknopf",
+"The style's own symbol, the Voidline logo, or the logo in one colour.": "Das Symbol des Stils, das Voidline-Logo oder das Logo einfarbig.",
+"Logo": "Logo",
+"One colour": "Einfarbig"
 }

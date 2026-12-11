@@ -49,7 +49,7 @@ Item {
         : isLeft ? (attached ? 0 : Style.panelGap)
         : width - panelWidth - (attached ? 0 : Style.panelGap)
     readonly property real py: anchor === "center" ? height * 0.16
-        : (isTop ? (attached ? 0 : Style.panelGap) : height - Style.panelGap - panelHeight)
+        : (isTop ? (attached ? 0 : Style.panelGap) : height - Style.panelGap - panelHeight - Style.barRoom)
 
     Rectangle {
         id: card

@@ -150,6 +150,67 @@ ColumnLayout {
         }
     }
 
+    // Windows and macOS: what the start button shows.
+    SegGroup {
+        visible: Config.style === "windows" || Config.style === "macos"
+        title: Lang.t("Start button")
+        SegItem {
+            icon: "token"
+            hue: 5
+            lobes: 9
+            title: Lang.t("Symbol on the start button")
+            description: Lang.t("The style's own symbol, the Voidline logo, or the logo in one colour.")
+            Choice {
+                segmentWidth: 104
+                value: Config.startIcon
+                options: [{ value: "symbol", label: Lang.t("Symbol") }, { value: "logo", label: Lang.t("Logo") }, { value: "mono", label: Lang.t("One colour") }]
+                onPicked: v => Config.startIcon = v
+            }
+        }
+    }
+
+    // Only for the Windows style: how its taskbar behaves.
+    SegGroup {
+        visible: Config.style === "windows"
+        title: Lang.t("Taskbar")
+        SegItem {
+            icon: "vertical_align_bottom"
+            hue: 1
+            lobes: 4
+            title: Lang.t("Hide the taskbar automatically")
+            description: Lang.t("Windows get the whole screen; the taskbar comes up when the pointer reaches the bottom edge.")
+            Toggle { checked: Config.winAutoHide; label: Lang.t("Hide the taskbar automatically"); onToggled: v => Config.winAutoHide = v }
+        }
+        SegItem {
+            icon: "format_align_center"
+            hue: 2
+            lobes: 8
+            title: Lang.t("Taskbar buttons")
+            description: Lang.t("Start and your apps in the middle, or on the left.")
+            Choice {
+                value: Config.winAlign
+                options: [{ value: "center", label: Lang.t("Middle") }, { value: "left", label: Lang.t("Left") }]
+                onPicked: v => Config.winAlign = v
+            }
+        }
+        SegItem {
+            icon: "photo_size_select_small"
+            hue: 3
+            lobes: 5
+            title: Lang.t("Small taskbar")
+            description: Lang.t("Lower, with smaller buttons.")
+            Toggle { checked: Config.winSmall; label: Lang.t("Small taskbar"); onToggled: v => Config.winSmall = v }
+        }
+        SegItem {
+            icon: "view_carousel"
+            hue: 4
+            lobes: 9
+            title: Lang.t("Workspaces on the taskbar")
+            description: Lang.t("The dots for your workspaces next to the buttons.")
+            Toggle { checked: Config.winWorkspaces; label: Lang.t("Workspaces on the taskbar"); onToggled: v => Config.winWorkspaces = v }
+        }
+    }
+
     SegGroup {
         title: Lang.t("Good to know")
         SegItem {

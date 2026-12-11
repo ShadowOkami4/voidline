@@ -11,7 +11,7 @@ PanelSurface {
     anchor: Style.quickAnchor
     // As wide as the widget wants (the long media card), at least 380.
     panelWidth: Math.max(380, (view.item ? view.item.implicitWidth : 0) + 44)
-    panelHeight: view.height + 64 + 24
+    panelHeight: view.height + 44 + (Shell.widgetSettings ? 44 : 0)
 
     WidgetView {
         id: view
@@ -24,8 +24,9 @@ PanelSurface {
         opacity: root.shown(0)
     }
 
-    // Down to where the widgets are set up.
+    // Down to where the widgets are set up; only after a right click.
     Pressable {
+        visible: Shell.widgetSettings
         x: 14
         y: view.y + view.height + 12
         width: root.panelWidth - 28

@@ -21,15 +21,43 @@ PanelWindow {
         right: true
     }
     implicitHeight: Style.barHeight + joins
-    exclusiveZone: Style.barHeight
+    // A bar that hides itself keeps no room for itself: windows use the
+    // whole screen and it comes up over them.
+    exclusiveZone: Style.barAutoHide ? 0 : Style.barHeight
     color: "transparent"
     WlrLayershell.namespace: "voidline-bar"
     WlrLayershell.layer: WlrLayer.Top
     // Only the bar itself takes input; the join area below is click-through.
-    mask: Region { item: surface }
+    // Hidden, only a thin strip at the edge notices the pointer.
+    mask: Region { item: hit }
+
+    // Auto-hide (Windows style): out of sight but for a thin line, up when
+    // the pointer reaches the edge, down again a moment after it leaves,
+    // and up as long as a panel from it is open.
+    property bool reached: false
+    readonly property bool tucked: Style.barAutoHide && !reached && Shell.panel === ""
+    property real tuck: tucked ? Style.barHeight - 2 : 0
+    Behavior on tuck { NumberAnimation { duration: bar.tucked ? 260 : 180; easing.type: Easing.OutCubic } }
+    Timer {
+        id: leave
+        interval: 700
+        onTriggered: bar.reached = false
+    }
+    function hover(on) {
+        if (on) { leave.stop(); reached = true }
+        else if (!surfaceHover.hovered && !edgeHover.hovered) leave.restart()
+    }
+    // What takes input: the bar, or while it is hidden a thin strip at the edge.
+    Item {
+        id: hit
+        y: bar.tucked ? (bar.bottom ? bar.height - 3 : 0) : surface.y
+        width: parent.width
+        height: bar.tucked ? 3 : Style.barHeight
+        HoverHandler { id: edgeHover; onHoveredChanged: bar.hover(hovered) }
+    }
 
     // Style changes slide the bar out over its edge and the new one in.
-    readonly property real slideBy: (bar.bottom ? 1 : -1) * Style.slide * (Style.barHeight + joins + 4)
+    readonly property real slideBy: (bar.bottom ? 1 : -1) * (Style.slide * (Style.barHeight + joins + 4) + tuck)
 
     Rectangle {
         id: surface
@@ -38,6 +66,7 @@ PanelWindow {
         height: Style.barHeight
         color: Style.barColor
         transform: Translate { y: bar.slideBy }
+        HoverHandler { id: surfaceHover; onHoveredChanged: bar.hover(hovered) }
 
         Loader {
             anchors.fill: parent
@@ -128,20 +157,34 @@ PanelWindow {
     Component {
         id: windowsLayout
         Item {
+            id: win
+            readonly property bool leftAligned: Config.winAlign === "left"
             Row {
-                anchors.centerIn: parent
+                id: tasks
+                // Centred like Windows 11, or on the left like Windows 10.
+                // Placed by x: switching anchors back and forth gets stuck.
+                x: win.leftAligned ? 10 : Math.round((parent.width - width) / 2)
+                Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+                anchors.verticalCenter: parent.verticalCenter
                 spacing: 4
                 IconBtn {
+                    id: winStart
                     anchors.verticalCenter: parent.verticalCenter
-                    icon: "grid_view"
-                    size: 44
-                    iconSize: 26
+                    icon: Config.startIcon === "symbol" ? "grid_view" : ""
+                    size: Config.winSmall ? 36 : 44
+                    iconSize: Config.winSmall ? 22 : 26
+                    LogoMark {
+                        anchors.centerIn: parent
+                        visible: Config.startIcon !== "symbol"
+                        mono: Config.startIcon === "mono"
+                        size: Math.round(winStart.iconSize * 1.35)
+                    }
                     restRadius: Theme.cornerM
                     selected: Shell.panel === "launcher"
                     label: Lang.t("Apps")
                     onClicked: Shell.toggle("launcher", bar.screen)
                 }
-                TaskList { anchors.verticalCenter: parent.verticalCenter }
+                TaskList { anchors.verticalCenter: parent.verticalCenter; cell: Config.winSmall ? 36 : 44; iconSize: Config.winSmall ? 22 : 28 }
                 BarWidgets { screen: bar.screen; zone: "center"; contained: false; anchors.verticalCenter: parent.verticalCenter }
             }
             Row {
@@ -163,12 +206,13 @@ PanelWindow {
                 Status { screen: bar.screen; contained: false; anchors.verticalCenter: parent.verticalCenter }
                 Clock { layout: "stacked"; anchors.verticalCenter: parent.verticalCenter }
             }
+            // Left of the buttons when they are centred, after them when
+            // they sit on the left.
             Row {
-                anchors.left: parent.left
-                anchors.leftMargin: 14
+                x: win.leftAligned ? tasks.x + tasks.width + 16 : 14
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 12
-                Workspaces { anchors.verticalCenter: parent.verticalCenter }
+                Workspaces { visible: Config.winWorkspaces; anchors.verticalCenter: parent.verticalCenter }
                 BarWidgets { screen: bar.screen; zone: "left"; contained: false; anchors.verticalCenter: parent.verticalCenter }
             }
         }
@@ -184,9 +228,16 @@ PanelWindow {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 8
                 IconBtn {
+                    id: macStart
                     anchors.verticalCenter: parent.verticalCenter
-                    icon: "blur_on"
+                    icon: Config.startIcon === "symbol" ? "blur_on" : ""
                     size: 26
+                    LogoMark {
+                        anchors.centerIn: parent
+                        visible: Config.startIcon !== "symbol"
+                        mono: Config.startIcon === "mono"
+                        size: 22
+                    }
                     selected: Shell.panel === "launcher"
                     label: Lang.t("Apps")
                     onClicked: Shell.toggle("launcher", bar.screen)
