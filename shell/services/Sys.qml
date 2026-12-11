@@ -15,12 +15,13 @@ Singleton {
     property real memory: 0         // 0..1
     property real memoryGb: 0
     property int temperature: 0     // degrees C, 0 when unknown
+    property int uptime: 0          // seconds since the computer started
 
     property var last: null
 
     Process {
         id: read
-        command: ["sh", "-c", "head -n 1 /proc/stat; awk '/MemTotal/ {t=$2} /MemAvailable/ {a=$2} END {print \"mem\", t, a}' /proc/meminfo; t=0; for z in /sys/class/thermal/thermal_zone*/temp; do v=$(cat \"$z\" 2>/dev/null) && [ \"$v\" -gt \"$t\" ] && t=$v; done; echo \"temp $t\""]
+        command: ["sh", "-c", "head -n 1 /proc/stat; awk '/MemTotal/ {t=$2} /MemAvailable/ {a=$2} END {print \"mem\", t, a}' /proc/meminfo; t=0; for z in /sys/class/thermal/thermal_zone*/temp; do v=$(cat \"$z\" 2>/dev/null) && [ \"$v\" -gt \"$t\" ] && t=$v; done; echo \"temp $t\"; echo \"up $(cut -d. -f1 /proc/uptime)\""]
         stdout: StdioCollector {
             onStreamFinished: {
                 for (const line of text.split("\n")) {
@@ -35,6 +36,7 @@ Singleton {
                         const total = Number(p[1]), free = Number(p[2])
                         if (total > 0) { root.memory = 1 - free / total; root.memoryGb = (total - free) / 1048576 }
                     } else if (p[0] === "temp") root.temperature = Math.round(Number(p[1]) / 1000)
+                    else if (p[0] === "up") root.uptime = Number(p[1]) || 0
                 }
             }
         }

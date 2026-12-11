@@ -37,6 +37,25 @@
   found nearby or accept their request, then battery, Ring it, Send
   clipboard, Ping and the KDE Connect app; the phone's notifications show
   as Voidline notifications. KDE Connect is started with the session.
+- **Quick settings redesigned.** A header with your name, how long the
+  computer has been on and the battery; settings, lock and a power button
+  that folds out Sleep, Log out, Restart and Shut down. Round toggles turn
+  from a circle into a cookie shape when on, and there are new ones: Keep
+  awake (no automatic lock, screen off or sleep), Microphone and Colour
+  picker. Screenshot and screen recording share one split button; while
+  recording, its right half turns red and counts the time. Your phone
+  (KDE Connect) shows its battery, with Send clipboard and Ring it.
+- **Calendar redesigned** in two columns: today large with the week
+  number, places and weather on the left, plus "Coming up" with the next
+  two weeks; the month on the right, today as a cookie shape.
+- **Window switcher (Super + Tab) redesigned.** Workspace chips show the
+  icons of their windows; the highlighted window grows and gets a ring;
+  each window shows its app and workspace. New: type to search, Delete or
+  the × closes a window.
+- **Settings sorted anew:** Connections, Personalisation, Devices, Windows
+  and keys, Apps, System. Default apps shows your browser, files, terminal
+  and mail app as large tiles; Keyboard shortcuts are grouped and the most
+  important ones are shown as large keys.
 - **The screen reader reads Voidline too.** Buttons, switches, sliders,
   tabs and texts of the bar, panels and Settings tell Orca what they are,
   what they are called and whether they are on. Icon-only buttons have

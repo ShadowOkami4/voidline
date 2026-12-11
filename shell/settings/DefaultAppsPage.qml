@@ -109,6 +109,83 @@ ColumnLayout {
         }
     }
 
+    // The four you meet every day, big; click one to change it below.
+    readonly property var everyday: [
+        { id: "browser", label: Lang.t("Browser"), lobes: 8 },
+        { id: "files", label: Lang.t("Files"), lobes: 4 },
+        { id: "terminal", label: "Terminal", lobes: 5 },
+        { id: "mail", label: Lang.t("Email"), lobes: 0 }
+    ]
+    function fileOf(id) { return id === "terminal" ? "" : ((found[id] ?? {}).current || "") }
+    function iconOf(id) {
+        if (id === "terminal") return terminalEntry ? terminalEntry.icon : "utilities-terminal"
+        const e = entry(fileOf(id))
+        return e ? e.icon : ""
+    }
+    function appOf(id) { return id === "terminal" ? (terminalEntry ? terminalEntry.name : Config.terminal) : nameOf(fileOf(id)) }
+
+    HeroCard {
+        Layout.fillWidth: true
+        icon: "apps"
+        lobes: 8
+        title: Lang.t("Your apps")
+        subtitle: Lang.t("What opens links, folders, mail and files. Every app on the system follows this.")
+        extra: GridLayout {
+            Layout.fillWidth: true
+            columns: 4
+            columnSpacing: 8
+            Repeater {
+                model: page.everyday
+                Pressable {
+                    id: big
+                    required property var modelData
+                    required property int index
+                    readonly property bool chosen: page.open === modelData.id
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    implicitHeight: 128
+                    restRadius: chosen ? Theme.cornerL : Theme.cornerXL
+                    pressedRadius: Theme.cornerM
+                    color: chosen ? Theme.surfaceContainerLow : Theme.alpha(Theme.surfaceContainerLow, 0.55)
+                    label: modelData.label + ": " + page.appOf(modelData.id)
+                    Behavior on color { Tint {} }
+                    onClicked: page.open = chosen ? "" : modelData.id
+                    Column {
+                        anchors.centerIn: parent
+                        width: parent.width - 20
+                        spacing: 6
+                        Item {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: 56
+                            height: 56
+                            Blob { anchors.fill: parent; lobes: big.modelData.lobes; fill: Theme.hueContainer(big.index + 1) }
+                            AppIcon {
+                                anchors.centerIn: parent
+                                size: 34
+                                icon: page.iconOf(big.modelData.id)
+                                name: page.appOf(big.modelData.id)
+                            }
+                        }
+                        Label {
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            elide: Text.ElideRight
+                            text: page.appOf(big.modelData.id) || Lang.t("Not set")
+                            font.weight: Font.Bold
+                        }
+                        Label {
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            text: big.modelData.label
+                            font.pixelSize: Theme.textLabelS
+                            color: Theme.inkMuted
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     SegGroup {
         title: Lang.t("Open with")
         Repeater {

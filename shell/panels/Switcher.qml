@@ -10,7 +10,8 @@ import qs.widgets
 
 // Window overview (Super + Tab): every window on every workspace with a live
 // picture of it, minimised ones included. Tab or the arrows move, Enter or
-// letting go of Super picks, Esc cancels.
+// letting go of Super picks, Esc cancels. Typing filters the windows, Delete
+// closes the highlighted one, a number sends it to that workspace.
 PanelSurface {
     id: root
 
@@ -19,13 +20,14 @@ PanelSurface {
 
     readonly property int tileW: 260
     readonly property int tileH: 214
-    readonly property int perRow: Math.max(1, Math.min(list.length, Math.floor((parent.width - 120) / (tileW + 8))))
-    readonly property int rows: Math.max(1, Math.ceil(list.length / perRow))
-    panelWidth: Math.max(360, perRow * (tileW + 8) + 32, strip.implicitWidth + 40)
-    panelHeight: rows * (tileH + 8) + 32 + stripH
+    readonly property int perRow: Math.max(1, Math.min(shown.length, Math.floor((parent.width - 120) / (tileW + 12))))
+    readonly property int rows: Math.max(1, Math.ceil(shown.length / perRow))
+    panelWidth: Math.max(480, perRow * (tileW + 12) + 40, strip.implicitWidth + 48)
+    panelHeight: (shown.length > 0 ? rows * (tileH + 12) : 200) + 40 + stripH + footH
+    readonly property int footH: 40
 
     // ---- workspaces: name them, and drag windows onto them --------------------------
-    readonly property int stripH: 58
+    readonly property int stripH: 70
     readonly property var spaces: Compositor.workspaces
     // Workspace being renamed (its index), or 0.
     property int naming: 0
@@ -52,10 +54,29 @@ PanelSurface {
     // Frozen while open so the order does not jump around.
     property var list: []
     property int index: 0
+    // Typed letters: only windows whose title or app matches.
+    property string query: ""
+    readonly property var shown: {
+        const q = query.trim().toLowerCase()
+        return q.length === 0 ? list : list.filter(w => (w.title || "").toLowerCase().includes(q) || (w.appId || "").toLowerCase().includes(q))
+    }
+    onQueryChanged: index = 0
+    function closeAt(i) {
+        const win = shown[i]
+        if (!win) return
+        Compositor.closeWindow(win.id)
+        list = list.filter(w => w.id !== win.id)
+        index = Math.max(0, Math.min(index, shown.length - 1))
+    }
+    function appName(w) {
+        const app = Apps.forAppId(w.appId)
+        return app && app.name ? app.name : (w.appId || "")
+    }
     onOpenChanged: {
         if (!open) return
         const wins = Compositor.windows
         list = wins.filter(w => w.focused).concat(wins.filter(w => !w.focused && !w.minimized), wins.filter(w => w.minimized))
+        query = ""
         index = list.length > 1 ? 1 : 0
         naming = 0
         dragging = null
@@ -67,9 +88,9 @@ PanelSurface {
         function onSwitcherStep() { if (root.open) root.step(1) }
     }
 
-    function step(by) { if (list.length > 0) index = (index + by + list.length) % list.length }
+    function step(by) { if (shown.length > 0) index = (index + by + shown.length) % shown.length }
     function pick() {
-        const win = list[index]
+        const win = shown[index]
         Shell.close()
         if (!win) return
         if (win.minimized) Compositor.restore(win.id)
@@ -86,10 +107,15 @@ PanelSurface {
             else if (event.key === Qt.Key_Down) root.step(root.perRow)
             else if (event.key === Qt.Key_Up) root.step(-root.perRow)
             else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) root.pick()
-            else if (event.key === Qt.Key_Escape) Shell.close()
+            else if (event.key === Qt.Key_Escape) { if (root.query.length > 0) root.query = ""; else Shell.close() }
             // A number sends the highlighted window to that workspace.
             else if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9 && root.spaces[event.key - Qt.Key_1])
-                root.send(root.list[root.index], root.spaces[event.key - Qt.Key_1])
+                root.send(root.shown[root.index], root.spaces[event.key - Qt.Key_1])
+            else if (event.key === Qt.Key_Delete) root.closeAt(root.index)
+            else if (event.key === Qt.Key_Backspace) root.query = root.query.slice(0, -1)
+            // Letters search.
+            else if (event.text.length === 1 && /[A-Za-zÀ-ÖØ-öø-ÿ ._-]/.test(event.text) && !(event.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)))
+                root.query += event.text
             else return
             event.accepted = true
         }
@@ -114,8 +140,10 @@ PanelSurface {
                     readonly property bool editing: root.naming === modelData.index
                     readonly property int held: root.list.filter(w => w.workspace === modelData.id && !w.minimized).length
                     readonly property bool target: root.dragging && root.dropOn === index
-                    width: editing ? 170 : Math.max(52, face.implicitWidth + 26)
-                    height: 38
+                    readonly property var icons: root.list.filter(w => w.workspace === modelData.id && !w.minimized).slice(0, 3)
+                    width: editing ? 170 : Math.max(56, faceRow.implicitWidth + 28)
+                    height: 48
+                    label: Lang.t("Workspace %1", modelData.index) + (given.length > 0 ? ", " + given : "") + (held > 0 ? ", " + Lang.t("%1 windows", held) : ", " + Lang.t("empty"))
                     color: target ? Theme.primary : (modelData.active ? Theme.secondaryContainer : Theme.surfaceContainerHighest)
                     restRadius: target || modelData.active ? Theme.cornerM : Theme.cornerFull
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -128,14 +156,48 @@ PanelSurface {
                         else { Shell.close(); Compositor.focusWorkspace(modelData) }
                     }
 
-                    Label {
-                        id: face
+                    Row {
+                        id: faceRow
                         visible: !chip.editing
                         anchors.centerIn: parent
-                        text: modelData.index + (chip.given.length > 0 ? "  " + chip.given : "") + (chip.held > 0 ? "  ·  " + chip.held : "")
-                        font.pixelSize: Theme.textLabel + 1
-                        font.weight: modelData.active ? Font.Bold : Font.Medium
-                        color: chip.target ? Theme.inkOnPrimary : (modelData.active ? Theme.inkOnSecondaryContainer : Theme.ink)
+                        spacing: 8
+                        Label {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: chip.modelData.index + (chip.given.length > 0 ? "  " + chip.given : "")
+                            font.pixelSize: Theme.textLabel + 2
+                            font.weight: chip.modelData.active ? Font.Black : Font.DemiBold
+                            color: chip.target ? Theme.inkOnPrimary : (chip.modelData.active ? Theme.inkOnSecondaryContainer : Theme.ink)
+                        }
+                        // Which apps live there, overlapping a little.
+                        Row {
+                            visible: chip.icons.length > 0
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: -6
+                            Repeater {
+                                model: chip.icons
+                                Rectangle {
+                                    required property var modelData
+                                    width: 24
+                                    height: 24
+                                    radius: 12
+                                    color: chip.color.a > 0 ? chip.color : Theme.surfaceContainerHighest
+                                    AppIcon {
+                                        anchors.centerIn: parent
+                                        size: 18
+                                        icon: Apps.iconNameFor(parent.modelData.appId)
+                                        name: parent.modelData.appId
+                                    }
+                                }
+                            }
+                        }
+                        Label {
+                            visible: chip.held > 3
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "+" + (chip.held - 3)
+                            font.pixelSize: Theme.textLabelS
+                            font.weight: Font.Bold
+                            color: Theme.inkMuted
+                        }
                     }
                     TextInput {
                         id: nameField
@@ -189,13 +251,13 @@ PanelSurface {
         }
 
         Grid {
-            anchors.centerIn: parent
-            anchors.verticalCenterOffset: root.stripH / 2
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: root.stripH + 20
             columns: root.perRow
-            spacing: 8
+            spacing: 12
 
             Repeater {
-                model: root.list
+                model: root.shown
                 Pressable {
                     id: tile
                     required property var modelData
@@ -203,10 +265,14 @@ PanelSurface {
                     readonly property bool current: root.index === index
                     width: root.tileW
                     height: root.tileH
-                    color: current ? Theme.secondaryContainer : "transparent"
+                    color: current ? Theme.secondaryContainer : Theme.surfaceContainer
                     restRadius: current ? Theme.cornerXL : Theme.cornerL
                     pressedRadius: Theme.cornerM
+                    label: (modelData.title || modelData.appId) + (modelData.minimized ? ", " + Lang.t("minimised") : "")
+                    scale: current ? 1.03 : 1
+                    z: current ? 1 : 0
                     Behavior on color { Tint {} }
+                    Behavior on scale { Spring {} }
                     onHoveredChanged: if (hovered) root.index = index
                     onClicked: { root.index = index; root.pick() }
                     opacity: root.dragging === modelData ? 0.4 : 1
@@ -236,7 +302,7 @@ PanelSurface {
                         x: 10
                         y: 10
                         width: parent.width - 20
-                        height: 148
+                        height: 140
                         radius: Theme.cornerL
                         color: Theme.surfaceContainerHighest
                         opacity: tile.modelData.minimized ? 0.6 : 1
@@ -255,39 +321,145 @@ PanelSurface {
                             icon: Apps.iconNameFor(tile.modelData.appId)
                             name: tile.modelData.appId
                         }
+                        // Minimised, or on which workspace.
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.top: parent.top
+                            anchors.margins: 8
+                            width: where.implicitWidth + 16
+                            height: 24
+                            radius: 12
+                            color: Theme.alpha(Theme.surfaceContainerLow, 0.85)
+                            Label {
+                                id: where
+                                anchors.centerIn: parent
+                                text: tile.modelData.minimized ? Lang.t("Minimised") : (tile.modelData.workspace > 0 ? Lang.t("Workspace %1", tile.modelData.workspace) : "")
+                                font.pixelSize: Theme.textLabelS
+                                font.weight: Font.Bold
+                            }
+                            visible: where.text.length > 0
+                        }
                     }
-                    Row {
-                        anchors.left: parent.left
-                        anchors.leftMargin: 14
-                        anchors.right: parent.right
-                        anchors.rightMargin: 12
-                        anchors.bottom: parent.bottom
-                        anchors.bottomMargin: 12
-                        spacing: 8
+                    // The highlighted window gets a ring around its picture.
+                    Rectangle {
+                        anchors.fill: frame
+                        anchors.margins: -3
+                        radius: Theme.cornerL + 3
+                        color: "transparent"
+                        border.width: 3
+                        border.color: Theme.primary
+                        opacity: tile.current ? 1 : 0
+                        Behavior on opacity { Fade {} }
+                    }
+                    // Close it from here.
+                    IconBtn {
+                        anchors.right: frame.right
+                        anchors.top: frame.top
+                        anchors.margins: 6
+                        visible: tile.current || tile.hovered
+                        icon: "close"
+                        size: 30
+                        color: Theme.alpha(Theme.surfaceContainerLow, 0.9)
+                        label: Lang.t("Close %1", tile.modelData.title || tile.modelData.appId)
+                        onClicked: root.closeAt(tile.index)
+                    }
+                    // App badge on the picture's edge, then the title and the app.
+                    Item {
+                        id: badge
+                        x: 18
+                        y: frame.y + frame.height - 18
+                        width: 36
+                        height: 36
+                        Blob {
+                            anchors.fill: parent
+                            lobes: tile.current ? 8 : 0
+                            fill: tile.current ? Theme.primaryContainer : Theme.surfaceContainerHighest
+                            rotation: tile.current ? 20 : 0
+                            Behavior on rotation { Spring {} }
+                        }
                         AppIcon {
-                            anchors.verticalCenter: parent.verticalCenter
-                            size: 24
+                            anchors.centerIn: parent
+                            size: 22
                             icon: Apps.iconNameFor(tile.modelData.appId)
                             name: tile.modelData.appId
                         }
+                    }
+                    Column {
+                        anchors.left: badge.right
+                        anchors.leftMargin: 8
+                        anchors.right: parent.right
+                        anchors.rightMargin: 12
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: 10
                         Label {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - 32
+                            width: parent.width
                             elide: Text.ElideRight
-                            text: (tile.modelData.workspace > 0 && !tile.modelData.minimized ? tile.modelData.workspace + "  ·  " : "") + (tile.modelData.title || tile.modelData.appId)
+                            text: tile.modelData.title || tile.modelData.appId
                             font.pixelSize: Theme.textLabel + 1
-                            font.weight: tile.current ? Font.Bold : Font.Medium
+                            font.weight: tile.current ? Font.Bold : Font.DemiBold
                             color: tile.current ? Theme.inkOnSecondaryContainer : Theme.ink
+                        }
+                        Label {
+                            width: parent.width
+                            elide: Text.ElideRight
+                            text: root.appName(tile.modelData)
+                            font.pixelSize: Theme.textLabelS
+                            color: tile.current ? Theme.inkOnSecondaryContainer : Theme.inkMuted
+                            opacity: 0.85
                         }
                     }
                 }
             }
         }
-        Label {
-            anchors.centerIn: parent
-            visible: root.list.length === 0
-            text: Lang.t("No windows open")
-            color: Theme.inkMuted
+        // Nothing to show: no windows, or none that match.
+        Column {
+            visible: root.shown.length === 0
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: root.stripH + 46
+            spacing: 10
+            Item {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 64
+                height: 64
+                Blob { anchors.fill: parent; lobes: 7; fill: Theme.surfaceContainerHighest }
+                MIcon { anchors.centerIn: parent; icon: root.list.length === 0 ? "select_window" : "search_off"; size: 28; color: Theme.inkMuted }
+            }
+            Label {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: root.list.length === 0 ? Lang.t("No windows open") : Lang.t("No window matches “%1”", root.query)
+                font.weight: Font.DemiBold
+                color: Theme.inkMuted
+            }
+        }
+
+        // Typed search, and what the keys do.
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 14
+            spacing: 12
+            Rectangle {
+                visible: root.query.length > 0
+                anchors.verticalCenter: parent.verticalCenter
+                width: qRow.implicitWidth + 24
+                height: 30
+                radius: 15
+                color: Theme.primaryContainer
+                Row {
+                    id: qRow
+                    anchors.centerIn: parent
+                    spacing: 6
+                    MIcon { anchors.verticalCenter: parent.verticalCenter; icon: "search"; size: 16; color: Theme.inkOnPrimaryContainer }
+                    Label { anchors.verticalCenter: parent.verticalCenter; text: root.query; font.weight: Font.Bold; color: Theme.inkOnPrimaryContainer }
+                }
+            }
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.query.length > 0 ? Lang.t("Esc clears the search")
+                    : Lang.t("Type to search  ·  Enter opens  ·  Del closes  ·  1–9 moves to a workspace")
+                font.pixelSize: Theme.textLabelS
+                color: Theme.inkMuted
+            }
         }
     }
 }
