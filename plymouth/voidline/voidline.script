@@ -53,8 +53,16 @@ for (i = 0; i < 4; i++) {
 }
 
 # ---- the cookie, the glow and the void -------------------------------------------------
-cookie_image = scaled("cookie.png");
-cookie = Sprite(cookie_image);
+# Turning a picture every frame is slow and jagged in Plymouth, so the turns
+# are made once here: the cookie has nine lobes, so a ninth of a circle
+# repeats; 60 steps of it, each turned at full size and then scaled down.
+cookie_full = Image("cookie.png");
+cookie_size = Math.Int(cookie_full.GetWidth() * s);
+STEPS = 60;
+for (i = 0; i < STEPS; i++) {
+    cookie_frame[i] = cookie_full.Rotate(i * (2 * Math.Pi / 9) / STEPS).Scale(cookie_size, cookie_size);
+}
+cookie = Sprite(cookie_frame[0]);
 place(cookie, CX, CY, 3);
 
 glow = Sprite(scaled("glow.png"));
@@ -76,6 +84,7 @@ fill_h = Math.Int(12 * s);
 fill = Sprite();
 fill.SetPosition(X0 + CX - fill_w / 2, Y0 + CY + 470 * s - fill_h / 2, 4);
 shown_progress = 0;
+fill_shown = 0;
 wanted_progress = 0;
 
 mode = Plymouth.GetMode();
@@ -85,11 +94,14 @@ if (mode == "shutdown" || mode == "reboot" || mode == "suspend" || mode == "resu
 
 # ---- every frame --------------------------------------------------------------------------
 t = 0;
-turn = 0;
+step = 0;
 fun refresh() {
     global.t = t + 1;
-    global.turn = turn + 0.006;
-    cookie.SetImage(cookie_image.Rotate(turn));
+    # One step every third frame: a slow, even turn.
+    if (t % 3 == 0) {
+        global.step = (step + 1) % STEPS;
+        cookie.SetImage(cookie_frame[step]);
+    }
 
     # The glow breathes; the void stays still.
     glow.SetOpacity(0.55 + 0.45 * Math.Sin(t * 0.045));
@@ -97,7 +109,6 @@ fun refresh() {
     for (local.i = 0; local.i < 4; local.i++) {
         dot_angle[local.i] = dot_angle[local.i] + dot_speed[local.i];
         local.r = radii[dot_orbit[local.i]] * s;
-        dot[local.i].SetImage(dot_image[local.i].Rotate(-dot_angle[local.i] * 2));
         place(dot[local.i], CX + local.r * Math.Cos(dot_angle[local.i]), CY + local.r * Math.Sin(dot_angle[local.i]), 2);
     }
 
@@ -105,7 +116,10 @@ fun refresh() {
     if (mode == "boot" && shown_progress < wanted_progress) {
         global.shown_progress = shown_progress + (wanted_progress - shown_progress) * 0.08;
         local.w = Math.Int(fill_w * shown_progress);
-        if (local.w >= fill_h) fill.SetImage(fill_image.Scale(local.w, fill_h));
+        if (local.w >= fill_h && local.w != fill_shown) {
+            fill.SetImage(fill_image.Scale(local.w, fill_h));
+            global.fill_shown = local.w;
+        }
     }
 }
 Plymouth.SetRefreshFunction(refresh);
