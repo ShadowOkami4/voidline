@@ -32,6 +32,14 @@
   keyboard, screen reader, calm windows) as one-tap tiles on top; Apps &
   startup shows how apps look (dark or light, icon set, pointer, colours)
   with real app icons, and startup entries carry their app's icon.
+- **Phone** (Settings > Connections > Phone, through KDE Connect): install
+  with one click, opens the ufw ports if the firewall is on, pair phones
+  found nearby or accept their request, then battery, Ring it, Send
+  clipboard, Ping and the KDE Connect app; the phone's notifications show
+  as Voidline notifications. KDE Connect is started with the session.
+- **Install apps** looks like a small store: a status card with the update
+  button, progress and tiles for updates, firmware and the last snapshot;
+  popular apps as tiles; results as cards with the app's logo.
 - **Snapshots before updates**: with Timeshift installed (one click in
   Install apps), "Update everything" first saves a snapshot of the system,
   in the same password prompt, and stops if it cannot; the newest three are

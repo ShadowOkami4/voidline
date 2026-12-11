@@ -13,6 +13,7 @@ Singleton {
         { section: Lang.t("Connections") },
         { id: "network", icon: "wifi", lobes: 8, label: Lang.t("Network"), hint: Lang.t("Wi-Fi and wired"), words: Lang.t("network wifi wlan internet ethernet lan password"), view: "NetworkPage.qml" },
         { id: "bluetooth", icon: "bluetooth", lobes: 0, label: "Bluetooth", hint: Lang.t("Headphones, mice, keyboards"), words: Lang.t("bluetooth pair headphones speaker mouse keyboard device"), view: "BluetoothPage.qml" },
+        { id: "phone", icon: "smartphone", lobes: 5, label: Lang.t("Phone"), hint: Lang.t("KDE Connect"), words: Lang.t("phone smartphone android iphone kde connect gsconnect notifications sms ring find battery clipboard share files pair"), view: "PhonePage.qml" },
         { section: Lang.t("Device") },
         { id: "display", icon: "monitor", lobes: 4, label: Lang.t("Display"), hint: Lang.t("Resolution, refresh rate, scale"), words: Lang.t("display monitor screen resolution refresh rate hz scale brightness"), view: "DisplayPage.qml" },
         { id: "tablet", icon: "stylus", lobes: 0, label: Lang.t("Drawing tablet"), hint: Lang.t("Pen, screen, OpenTabletDriver"), words: Lang.t("drawing tablet pen stylus wacom huion xp-pen opentabletdriver otd pressure pen display draw"), view: "TabletPage.qml" },

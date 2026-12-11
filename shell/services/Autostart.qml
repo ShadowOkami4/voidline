@@ -64,7 +64,11 @@ for f in "$1"/*.desktop; do
     grep -qi '^Hidden=true' "$f" && continue
     cmd=$(grep -m1 '^Exec=' "$f" | cut -d= -f2- | sed 's/ *%[a-zA-Z]//g')
     [ -n "$cmd" ] && (env -u QT_SCALE_FACTOR -u VOIDLINE_UI_SCALE -u MALLOC_CONF sh -c "$cmd" >/dev/null 2>&1 &)
-done`
+done
+# KDE Connect must run for the phone to find this computer. Asking it over
+# D-Bus starts it once; it is already running when the session started it.
+command -v kdeconnect-cli >/dev/null && (busctl --user call org.kde.kdeconnect /modules/kdeconnect org.kde.kdeconnect.daemon announcedName >/dev/null 2>&1 &)
+exit 0`
         Quickshell.execDetached(["sh", "-c", script, "sh", dir])
     }
 }
