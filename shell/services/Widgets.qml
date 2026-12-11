@@ -57,8 +57,18 @@ Singleton {
             ] },
         { kind: "media", icon: "music_note", lobes: 5, label: Lang.t("Media"), hint: Lang.t("What is playing, with its buttons"), w: 400, h: 150, bar: true,
             options: [
-                { key: "hide", label: Lang.t("Hide when nothing plays"), type: "bool", def: false, where: "desktop" },
-                { key: "text", label: Lang.t("Show the title"), type: "bool", def: true, where: "bar" }
+                { key: "look", label: Lang.t("Look"), type: "choice", def: "title", where: "bar", choices: [
+                    { value: "icon", label: Lang.t("Symbol") }, { value: "title", label: Lang.t("Title") },
+                    { value: "cover", label: Lang.t("Cover") }, { value: "player", label: Lang.t("Player") }] },
+                { key: "artist", label: Lang.t("Show the artist"), type: "bool", def: false, where: "bar" },
+                { key: "length", label: Lang.t("Room for the title"), type: "choice", def: 150, where: "bar", choices: [
+                    { value: 100, label: Lang.t("Short") }, { value: 150, label: Lang.t("Normal") }, { value: 240, label: Lang.t("Long") }] },
+                { key: "scroll", label: Lang.t("Scroll titles that do not fit"), type: "bool", def: false, where: "bar" },
+                { key: "progress", label: Lang.t("Progress line"), type: "bool", def: false, where: "bar" },
+                { key: "click", label: Lang.t("A click"), type: "choice", def: "open", where: "bar", choices: [
+                    { value: "open", label: Lang.t("Opens the card") }, { value: "toggle", label: Lang.t("Plays or pauses") }] },
+                { key: "wheel", label: Lang.t("Scrolling skips tracks"), type: "bool", def: false, where: "bar" },
+                { key: "hide", label: Lang.t("Hide when nothing plays"), type: "bool", def: false }
             ] },
         { kind: "calendar", icon: "event", lobes: 4, label: Lang.t("Agenda"), hint: Lang.t("Your next events"), w: 336, h: 200, bar: true,
             options: [

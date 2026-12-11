@@ -1,4 +1,5 @@
 import Quickshell
+import Quickshell.Widgets
 import QtQuick
 import Quickshell.Services.UPower
 import qs.core
@@ -47,6 +48,8 @@ Row {
             readonly property bool text: options.text !== false
 
             anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+            // The media widget can step aside while nothing plays.
+            visible: !(modelData === "media" && options.hide && !Media.available)
             implicitWidth: (content.item ? content.item.implicitWidth : 0) + (root.pill ? 22 : 12)
             implicitHeight: root.chipHeight
             selected: Shell.panel === "widget" && Shell.widgetKind === modelData
@@ -55,15 +58,23 @@ Row {
             Behavior on color { Tint {} }
             label: (info ? info.label : "") + (modelData === "power" ? ", " + power.modeName(PowerProfiles.profile)
                 : (A11y.textIn(chip).length > 0 ? ", " + A11y.textIn(chip) : ""))
-            wheelEnabled: modelData === "power"
-            onClicked: Shell.openWidget(modelData, root.screen)
+            wheelEnabled: modelData === "power" || (modelData === "media" && options.wheel === true)
+            // The media widget can play and pause on a click instead; the
+            // right button still opens its card then.
+            readonly property bool clickToggles: modelData === "media" && options.click === "toggle"
+            acceptedButtons: clickToggles ? Qt.LeftButton | Qt.RightButton : Qt.LeftButton
+            onClicked: mouse => {
+                if (clickToggles && mouse.button === Qt.LeftButton) Media.toggle()
+                else Shell.openWidget(modelData, root.screen)
+            }
             property real wheelSum: 0
             onWheel: wheel => {
                 wheelSum += wheel.angleDelta.y
                 const notches = Math.trunc(wheelSum / 120)
                 if (notches === 0) return
                 wheelSum -= notches * 120
-                power.step(notches > 0 ? 1 : -1)
+                if (modelData === "media") { if (notches > 0) Media.previous(); else Media.next() }
+                else power.step(notches > 0 ? 1 : -1)
             }
 
             Loader {
@@ -161,18 +172,126 @@ Row {
             }
 
             // What plays, cut short.
+            // What is playing. Looks: the symbol only, symbol and title, the
+            // cover with the title, or the cover with the title and buttons.
+            // The title can scroll when it does not fit, the artist can follow
+            // it, and a thin line can show how far the track is.
             Component {
                 id: media
-                Row {
-                    spacing: 5
+                Item {
+                    id: tune
+                    readonly property string look: chip.options.look
+                    readonly property bool cover: look === "cover" || look === "player"
+                    readonly property bool words: look !== "icon" && Media.available
+                    readonly property var player: Media.player
+                    readonly property bool timed: !!player && player.positionSupported && player.lengthSupported && player.length > 0
+                    readonly property real progress: timed ? Math.max(0, Math.min(1, player.position / player.length)) : 0
+                    // MPRIS does not report the position by itself.
+                    Timer {
+                        interval: 1000
+                        repeat: true
+                        running: chip.options.progress && Media.playing && tune.timed
+                        onTriggered: tune.player.positionChanged()
+                    }
+                    implicitWidth: line.implicitWidth
+                    implicitHeight: chip.height
                     opacity: Media.available ? 1 : 0.5
-                    MIcon { anchors.verticalCenter: parent.verticalCenter; icon: Media.playing ? "pause" : (Media.available ? "play_arrow" : "music_note"); filled: true; size: 17; color: Media.playing ? Theme.primary : chip.glyph }
-                    Small {
-                        visible: chip.text && Media.available
-                        width: Math.min(implicitWidth, 150)
-                        elide: Text.ElideRight
-                        text: Media.title
-                        color: chip.ink
+
+                    Row {
+                        id: line
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 7
+
+                        // The cover, round in a pill, else softly squared.
+                        ClippingRectangle {
+                            visible: tune.cover
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: chip.height - 8
+                            height: width
+                            radius: root.pill ? width / 2 : 5
+                            color: Theme.surfaceContainerHighest
+                            Image {
+                                id: art
+                                anchors.fill: parent
+                                source: Media.art
+                                fillMode: Image.PreserveAspectCrop
+                                sourceSize: Qt.size(64, 64)
+                                asynchronous: true
+                                visible: status === Image.Ready
+                            }
+                            MIcon {
+                                anchors.centerIn: parent
+                                visible: !art.visible
+                                icon: "music_note"
+                                filled: true
+                                size: 14
+                                color: chip.glyph
+                            }
+                        }
+                        MIcon {
+                            visible: !tune.cover
+                            anchors.verticalCenter: parent.verticalCenter
+                            icon: Media.playing ? "pause" : (Media.available ? "play_arrow" : "music_note")
+                            filled: true
+                            size: 17
+                            color: Media.playing ? Theme.primary : chip.glyph
+                        }
+                        // The title (and artist), cut off or scrolling.
+                        Item {
+                            id: box
+                            visible: tune.words
+                            anchors.verticalCenter: parent.verticalCenter
+                            readonly property real natural: title.implicitWidth
+                            readonly property bool overflows: natural > chip.options.length
+                            width: Math.min(natural, chip.options.length)
+                            height: title.implicitHeight
+                            clip: overflows && chip.options.scroll
+                            Label {
+                                id: title
+                                width: box.overflows && chip.options.scroll ? implicitWidth : box.width
+                                elide: chip.options.scroll ? Text.ElideNone : Text.ElideRight
+                                text: Media.title + (chip.options.artist && Media.artist.length > 0 ? "  ·  " + Media.artist : "")
+                                font.pixelSize: Theme.textLabel
+                                font.weight: Font.DemiBold
+                                color: chip.ink
+                                // Waits, runs to the end, waits, comes back.
+                                SequentialAnimation on x {
+                                    running: box.overflows && chip.options.scroll && box.visible
+                                    loops: Animation.Infinite
+                                    alwaysRunToEnd: false
+                                    PauseAnimation { duration: 2200 }
+                                    NumberAnimation { to: box.width - title.implicitWidth; duration: Math.max(1500, (title.implicitWidth - box.width) * 28); easing.type: Easing.InOutSine }
+                                    PauseAnimation { duration: 1600 }
+                                    NumberAnimation { to: 0; duration: 700; easing.type: Easing.InOutSine }
+                                }
+                                onTextChanged: x = 0
+                            }
+                        }
+                        // Back, play or pause, next.
+                        Row {
+                            visible: tune.look === "player" && Media.available
+                            anchors.verticalCenter: parent.verticalCenter
+                            IconBtn { icon: "skip_previous"; size: chip.height - 6; iconSize: 17; label: Lang.t("Previous"); onClicked: Media.previous() }
+                            IconBtn { icon: Media.playing ? "pause" : "play_arrow"; size: chip.height - 6; iconSize: 18; label: Media.playing ? Lang.t("Pause") : Lang.t("Play"); onClicked: Media.toggle() }
+                            IconBtn { icon: "skip_next"; size: chip.height - 6; iconSize: 17; label: Lang.t("Next"); onClicked: Media.next() }
+                        }
+                    }
+                    // How far the track is, along the bottom edge.
+                    Rectangle {
+                        visible: chip.options.progress && tune.timed
+                        x: 0
+                        y: tune.height - 3
+                        width: tune.width
+                        height: 2
+                        radius: 1
+                        color: Theme.alpha(chip.ink, 0.2)
+                        Rectangle {
+                            width: parent.width * tune.progress
+                            height: parent.height
+                            radius: 1
+                            color: Theme.primary
+                            Behavior on width { NumberAnimation { duration: 900 } }
+                        }
                     }
                 }
             }

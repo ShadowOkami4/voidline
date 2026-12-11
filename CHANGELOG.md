@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Media in the bar, your way.** Four looks (symbol, title, cover with
+  title, or a small player with back, play and next), the artist after the
+  title, how much room the title gets, titles that scroll when they do not
+  fit, a thin progress line, a click that plays or pauses instead of
+  opening the card (right click still opens it), scrolling to skip tracks,
+  and hiding it while nothing plays.
 - **Notifications redone.** A small header names the app (its real name
   and logo, "Discord" rather than "discord") and how long ago it came in;
   below it the sender's picture in a circle, a bold title and up to four
