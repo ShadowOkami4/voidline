@@ -26,6 +26,8 @@ Item {
     // For the widgets: which screen this is, and whether windows hide it.
     property string screenName: ""
     property bool covered: false
+    // The wallpaper under it, for frosted widgets.
+    property Item backdrop: null
     readonly property string icons: (Quickshell.env("XDG_DATA_HOME") || (Quickshell.env("HOME") + "/.local/share")) + "/icons/Voidline/scalable/"
     readonly property string statePath: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/voidline/desktop.json"
 
@@ -281,6 +283,7 @@ Item {
         screenName: root.screenName
         main: root.main
         live: !root.covered
+        backdrop: root.backdrop
         onTouched: { root.selected = ""; menu.visible = false }
     }
 

@@ -10,6 +10,8 @@ import qs.widgets
 // "stacked" (hours over minutes, large) and "analog" (a dial with hands).
 Item {
     id: root
+    // Its accent colour (option "accent"): the theme's or one of its own.
+    readonly property var pal: Widgets.palette(options.accent)
     property var options: ({})
     readonly property string look: ["stacked", "analog"].includes(options.style) ? options.style : "classic"
 
@@ -39,7 +41,7 @@ Item {
             text: Lang.date(clock.date, Lang.t("dddd, d MMMM"))
             font.pixelSize: Theme.textTitle
             font.weight: Font.DemiBold
-            color: Theme.primary
+            color: root.pal.accent
         }
 
         // Other places, one line each.
@@ -82,7 +84,7 @@ Item {
                 font.weight: Font.Black
                 font.letterSpacing: -4
                 font.features: ({ tnum: 1 })
-                color: Theme.primary
+                color: root.pal.accent
             }
             Label {
                 text: Qt.formatDateTime(clock.date, "mm")
@@ -162,7 +164,7 @@ Item {
             }
             Rectangle {
                 x: dial.width / 2 - width / 2; y: dial.height / 2 - 58
-                width: 4; height: 66; radius: 2; color: Theme.primary; antialiasing: true
+                width: 4; height: 66; radius: 2; color: root.pal.accent; antialiasing: true
                 transform: Rotation { origin.x: 2; origin.y: 58; angle: dial.m * 6 }
             }
             Rectangle {
@@ -171,7 +173,7 @@ Item {
                 width: 2; height: 74; radius: 1; color: Theme.tertiary; antialiasing: true
                 transform: Rotation { origin.x: 1; origin.y: 62; angle: clock.date.getSeconds() * 6 }
             }
-            Rectangle { anchors.centerIn: parent; width: 12; height: 12; radius: 6; color: Theme.primary }
+            Rectangle { anchors.centerIn: parent; width: 12; height: 12; radius: 6; color: root.pal.accent }
         }
         ColumnLayout {
             Layout.alignment: Qt.AlignVCenter
@@ -186,7 +188,7 @@ Item {
                 visible: root.options.date !== false
                 text: Lang.date(clock.date, "dddd")
                 font.weight: Font.Bold
-                color: Theme.primary
+                color: root.pal.accent
             }
             Label {
                 visible: root.options.date !== false

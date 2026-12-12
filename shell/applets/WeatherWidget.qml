@@ -10,6 +10,8 @@ import qs.widgets
 // today's high and low) and "list" (the next days one per line).
 Item {
     id: root
+    // Its accent colour (option "accent"): the theme's or one of its own.
+    readonly property var pal: Widgets.palette(options.accent)
     property var options: ({})
     readonly property string look: Weather.ready && ["big", "list"].includes(options.style) ? options.style : "card"
     readonly property var today: Weather.days.length > 0 ? Weather.days[0] : null
@@ -49,7 +51,7 @@ Item {
             visible: Weather.ready
             Layout.fillWidth: true
             spacing: 14
-            MIcon { icon: Weather.icon(Weather.code); filled: true; size: 46; color: Theme.primary }
+            MIcon { icon: Weather.icon(Weather.code); filled: true; size: 46; color: root.pal.accent }
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 0
@@ -106,7 +108,7 @@ Item {
                 font.pixelSize: 88
                 font.weight: Font.Black
                 font.letterSpacing: -4
-                color: Theme.primary
+                color: root.pal.accent
             }
             Item { Layout.fillWidth: true }
             MIcon { icon: Weather.icon(Weather.code); filled: true; size: 72; color: Theme.tertiary }
@@ -135,7 +137,7 @@ Item {
         RowLayout {
             Layout.fillWidth: true
             spacing: 10
-            MIcon { icon: Weather.icon(Weather.code); filled: true; size: 30; color: Theme.primary }
+            MIcon { icon: Weather.icon(Weather.code); filled: true; size: 30; color: root.pal.accent }
             Label { text: Weather.temperature + "°"; font.pixelSize: Theme.textHeadline; font.weight: Font.Black }
             Label { Layout.fillWidth: true; elide: Text.ElideRight; text: Weather.where; color: Theme.inkMuted }
         }

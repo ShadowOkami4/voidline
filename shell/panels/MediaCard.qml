@@ -21,9 +21,14 @@ Rectangle {
         return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0")
     }
 
+    // On a see-through widget the card itself is clear (face: transparent).
+    property color face: Theme.secondaryContainer
+    property color accent: Theme.primary
+    property color onAccent: Theme.inkOnPrimary
+
     implicitHeight: body.implicitHeight + 28
     radius: Theme.cornerXL
-    color: Theme.secondaryContainer
+    color: face
 
     // Players do not announce every second; ask while this card is on screen.
     Timer {
@@ -104,7 +109,7 @@ Rectangle {
                     width: Math.max(height, parent.width * root.progress)
                     height: parent.height
                     radius: parent.radius
-                    color: Theme.primary
+                    color: root.accent
                 }
             }
             RowLayout {
@@ -141,8 +146,8 @@ Rectangle {
             Pressable {
                 implicitWidth: 76
                 implicitHeight: 54
-                color: Theme.primary
-                tint: Theme.inkOnPrimary
+                color: root.accent
+                tint: root.onAccent
                 restRadius: Media.playing ? Theme.cornerL : Theme.cornerFull
                 pressedRadius: Theme.cornerM
                 onClicked: Media.toggle()
@@ -151,7 +156,7 @@ Rectangle {
                     icon: Media.playing ? "pause" : "play_arrow"
                     filled: true
                     size: 30
-                    color: Theme.inkOnPrimary
+                    color: root.onAccent
                 }
             }
             IconBtn {

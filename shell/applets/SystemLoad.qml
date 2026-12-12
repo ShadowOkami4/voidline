@@ -8,6 +8,8 @@ import qs.widgets
 // one of these is on show (`live`).
 Item {
     id: root
+    // Its accent colour (option "accent"): the theme's or one of its own.
+    readonly property var pal: Widgets.palette(options.accent)
 
     property bool live: visible
     property var options: ({})
@@ -29,7 +31,7 @@ Item {
     Component.onDestruction: if (counted) Sys.users -= 1
 
     readonly property var gauges: [
-        { key: "cpu", icon: "memory", label: "CPU", value: Math.round(Sys.cpu * 100) + " %", level: Sys.cpu, tone: Theme.primary },
+        { key: "cpu", icon: "memory", label: "CPU", value: Math.round(Sys.cpu * 100) + " %", level: Sys.cpu, tone: root.pal.accent },
         { key: "memory", icon: "memory_alt", label: Lang.t("Memory"), value: Sys.memoryGb.toFixed(1) + " GB", level: Sys.memory, tone: Theme.tertiary },
         { key: "heat", icon: "device_thermostat", label: Lang.t("Heat"), value: Sys.temperature > 0 ? Sys.temperature + " °C" : "–", level: Math.max(0, Math.min(1, (Sys.temperature - 30) / 65)), tone: Theme.secondary }
     ].filter(g => root.options[g.key] !== false)
@@ -43,7 +45,7 @@ Item {
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
-            MIcon { icon: "monitoring"; size: 18; color: Theme.primary }
+            MIcon { icon: "monitoring"; size: 18; color: root.pal.accent }
             Label { Layout.fillWidth: true; text: Lang.t("System load"); font.weight: Font.Bold }
             Label {
                 readonly property int minutes: Math.floor(Sys.uptime / 60)

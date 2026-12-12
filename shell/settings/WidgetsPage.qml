@@ -14,6 +14,8 @@ ColumnLayout {
     spacing: 22
 
     readonly property string mainName: Shell.mainScreen ? Shell.mainScreen.name : ""
+    // Colours offered for widgets, besides the theme's and one of its own.
+    readonly property var swatches: ["#ff4d8d", "#ff7a45", "#f5c542", "#4cd97b", "#2ec5d3", "#4d8dff", "#8e6bff", "#9aa0a6"]
     // The screen the desktop preview shows.
     property string screenName: mainName
     readonly property var screen: Quickshell.screens.find(s => s.name === screenName) ?? Shell.mainScreen
@@ -36,7 +38,9 @@ ColumnLayout {
     readonly property var values: !sel ? ({}) : sel.mode === "desktop" ? (selEntry ? Widgets.desktopOptions(selEntry) : ({}))
         : sel.mode === "bar" ? Widgets.barOptions(sel.kind) : Widgets.optionsFor(sel.kind, draft, "desktop")
     readonly property var variantOption: selInfo ? (selInfo.options.find(o => o.variant) ?? null) : null
-    readonly property var otherOptions: !sel ? [] : Widgets.optionsOf(sel.kind, where).filter(o => !o.variant)
+    readonly property var otherOptions: !sel ? [] : Widgets.optionsOf(sel.kind, where).filter(o => !o.variant && !Widgets.cardOptions.includes(o))
+    // How the card looks (desktop only): background, colours, corners, size.
+    readonly property var lookOptions: !sel || where !== "desktop" ? [] : Widgets.cardOptions
 
     function pick(s) {
         if (s.mode === "kind") draft = ({})
@@ -66,10 +70,13 @@ ColumnLayout {
         property string kind: ""
         property var options: ({})
         property bool card: true
+        // Blurred behind frosted glass: the wallpaper picture of the
+        // preview it sits in.
+        property Item backdrop: parent && parent.paper ? parent.paper : null
         readonly property real natW: Math.max(1, view.width + (card ? 36 : 0))
         readonly property real natH: Math.max(1, view.height + (card ? 32 : 0))
         readonly property real k: Math.min(1, width / natW, height / natH)
-        Rectangle {
+        Item {
             id: face
             // Shrunk: text and shapes in their scalable form (Theme.scaledUp).
             readonly property bool sharpen: true
@@ -78,10 +85,15 @@ ColumnLayout {
             width: lv.natW
             height: lv.natH
             scale: lv.k
-            radius: Theme.cornerXL
-            color: lv.card ? Theme.alpha(Theme.surfaceContainer, 0.92) : "transparent"
-            border.width: lv.card ? 1 : 0
-            border.color: Theme.alpha(Theme.outlineVariant, 0.5)
+            WidgetCard {
+                visible: lv.card
+                anchors.fill: parent
+                opts: lv.options
+                kind: lv.kind
+                backdrop: lv.backdrop
+                area: Qt.rect(lv.x + (lv.width - lv.natW * lv.k) / 2, lv.y + (lv.height - lv.natH * lv.k) / 2, lv.natW * lv.k, lv.natH * lv.k)
+                live: lv.visible
+            }
             WidgetView {
                 id: view
                 x: lv.card ? 18 : 0
@@ -99,10 +111,13 @@ ColumnLayout {
 
     // Your wallpaper, faint, behind a preview.
     component Backdrop: Rectangle {
+        // For frosted previews inside.
+        readonly property Item paper: pic
         radius: Theme.cornerL
         color: Theme.surfaceContainerHighest
         clip: true
         Image {
+            id: pic
             anchors.fill: parent
             visible: Config.wallpaper.length > 0
             source: Config.wallpaper.length > 0 ? "file://" + Config.wallpaperPath : ""
@@ -126,12 +141,27 @@ ColumnLayout {
             Rectangle {
                 id: option
                 required property var modelData
+                readonly property var value: optionList.values[modelData.key]
+                // Colour: the picker for a colour of its own is open.
+                property bool picking: false
                 Layout.fillWidth: true
-                implicitHeight: 52
+                implicitHeight: 52 + (picking ? picker.implicitHeight + 12 : 0)
                 radius: Theme.cornerM
                 color: Theme.alpha(Theme.ink, 0.04)
+                clip: true
+                ColourEdit {
+                    id: picker
+                    visible: option.picking
+                    x: 16
+                    y: 56
+                    width: parent.width - 32
+                    value: typeof option.value === "string" && option.value.startsWith("#") ? option.value : "#8e6bff"
+                    onEdited: v => optionList.changed(option.modelData.key, v)
+                }
                 RowLayout {
-                    anchors.fill: parent
+                    height: 52
+                    anchors.left: parent.left
+                    anchors.right: parent.right
                     anchors.leftMargin: 16
                     anchors.rightMargin: 10
                     spacing: 12
@@ -141,6 +171,43 @@ ColumnLayout {
                         checked: optionList.values[option.modelData.key] === true
                         label: option.modelData.label
                         onToggled: v => optionList.changed(option.modelData.key, v)
+                    }
+                    // Colours: the theme's, a few to pick, or one of its own.
+                    Row {
+                        visible: option.modelData.type === "colour"
+                        spacing: 6
+                        Repeater {
+                            model: ["theme"].concat(page.swatches)
+                            Pressable {
+                                id: swatch
+                                required property string modelData
+                                readonly property bool on: option.value === modelData && !option.picking
+                                width: 30
+                                height: 30
+                                restRadius: on ? Theme.cornerS : 15
+                                color: modelData === "theme" ? Theme.primary : modelData
+                                label: modelData === "theme" ? Lang.t("Theme") : modelData
+                                role: Accessible.RadioButton
+                                checkable: true
+                                selected: on
+                                onClicked: { option.picking = false; optionList.changed(option.modelData.key, modelData) }
+                                Rectangle { anchors.fill: parent; anchors.margins: -3; radius: parent.radius + 3; color: "transparent"; border.width: swatch.on ? 2 : 0; border.color: Theme.ink }
+                                MIcon { visible: swatch.modelData === "theme"; anchors.centerIn: parent; icon: "auto_awesome"; size: 16; filled: true; color: Theme.inkOnPrimary }
+                            }
+                        }
+                        // A colour of its own.
+                        Pressable {
+                            id: ownSwatch
+                            readonly property bool own: typeof option.value === "string" && option.value.startsWith("#") && !page.swatches.includes(option.value)
+                            width: 30
+                            height: 30
+                            restRadius: own || option.picking ? Theme.cornerS : 15
+                            color: own ? option.value : Theme.surfaceContainerHighest
+                            label: Lang.t("Own colour")
+                            onClicked: option.picking = !option.picking
+                            Rectangle { anchors.fill: parent; anchors.margins: -3; radius: parent.radius + 3; color: "transparent"; border.width: ownSwatch.own || option.picking ? 2 : 0; border.color: Theme.ink }
+                            MIcon { anchors.centerIn: parent; icon: option.picking ? "expand_less" : "colorize"; size: 16; color: ownSwatch.own ? Theme.ink : Theme.inkMuted }
+                        }
                     }
                     Choice {
                         visible: option.modelData.type === "choice"
@@ -254,6 +321,7 @@ ColumnLayout {
                 clip: true
 
                 Image {
+                    id: mapPaper
                     anchors.fill: parent
                     visible: Config.wallpaper.length > 0
                     source: page.screen && Config.wallpaper.length > 0 ? "file://" + Config.wallpaperFor(page.screen) : ""
@@ -301,17 +369,21 @@ ColumnLayout {
                         Behavior on y { enabled: !grab.drag.active; Spring {} }
 
                         // The card as the desktop draws it, shrunk.
-                        Rectangle {
+                        Item {
                             id: face
                             readonly property bool sharpen: true
                             width: cardView.width + 36
                             height: cardView.height + 32
                             scale: mini.k
                             transformOrigin: Item.TopLeft
-                            radius: Theme.cornerXL
-                            color: mini.opts.look === "bare" ? "transparent" : Theme.alpha(Theme.surfaceContainer, mini.opts.look === "glass" ? 0.55 : 0.88)
-                            border.width: (mini.chosen || grab.containsMouse ? 3 : 1) / mini.k
-                            border.color: mini.chosen || grab.drag.active ? Theme.primary : (grab.containsMouse ? Theme.alpha(Theme.primary, 0.6) : Theme.alpha(Theme.outlineVariant, 0.5))
+                            WidgetCard {
+                                anchors.fill: parent
+                                opts: mini.opts
+                                kind: mini.entry ? mini.entry.kind : ""
+                                backdrop: mapPaper
+                                area: Qt.rect(mini.x, mini.y, mini.width, mini.height)
+                                live: mini.visible
+                            }
                             WidgetView {
                                 id: cardView
                                 x: 18
@@ -322,6 +394,16 @@ ColumnLayout {
                                 options: mini.opts
                                 live: mini.visible
                             }
+                        }
+                        // Picked or under the pointer.
+                        Rectangle {
+                            anchors.fill: parent
+                            anchors.margins: -2
+                            radius: Theme.cornerL
+                            color: "transparent"
+                            visible: mini.chosen || grab.containsMouse || grab.drag.active
+                            border.width: mini.chosen || grab.drag.active ? 3 : 2
+                            border.color: mini.chosen || grab.drag.active ? Theme.primary : Theme.alpha(Theme.primary, 0.6)
                         }
                         MouseArea {
                             id: grab
@@ -623,6 +705,18 @@ ColumnLayout {
                 Label { text: Lang.t("Options"); font.weight: Font.Bold; color: Theme.primary }
                 OptionList {
                     list: page.otherOptions
+                    values: page.values
+                    onChanged: (key, value) => page.setValue(key, value)
+                }
+            }
+
+            ColumnLayout {
+                visible: page.lookOptions.length > 0
+                Layout.fillWidth: true
+                spacing: 10
+                Label { text: Lang.t("Look"); font.weight: Font.Bold; color: Theme.primary }
+                OptionList {
+                    list: page.lookOptions
                     values: page.values
                     onChanged: (key, value) => page.setValue(key, value)
                 }

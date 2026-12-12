@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell.Services.UPower
 import qs.core
+import qs.services
 import qs.widgets
 
 // Power saver, balanced or performance: a thick track with a thumb that
@@ -10,6 +11,8 @@ import qs.widgets
 // name) and "compact" (the mode now; a click moves on).
 Item {
     id: root
+    // Its accent colour (option "accent"): the theme's or one of its own.
+    readonly property var pal: Widgets.palette(options.accent)
     property var options: ({})
     readonly property string look: ["tiles", "compact"].includes(options.style) ? options.style : "track"
 
@@ -36,7 +39,7 @@ Item {
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
-            MIcon { icon: root.modeIcon(PowerProfiles.profile); size: 18; filled: true; color: Theme.primary }
+            MIcon { icon: root.modeIcon(PowerProfiles.profile); size: 18; filled: true; color: root.pal.accent }
             Label { Layout.fillWidth: true; text: Lang.t("Power mode"); font.weight: Font.Bold }
             Label { text: root.modeName(PowerProfiles.profile); font.pixelSize: Theme.textLabel; color: Theme.inkMuted }
         }
@@ -57,7 +60,7 @@ Item {
                 width: track.cell
                 height: parent.height - 8
                 radius: height / 2
-                color: track.at === 0 ? Theme.tertiary : (track.at === track.count - 1 && track.count > 2 ? Theme.error : Theme.primary)
+                color: track.at === 0 ? Theme.tertiary : (track.at === track.count - 1 && track.count > 2 ? Theme.error : root.pal.accent)
                 Behavior on x { Spring { duration: Motion.spatial; easing.bezierCurve: Motion.spatialCurve } }
                 Behavior on color { Tint {} }
             }
@@ -85,7 +88,7 @@ Item {
                             icon: root.modeIcon(seg.modelData)
                             size: 22
                             filled: seg.here
-                            color: seg.here ? Theme.inkOnPrimary : Theme.inkMuted
+                            color: seg.here ? root.pal.onAccent : Theme.inkMuted
                             scale: seg.here ? 1.15 : 1
                             Behavior on scale { Spring {} }
                         }
@@ -95,7 +98,7 @@ Item {
         }
     }
 
-    function modeTone(m) { return m === PowerProfile.PowerSaver ? Theme.tertiary : (m === PowerProfile.Performance ? Theme.error : Theme.primary) }
+    function modeTone(m) { return m === PowerProfile.PowerSaver ? Theme.tertiary : (m === PowerProfile.Performance ? Theme.error : root.pal.accent) }
 
     // ---- tiles -----------------------------------------------------------------------------
     RowLayout {
@@ -113,7 +116,7 @@ Item {
                 Layout.preferredWidth: 1
                 implicitHeight: 84
                 color: here ? root.modeTone(modelData) : Theme.surfaceContainerHighest
-                tint: here ? Theme.inkOnPrimary : Theme.ink
+                tint: here ? root.pal.onAccent : Theme.ink
                 restRadius: here ? Theme.cornerXL : Theme.cornerM
                 role: Accessible.RadioButton
                 checkable: true
@@ -125,7 +128,7 @@ Item {
                     anchors.centerIn: parent
                     width: parent.width - 10
                     spacing: 4
-                    MIcon { anchors.horizontalCenter: parent.horizontalCenter; icon: root.modeIcon(tile.modelData); size: 26; filled: tile.here; color: tile.here ? Theme.inkOnPrimary : Theme.inkMuted }
+                    MIcon { anchors.horizontalCenter: parent.horizontalCenter; icon: root.modeIcon(tile.modelData); size: 26; filled: tile.here; color: tile.here ? root.pal.onAccent : Theme.inkMuted }
                     Label {
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
@@ -133,7 +136,7 @@ Item {
                         text: root.modeName(tile.modelData)
                         font.pixelSize: Theme.textLabel
                         font.weight: Font.DemiBold
-                        color: tile.here ? Theme.inkOnPrimary : Theme.ink
+                        color: tile.here ? root.pal.onAccent : Theme.ink
                     }
                 }
             }
@@ -147,7 +150,7 @@ Item {
         implicitWidth: compactRow.implicitWidth + 28
         implicitHeight: 52
         color: root.modeTone(PowerProfiles.profile)
-        tint: Theme.inkOnPrimary
+        tint: root.pal.onAccent
         restRadius: Theme.cornerL
         label: Lang.t("Power mode") + ": " + root.modeName(PowerProfiles.profile)
         onClicked: {
@@ -159,8 +162,8 @@ Item {
             id: compactRow
             anchors.centerIn: parent
             spacing: 10
-            MIcon { anchors.verticalCenter: parent.verticalCenter; icon: root.modeIcon(PowerProfiles.profile); filled: true; size: 24; color: Theme.inkOnPrimary }
-            Label { anchors.verticalCenter: parent.verticalCenter; text: root.modeName(PowerProfiles.profile); font.weight: Font.Black; color: Theme.inkOnPrimary }
+            MIcon { anchors.verticalCenter: parent.verticalCenter; icon: root.modeIcon(PowerProfiles.profile); filled: true; size: 24; color: root.pal.onAccent }
+            Label { anchors.verticalCenter: parent.verticalCenter; text: root.modeName(PowerProfiles.profile); font.weight: Font.Black; color: root.pal.onAccent }
         }
     }
 }
