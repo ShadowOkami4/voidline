@@ -14,6 +14,8 @@ Item {
     property bool main: false
     // False while windows cover the desktop: nothing is read for nobody.
     property bool live: true
+    // The wallpaper, blurred behind frosted cards.
+    property Item backdrop: null
     signal touched()
 
     readonly property var list: Widgets.desktop.filter(w => (w.screen && w.screen.length > 0) ? w.screen === screenName : main)
@@ -32,7 +34,7 @@ Item {
     Repeater {
         model: KeyedModel { keys: root.list.map(w => w.id) }
 
-        Rectangle {
+        Item {
             id: card
             required property string key
             readonly property var entry: root.byId[key] ?? null
@@ -57,10 +59,6 @@ Item {
             z: grip.drag.active ? 10 : 1
             width: view.width + 36
             height: view.height + 32
-            radius: Theme.cornerXL
-            color: opts.look === "bare" ? "transparent" : Theme.alpha(Theme.surfaceContainer, opts.look === "glass" ? 0.55 : 0.88)
-            border.width: opts.look === "bare" && !grip.drag.active && !grip.containsMouse ? 0 : 1
-            border.color: grip.drag.active ? Theme.alpha(Theme.primary, 0.7) : Theme.alpha(Theme.outlineVariant, 0.5)
             transformOrigin: Item.TopLeft
             scale: size * (grip.drag.active ? 1.03 : 1)
             Behavior on scale { Spring {} }
@@ -69,6 +67,16 @@ Item {
 
             Accessible.role: Accessible.Grouping
             Accessible.name: card.entry ? (Widgets.info(card.entry.kind) || {}).label || "" : ""
+
+            WidgetCard {
+                anchors.fill: parent
+                opts: card.opts
+                kind: card.entry ? card.entry.kind : ""
+                backdrop: root.backdrop
+                area: Qt.rect(card.x, card.y, card.shownW, card.shownH)
+                live: root.live && card.visible
+                hot: grip.drag.active || (card.opts.look === "bare" && grip.containsMouse)
+            }
 
             // Underneath the content: empty parts of the card move it.
             MouseArea {

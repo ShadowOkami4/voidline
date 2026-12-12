@@ -9,12 +9,14 @@ import qs.widgets
 // "big" (the number, large).
 Item {
     id: root
+    // Its accent colour (option "accent"): the theme's or one of its own.
+    readonly property var pal: Widgets.palette(options.accent)
     property var options: ({})
     readonly property string look: ["bar", "big"].includes(options.style) ? options.style : "ring"
 
     implicitWidth: 280
     implicitHeight: look === "ring" ? row.implicitHeight : (look === "bar" ? barLook.implicitHeight : bigLook.implicitHeight)
-    readonly property color tone: Battery.percent <= 15 && !Battery.charging ? Theme.error : (Battery.charging ? Theme.tertiary : Theme.primary)
+    readonly property color tone: Battery.percent <= 15 && !Battery.charging ? Theme.error : (Battery.charging ? Theme.tertiary : root.pal.accent)
     readonly property string status: !Battery.available ? Lang.t("Runs on mains power")
         : Battery.charging ? (Battery.percent >= 100 ? Lang.t("Full") : (seconds > 0 ? Lang.t("Full in %1", span(seconds)) : Lang.t("charging")))
         : (seconds > 0 ? Lang.t("%1 left", span(seconds)) : Lang.t("On battery"))
@@ -37,7 +39,7 @@ Item {
             size: 64
             thickness: 6
             level: Battery.percent / 100
-            tone: Battery.percent <= 15 && !Battery.charging ? Theme.error : (Battery.charging ? Theme.tertiary : Theme.primary)
+            tone: Battery.percent <= 15 && !Battery.charging ? Theme.error : (Battery.charging ? Theme.tertiary : root.pal.accent)
             icon: Battery.available ? Battery.icon : "power"
         }
         ColumnLayout {

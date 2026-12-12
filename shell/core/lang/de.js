@@ -1590,5 +1590,14 @@ var words = {
 "All widgets": "Alle Widgets",
 "Click one to see its variants and add it": "Klick eins an, um seine Varianten zu sehen und es hinzuzufügen",
 "Widgets in the bar": "Widgets in der Leiste",
-"Drag a widget to move it, click it to change it.": "Zieh ein Widget, um es zu verschieben, klick es an, um es zu ändern."
+"Drag a widget to move it, click it to change it.": "Zieh ein Widget, um es zu verschieben, klick es an, um es zu ändern.",
+"Frosted glass": "Milchglas",
+"Card colour": "Kartenfarbe",
+"Corners": "Ecken",
+"Round": "Rund",
+"Soft": "Weich",
+"Square": "Eckig",
+"Outline": "Rand",
+"Cover as background": "Cover als Hintergrund",
+"Own colour": "Eigene Farbe"
 }

@@ -8,6 +8,8 @@ import qs.widgets
 // "sliders", "dial" (a ring with - and +) and "compact" (two buttons).
 Item {
     id: root
+    // Its accent colour (option "accent"): the theme's or one of its own.
+    readonly property var pal: Widgets.palette(options.accent)
     property var options: ({})
     readonly property string look: ["dial", "compact"].includes(options.style) ? options.style : "sliders"
     readonly property bool mic: options.mic !== false && Audio.hasMic
@@ -19,14 +21,14 @@ Item {
         property bool off: false
         implicitWidth: 120
         implicitHeight: 56
-        color: off ? Theme.surfaceContainerHighest : Theme.primaryContainer
-        tint: Theme.inkOnPrimaryContainer
+        color: off ? Theme.surfaceContainerHighest : root.pal.soft
+        tint: root.pal.onSoft
         restRadius: Theme.cornerL
         Row {
             anchors.centerIn: parent
             spacing: 8
-            MIcon { anchors.verticalCenter: parent.verticalCenter; icon: big.icon; size: 22; filled: !big.off; color: big.off ? Theme.inkMuted : Theme.inkOnPrimaryContainer }
-            Label { anchors.verticalCenter: parent.verticalCenter; text: big.text; font.weight: Font.Black; color: big.off ? Theme.inkMuted : Theme.inkOnPrimaryContainer }
+            MIcon { anchors.verticalCenter: parent.verticalCenter; icon: big.icon; size: 22; filled: !big.off; color: big.off ? Theme.inkMuted : root.pal.onSoft }
+            Label { anchors.verticalCenter: parent.verticalCenter; text: big.text; font.weight: Font.Black; color: big.off ? Theme.inkMuted : root.pal.onSoft }
         }
     }
 
@@ -91,12 +93,12 @@ Item {
                 size: 104
                 thickness: 10
                 level: Audio.muted ? 0 : Audio.volume
-                tone: Theme.primary
+                tone: root.pal.accent
             }
             ColumnLayout {
                 anchors.centerIn: parent
                 spacing: -2
-                MIcon { Layout.alignment: Qt.AlignHCenter; icon: Audio.icon; size: 22; color: Theme.primary }
+                MIcon { Layout.alignment: Qt.AlignHCenter; icon: Audio.icon; size: 22; color: root.pal.accent }
                 Label {
                     Layout.alignment: Qt.AlignHCenter
                     text: Audio.muted ? "–" : Math.round(Audio.volume * 100)

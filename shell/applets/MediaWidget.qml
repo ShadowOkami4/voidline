@@ -14,6 +14,12 @@ import qs.widgets
 //   terminal  monospace, a prompt, a progress bar made of blocks
 Item {
     id: root
+    // Its accent colour (option "accent"): the theme's or one of its own.
+    readonly property var pal: Widgets.palette(options.accent)
+    // On frosted glass, without a card or over the cover the styles drop
+    // their own background, so what is behind shows through.
+    readonly property bool clear: options.look === "glass" || options.look === "bare" || (options.artBack === true && Media.available && Media.art.length > 0)
+    readonly property color face: clear ? "transparent" : Theme.secondaryContainer
     property var options: ({})
 
     readonly property string style: ["card", "wide", "vinyl", "terminal"].includes(options.style) ? options.style : "card"
@@ -79,7 +85,7 @@ Item {
     // A bar that shows how far the track is; a click or drag seeks.
     component SeekBar: Item {
         id: bar
-        property color fill: Theme.primary
+        property color fill: root.pal.accent
         property color track: Theme.alpha(Theme.inkOnSecondaryContainer, 0.18)
         implicitHeight: 16
         Rectangle {
@@ -122,8 +128,8 @@ Item {
         Pressable {
             implicitWidth: Math.round(parent.big * 1.4)
             implicitHeight: parent.big
-            color: Theme.primary
-            tint: Theme.inkOnPrimary
+            color: root.pal.accent
+            tint: root.pal.onAccent
             restRadius: Media.playing ? Theme.cornerL : Theme.cornerFull
             pressedRadius: Theme.cornerM
             label: Media.playing ? Lang.t("Pause") : Lang.t("Play")
@@ -133,7 +139,7 @@ Item {
                 icon: Media.playing ? "pause" : "play_arrow"
                 filled: true
                 size: 30
-                color: Theme.inkOnPrimary
+                color: root.pal.onAccent
             }
         }
         IconBtn {
@@ -150,7 +156,7 @@ Item {
     // ---- card ---------------------------------------------------------------------------------
     Component {
         id: card
-        MediaCard {}
+        MediaCard { face: root.face; accent: root.pal.accent; onAccent: root.pal.onAccent }
     }
 
     // ---- wide ---------------------------------------------------------------------------------
@@ -159,7 +165,7 @@ Item {
         Rectangle {
             implicitHeight: 168
             radius: Theme.cornerXL
-            color: Theme.secondaryContainer
+            color: root.face
             RowLayout {
                 anchors.fill: parent
                 anchors.margins: 14
@@ -223,7 +229,7 @@ Item {
         Rectangle {
             implicitHeight: col.implicitHeight + 36
             radius: Theme.cornerXL
-            color: Theme.secondaryContainer
+            color: root.face
             ColumnLayout {
                 id: col
                 x: 18
@@ -324,13 +330,13 @@ Item {
             id: term
             readonly property color text: "#D9D4E6"
             readonly property color dim: "#7D7690"
-            readonly property color accent: Theme.primary
+            readonly property color accent: root.pal.accent
             readonly property int cells: 30
             implicitHeight: lines.implicitHeight + 32
             radius: Theme.cornerM
-            color: "#0C0B10"
+            color: root.clear ? Theme.alpha("#0C0B10", 0.35) : "#0C0B10"
             border.width: 1
-            border.color: Theme.alpha(Theme.primary, 0.35)
+            border.color: Theme.alpha(root.pal.accent, 0.35)
 
             component Mono: Text {
                 font.family: "monospace"

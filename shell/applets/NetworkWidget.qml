@@ -8,6 +8,8 @@ import qs.widgets
 // "row", "tile" (a square with a large symbol) and "minimal" (one line).
 Item {
     id: root
+    // Its accent colour (option "accent"): the theme's or one of its own.
+    readonly property var pal: Widgets.palette(options.accent)
     property var options: ({})
     readonly property string look: ["tile", "minimal"].includes(options.style) ? options.style : "row"
     readonly property string kindText: Network.type === "wifi" ? "Wi-Fi" : (Network.type === "ethernet" ? Lang.t("Cable") : Lang.t("Not connected"))
@@ -24,8 +26,8 @@ Item {
         Item {
             implicitWidth: 44
             implicitHeight: 44
-            Blob { anchors.fill: parent; lobes: 8; fill: Network.connected ? Theme.primaryContainer : Theme.surfaceContainerHighest }
-            MIcon { anchors.centerIn: parent; icon: Network.icon; size: 22; filled: true; color: Network.connected ? Theme.inkOnPrimaryContainer : Theme.inkMuted }
+            Blob { anchors.fill: parent; lobes: 8; fill: Network.connected ? root.pal.soft : Theme.surfaceContainerHighest }
+            MIcon { anchors.centerIn: parent; icon: Network.icon; size: 22; filled: true; color: Network.connected ? root.pal.onSoft : Theme.inkMuted }
         }
         ColumnLayout {
             Layout.fillWidth: true
@@ -63,8 +65,8 @@ Item {
         Item {
             implicitWidth: 72
             implicitHeight: 72
-            Blob { anchors.fill: parent; lobes: 8; fill: Network.connected ? Theme.primary : Theme.surfaceContainerHighest }
-            MIcon { anchors.centerIn: parent; icon: Network.icon; size: 36; filled: true; color: Network.connected ? Theme.inkOnPrimary : Theme.inkMuted }
+            Blob { anchors.fill: parent; lobes: 8; fill: Network.connected ? root.pal.accent : Theme.surfaceContainerHighest }
+            MIcon { anchors.centerIn: parent; icon: Network.icon; size: 36; filled: true; color: Network.connected ? root.pal.onAccent : Theme.inkMuted }
         }
         ColumnLayout {
             Layout.fillWidth: true
@@ -97,7 +99,7 @@ Item {
         id: minimal
         visible: root.look === "minimal"
         spacing: 10
-        MIcon { icon: Network.icon; size: 22; filled: true; color: Network.connected ? Theme.primary : Theme.inkMuted }
+        MIcon { icon: Network.icon; size: 22; filled: true; color: Network.connected ? root.pal.accent : Theme.inkMuted }
         Label { text: Network.label; font.weight: Font.Bold }
         Label { text: "· " + root.kindText; color: Theme.inkMuted }
     }

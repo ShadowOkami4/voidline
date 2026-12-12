@@ -9,6 +9,8 @@ import qs.widgets
 // battery as a bar and wide buttons).
 Item {
     id: root
+    // Its accent colour (option "accent"): the theme's or one of its own.
+    readonly property var pal: Widgets.palette(options.accent)
     property var options: ({})
     readonly property string look: options.style === "card" ? "card" : "row"
 
@@ -96,7 +98,7 @@ Item {
                 implicitWidth: 60
                 implicitHeight: 60
                 Blob { anchors.fill: parent; lobes: 5; fill: root.here ? Theme.tertiary : Theme.surfaceContainerHighest }
-                MIcon { anchors.centerIn: parent; icon: "smartphone"; size: 30; filled: true; color: root.here ? Theme.inkOnPrimary : Theme.inkMuted }
+                MIcon { anchors.centerIn: parent; icon: "smartphone"; size: 30; filled: true; color: root.here ? root.pal.onAccent : Theme.inkMuted }
             }
             ColumnLayout {
                 Layout.fillWidth: true

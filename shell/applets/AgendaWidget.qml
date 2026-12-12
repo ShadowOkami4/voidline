@@ -10,6 +10,8 @@ import qs.widgets
 // sheet next to the list) and "next" (only the next event, large).
 Item {
     id: root
+    // Its accent colour (option "accent"): the theme's or one of its own.
+    readonly property var pal: Widgets.palette(options.accent)
     property var options: ({})
     readonly property string look: ["sheet", "next"].includes(options.style) ? options.style : "list"
 
@@ -43,7 +45,7 @@ Item {
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
-            MIcon { icon: "event"; size: 18; color: Theme.primary }
+            MIcon { icon: "event"; size: 18; color: root.pal.accent }
             Label { Layout.fillWidth: true; text: Lang.t("Agenda"); font.weight: Font.Bold }
             IconBtn {
                 icon: "add"
@@ -72,7 +74,7 @@ Item {
                     implicitWidth: 4
                     Layout.fillHeight: true
                     radius: 2
-                    color: line.modelData.inDays === 0 ? Theme.primary : (line.modelData.e.own ? Theme.tertiary : Theme.secondary)
+                    color: line.modelData.inDays === 0 ? root.pal.accent : (line.modelData.e.own ? Theme.tertiary : Theme.secondary)
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -100,13 +102,13 @@ Item {
             Rectangle {
                 width: parent.width
                 height: 30
-                color: Theme.primary
+                color: root.pal.accent
                 Label {
                     anchors.centerIn: parent
                     text: Lang.date(clock.date, "MMMM")
                     font.pixelSize: Theme.textLabel
                     font.weight: Font.Black
-                    color: Theme.inkOnPrimary
+                    color: root.pal.onAccent
                 }
             }
             Label {
@@ -144,7 +146,7 @@ Item {
                     Layout.fillWidth: true
                     spacing: 0
                     Label { Layout.fillWidth: true; elide: Text.ElideRight; text: item.modelData.e.title; font.weight: Font.DemiBold }
-                    Label { Layout.fillWidth: true; elide: Text.ElideRight; text: root.when(item.modelData); font.pixelSize: Theme.textLabelS; color: item.modelData.inDays === 0 ? Theme.primary : Theme.inkMuted }
+                    Label { Layout.fillWidth: true; elide: Text.ElideRight; text: root.when(item.modelData); font.pixelSize: Theme.textLabelS; color: item.modelData.inDays === 0 ? root.pal.accent : Theme.inkMuted }
                 }
             }
         }
@@ -161,7 +163,7 @@ Item {
             text: nextLook.first ? root.when(nextLook.first) : Lang.t("Agenda")
             font.pixelSize: Theme.textLabel
             font.weight: Font.Black
-            color: Theme.primary
+            color: root.pal.accent
         }
         Label {
             Layout.fillWidth: true

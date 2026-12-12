@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Widgets: more to customise**. Each desktop widget has a card colour,
+  an accent colour (eight to pick, the theme's or one of its own with a
+  colour picker), round, soft or square corners and an outline switch.
+- **Frosted glass** replaces "see-through": the wallpaper behind a widget,
+  live wallpapers too, is blurred. The media widget can show its cover,
+  blurred, as the background, and its styles no longer draw their own
+  solid card over a see-through one.
 - Bar widgets and tray icons open their panel right where they are (under
   them, or over them in the Windows style), kept on the screen.
 - **Widget variants**: every widget has two or three looks now. Clock

@@ -10,6 +10,8 @@ import qs.widgets
 // around it) and "compact" (one row of chips).
 Item {
     id: root
+    // Its accent colour (option "accent"): the theme's or one of its own.
+    readonly property var pal: Widgets.palette(options.accent)
     property var options: ({})
     readonly property string look: ["ring", "compact"].includes(options.style) ? options.style : "presets"
 
@@ -27,7 +29,7 @@ Item {
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
-            MIcon { icon: "timer"; size: 18; filled: Countdown.running; color: Theme.primary }
+            MIcon { icon: "timer"; size: 18; filled: Countdown.running; color: root.pal.accent }
             Label { Layout.fillWidth: true; text: Lang.t("Timer"); font.weight: Font.Bold }
         }
 
@@ -38,7 +40,7 @@ Item {
             Ring {
                 size: 56
                 level: Countdown.total > 0 ? Countdown.left / Countdown.total : 0
-                tone: Countdown.left <= 10 ? Theme.error : Theme.primary
+                tone: Countdown.left <= 10 ? Theme.error : root.pal.accent
             }
             Label {
                 Layout.fillWidth: true
@@ -99,7 +101,7 @@ Item {
                 size: 150
                 thickness: 12
                 level: Countdown.running && Countdown.total > 0 ? Countdown.left / Countdown.total : 0
-                tone: Countdown.running && Countdown.left <= 10 ? Theme.error : Theme.primary
+                tone: Countdown.running && Countdown.left <= 10 ? Theme.error : root.pal.accent
             }
             ColumnLayout {
                 anchors.centerIn: parent
@@ -148,7 +150,7 @@ Item {
         id: compact
         visible: root.look === "compact"
         spacing: 6
-        MIcon { icon: "timer"; size: 22; filled: Countdown.running; color: Theme.primary }
+        MIcon { icon: "timer"; size: 22; filled: Countdown.running; color: root.pal.accent }
         Label {
             visible: Countdown.running
             text: Countdown.text

@@ -78,6 +78,7 @@ Singleton {
                 { key: "click", label: Lang.t("A click"), type: "choice", def: "open", where: "bar", choices: [
                     { value: "open", label: Lang.t("Opens the card") }, { value: "toggle", label: Lang.t("Plays or pauses") }] },
                 { key: "wheel", label: Lang.t("Scrolling skips tracks"), type: "bool", def: false, where: "bar" },
+                { key: "artBack", label: Lang.t("Cover as background"), type: "bool", def: true, where: "desktop" },
                 { key: "hide", label: Lang.t("Hide when nothing plays"), type: "bool", def: false }
             ] },
         { kind: "calendar", icon: "event", lobes: 4, label: Lang.t("Agenda"), hint: Lang.t("Your next events"), w: 336, h: 200, bar: true,
@@ -117,10 +118,25 @@ Singleton {
     // How every desktop card can look.
     readonly property var cardOptions: [
         { key: "look", label: Lang.t("Background"), type: "choice", def: "solid", choices: [
-            { value: "solid", label: Lang.t("Card") }, { value: "glass", label: Lang.t("See-through") }, { value: "bare", label: Lang.t("None") }] },
+            { value: "solid", label: Lang.t("Card") }, { value: "glass", label: Lang.t("Frosted glass") }, { value: "bare", label: Lang.t("None") }] },
+        { key: "tone", label: Lang.t("Card colour"), type: "colour", def: "theme" },
+        { key: "accent", label: Lang.t("Accent colour"), type: "colour", def: "theme" },
+        { key: "corners", label: Lang.t("Corners"), type: "choice", def: "round", choices: [
+            { value: "round", label: Lang.t("Round") }, { value: "soft", label: Lang.t("Soft") }, { value: "square", label: Lang.t("Square") }] },
+        { key: "outline", label: Lang.t("Outline"), type: "bool", def: true },
         { key: "size", label: Lang.t("Size"), type: "choice", def: 1, choices: [
             { value: 0.85, label: Lang.t("Small") }, { value: 1, label: Lang.t("Normal") }, { value: 1.2, label: Lang.t("Large") }] }
     ]
+    // The colours a widget draws its accent in: the theme's, or those made
+    // from a colour of its own (#rrggbb), with ink that stays readable.
+    function palette(c) {
+        if (typeof c !== "string" || !/^#[0-9a-fA-F]{6}$/.test(c))
+            return { accent: Theme.primary, onAccent: Theme.inkOnPrimary, soft: Theme.primaryContainer, onSoft: Theme.inkOnPrimaryContainer }
+        const col = Qt.color(c)
+        const light = 0.299 * col.r + 0.587 * col.g + 0.114 * col.b > 0.6
+        return { accent: col, onAccent: light ? "#1B1A1F" : "#FFFFFF",
+            soft: Qt.tint(Theme.surfaceContainerHighest, Theme.alpha(col, 0.45)), onSoft: Theme.ink }
+    }
     function info(kind) { return kinds.find(k => k.kind === kind) ?? null }
 
     // Only known kinds, so a typo in the file does not draw an empty card.
