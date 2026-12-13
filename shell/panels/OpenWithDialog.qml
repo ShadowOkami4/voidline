@@ -9,7 +9,7 @@ import qs.widgets
 
 // "Open with": pick the app for a file, once or from now on. Opened from a
 // desktop icon, from Files (Scripts > Open with…) or with
-//   qs -c voidline ipc call shell openWith /path/to/file
+//   qs -p "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/voidline" ipc call shell openWith /path/to/file
 Scope {
     id: root
 

@@ -71,6 +71,10 @@ true`]
     }
     // "" is the normal view; "wifi" and "bluetooth" are the mini menus.
     property string view: ""
+    Connections {
+        target: Network
+        function onHasWifiChanged() { if (!Network.hasWifi && root.view === "wifi") root.view = "" }
+    }
 
     onOpenChanged: { armed = ""; view = ""; fold = ""; unfolded = []; if (open) { Sys.once(); who.running = true }; Vpn.watching = open }
     Behavior on panelHeight { Spring { duration: Motion.spatial; easing.bezierCurve: Motion.spatialCurve } }
@@ -302,11 +306,11 @@ true`]
                 title: !Network.hasWifi ? Lang.t("Network") : Network.type === "ethernet" ? "Ethernet" : Lang.t("Wi-Fi")
                 subtitle: Network.label
                 active: Network.connected
-                enabledInput: Network.available
-                opacity: (Network.available ? 1 : 0.5) * root.shown(1)
+                enabledInput: true
+                opacity: root.shown(1)
                 hasMore: Network.available && Network.hasWifi
                 onMore: root.view = "wifi"
-                onClicked: Network.hasWifi ? Network.setWifi(!Network.wifiEnabled) : Shell.openSettings("network")
+                onClicked: Network.hasWifi && Network.type !== "ethernet" ? Network.setWifi(!Network.wifiEnabled) : Shell.openSettings("network")
             }
             Tile {
                 Layout.fillWidth: true
@@ -572,7 +576,7 @@ true`]
                     visible: noteRow.modelData.kind === "card" && !!noteRow.modelData.n
                     width: parent.width
                     notification: noteRow.modelData.n
-                    onDismissed: if (noteRow.modelData.n) noteRow.modelData.n.dismiss()
+                    onDismissed: if (noteRow.modelData.n?.tracked) noteRow.modelData.n.dismiss()
                 }
                 // "4 more from Discord": opens the group.
                 Pressable {

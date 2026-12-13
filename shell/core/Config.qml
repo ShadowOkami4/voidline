@@ -37,6 +37,17 @@ Singleton {
     property alias windowTones: data.windowTones
     property alias barOpacity: data.barOpacity
     property alias dockOpacity: data.dockOpacity
+    property alias clockZone: data.clockZone
+    property alias workspaceZone: data.workspaceZone
+    property alias barClockLayout: data.barClockLayout
+    property alias clockFirst: data.clockFirst
+    property alias barPairGap: data.barPairGap
+    property alias workspaceStep: data.workspaceStep
+    property alias workspaceNumbers: data.workspaceNumbers
+    property alias barBlur: data.barBlur
+    property alias dockBlur: data.dockBlur
+    property alias tintGtk4: data.tintGtk4
+    property alias themeExternal: data.themeExternal
     property alias barTint: data.barTint
     property alias tabletIdentity: data.tabletIdentity
     // Whole-shell size factor (0.5 - 1.5). Applied at start by start.sh.
@@ -327,6 +338,17 @@ Singleton {
             property list<string> windowTones: []
             property int barOpacity: -1
             property int dockOpacity: 82
+            property string clockZone: ""
+            property string workspaceZone: ""
+            property string barClockLayout: ""
+            property bool clockFirst: true
+            property int barPairGap: 12
+            property int workspaceStep: 14
+            property bool workspaceNumbers: false
+            property bool barBlur: true
+            property bool dockBlur: false
+            property bool tintGtk4: true
+            property bool themeExternal: true
             property string barTint: ""
             property string tabletIdentity: ""
             property real uiScale: 0.75

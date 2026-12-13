@@ -52,9 +52,9 @@ ColumnLayout {
         visible: Appearance.available
         icon: Config.dark ? "dark_mode" : "light_mode"
         lobes: 9
-        title: Config.dark ? Lang.t("Apps look dark") : Lang.t("Apps look light")
+        title: !Config.themeExternal || !Config.syncAppTheme ? Lang.t("Apps choose their own look.") : Config.dark ? Lang.t("Apps look dark") : Lang.t("Apps look light")
         subtitle: Config.autoTheme ? Lang.t("Light by day, dark from 19:00.")
-            : (Config.syncAppTheme ? Lang.t("Apps follow the shell's dark or light look.") : Lang.t("Apps choose their own look."))
+            : (Config.themeExternal && Config.syncAppTheme ? Lang.t("Apps follow the shell's dark or light look.") : Lang.t("Apps choose their own look."))
 
         extra: ColumnLayout {
             Layout.fillWidth: true
@@ -84,14 +84,21 @@ ColumnLayout {
                 spacing: 10
                 StatTile { icon: "category"; hue: 1; value: Appearance.iconTheme || Lang.t("Default"); label: Lang.t("Icons") }
                 StatTile { icon: "arrow_selector_tool"; hue: 2; value: (Appearance.cursorTheme || Lang.t("Default")) + " · " + Appearance.cursorSize; label: Lang.t("Mouse pointer") }
-                StatTile { icon: "format_color_fill"; hue: 4; value: Config.appColors ? Lang.t("Voidline") : Lang.t("Their own"); label: Lang.t("Colours") }
+                StatTile { icon: "format_color_fill"; hue: 4; value: Config.themeExternal && Config.appColors ? Lang.t("Voidline") : Lang.t("Their own"); label: Lang.t("Colours") }
             }
         }
     }
 
     SegGroup {
-        visible: Appearance.available
         title: Lang.t("Look")
+        SegItem {
+            icon: "format_paint"
+            title: Lang.t("External apps")
+            description: Lang.t("Theme backup, GTK, Nautilus")
+            clickable: true
+            onClicked: Shell.openSettings("externalapps")
+            MIcon { icon: "chevron_right"; color: Theme.inkMuted }
+        }
         SegItem {
             icon: "routine"
             hue: 5
@@ -101,23 +108,8 @@ ColumnLayout {
             Toggle { checked: Config.autoTheme; onToggled: v => Config.autoTheme = v }
         }
         SegItem {
-            icon: "contrast"
-            hue: 0
-            lobes: 8
-            title: Lang.t("Apps follow dark and light")
-            description: Lang.t("Tells apps to use the same dark or light look as the shell.")
-            Toggle { checked: Config.syncAppTheme; onToggled: v => Config.syncAppTheme = v }
-        }
-        SegItem {
-            icon: "format_color_fill"
-            hue: 4
-            lobes: 4
-            title: Lang.t("Apps use Voidline's colours")
-            description: Lang.t("The file manager and other GTK apps take the shell's colours. Restart an app to see it.")
-            Toggle { checked: Config.appColors; onToggled: v => Config.appColors = v }
-        }
-        SegItem {
             id: icons
+            visible: Appearance.available
             readonly property bool expanded: page.open === "icons"
             icon: "category"
             hue: 1
@@ -144,6 +136,7 @@ ColumnLayout {
         }
         SegItem {
             id: pointer
+            visible: Appearance.available
             readonly property bool expanded: page.open === "cursor"
             icon: "arrow_selector_tool"
             hue: 2

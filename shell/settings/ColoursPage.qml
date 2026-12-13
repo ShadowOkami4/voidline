@@ -186,7 +186,7 @@ ColumnLayout {
         visible: Config.autoTheme
         Layout.topMargin: -12
         Layout.leftMargin: 8
-        text: Lang.t("Light from 7:00, dark from 19:00. Apps follow too when that is on under Apps & startup.")
+        text: Lang.t("Light from 7:00, dark from 19:00. Apps follow too when that is on under External apps.")
         font.pixelSize: Theme.textLabel
         color: Theme.inkMuted
     }
@@ -572,7 +572,8 @@ ColumnLayout {
                 spacing: 10
                 Repeater {
                     model: ["#8E6BFF", "#4C8DFF", "#22B8A6", "#5FAE4B", "#E0A21B", "#F2743A", "#E5484D", "#E255A1",
-                            "#A69BD8", "#577C99", "#4AA9C5", "#839564", "#CA8E75", "#B66580"]
+                            "#A69BD8", "#577C99", "#4AA9C5", "#839564", "#CA8E75", "#B66580", "#A23ACD", "#FF758C",
+                            "#FFBA49", "#87CC9A", "#007F86", "#6BB5FF", "#4F46B0", "#888888"]
                     Item {
                         id: swatch
                         required property string modelData
@@ -589,7 +590,8 @@ ColumnLayout {
                             anchors.centerIn: parent
                             icon: "check"
                             size: 24
-                            color: "#FFFFFF"
+                            readonly property color background: swatch.modelData
+                            color: Theme.symbolInk(background)
                             scale: swatch.current ? 1 : 0
                             Behavior on scale { Spring {} }
                         }

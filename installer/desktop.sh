@@ -104,7 +104,7 @@ if [[ $choice == both && $dry == no ]]; then
     [[ $preferred == hyprland || $preferred == niri ]] || die "Invalid session"
 fi
 if [[ $preset == full ]] && ! ask "Recommended full desktop? Choose no to customise." y; then preset=custom; fi
-packages=(quickshell ttf-material-symbols-variable polkit qt6-declarative qt6-svg xdg-user-dirs xdg-utils xdg-desktop-portal xdg-desktop-portal-gtk libnotify ghostty)
+packages=(quickshell python ttf-material-symbols-variable polkit qt6-declarative qt6-svg xdg-user-dirs xdg-utils xdg-desktop-portal xdg-desktop-portal-gtk libnotify ghostty)
 services=()
 skipped=()
 for wm in "${sessions[@]}"; do
@@ -128,7 +128,7 @@ if feature "PipeWire sound, WirePlumber and profile controls"; then
 fi
 if feature "Inter, emoji and Papirus icons"; then packages+=(inter-font noto-fonts-emoji papirus-icon-theme); fi
 if feature "Files and web browser"; then packages+=(nautilus firefox); fi
-if feature "Clipboard, screenshots, colour sampling and recording"; then packages+=(wl-clipboard cliphist grim slurp wf-recorder swappy hyprpicker); fi
+if feature "Clipboard, screenshots, colour sampling and recording"; then packages+=(wl-clipboard cliphist grim slurp wf-recorder swappy python-gobject python-cairo gtk4-layer-shell); fi
 if feature "Keyring and power controls"; then packages+=(gnome-keyring upower brightnessctl); fi
 if feature "Printing"; then packages+=(cups); services+=(cups); fi
 if feature "Native drawing tablets and input diagnostics"; then packages+=(libinput); skipped+=("OTD optional, never installed from the AUR automatically"); fi

@@ -14,6 +14,13 @@ Scope {
     id: root
 
     PolkitAgent { id: agent }
+    // A competing agent may already own the session. Never displace it.
+    Timer {
+        interval: 3000
+        running: true
+        onTriggered: if (!agent.isRegistered)
+            console.warn("Voidline Polkit agent is not registered. Check the session bus and existing authentication agents.")
+    }
     readonly property var flow: agent.flow
 
     LazyLoader {

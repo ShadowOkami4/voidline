@@ -46,13 +46,13 @@ case ${1:-} in
     *) die "Unknown option. See --help." ;;
 esac
 
-required=(quickshell ttf-material-symbols-variable)
+required=(quickshell python ttf-material-symbols-variable)
 recommended=(ghostty cups avahi inter-font papirus-icon-theme brightnessctl networkmanager bluez upower pipewire wireplumber
-    libnotify grim slurp wl-clipboard cliphist wf-recorder swappy gammastep pacman-contrib wtype
+    libnotify grim slurp python-gobject python-cairo gtk4-layer-shell wl-clipboard cliphist wf-recorder swappy gammastep pacman-contrib wtype
     xdg-desktop-portal xdg-desktop-portal-gtk gnome-keyring fwupd)
 # Screen sharing and file dialogs for apps need the portal of the compositor in use.
 command -v Hyprland >/dev/null && recommended+=(xdg-desktop-portal-hyprland hyprsunset)
-command -v niri >/dev/null && recommended+=(xdg-desktop-portal-gnome)
+command -v niri >/dev/null && recommended+=(xdg-desktop-portal-gnome xwayland-satellite)
 
 missing() { local out=(); for p in "$@"; do pacman -Qq "$p" &>/dev/null || out+=("$p"); done; echo "${out[*]}"; }
 

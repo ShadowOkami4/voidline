@@ -3,6 +3,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import QtQuick
 import qs.core
+import "Tasks.js" as Tasks
 
 // Hyprland (Lua config era, 0.55+): dispatchers are Lua expressions.
 // Minimised windows live on the special workspace "special:minimized".
@@ -13,7 +14,7 @@ QtObject {
 
     readonly property var windows: Hyprland.toplevels.values.map(t => ({
         id: t.address,
-        mapped: mapping[String(t.address).replace(/^0x/, "")] ?? t.lastIpcObject?.mapped,
+        mapped: mapping === null ? t.lastIpcObject?.mapped : mapping[Tasks.address(t.address)],
         appId: (t.wayland && t.wayland.appId) || (t.lastIpcObject && t.lastIpcObject.class) || "",
         title: t.title || "",
         // Hyprland keeps the last window "activated" on an empty workspace.
@@ -116,17 +117,25 @@ QtObject {
     property bool sharing: false
     // The toplevel can outlive an XWayland unmap. Use explicit mapped flags
     // from the full snapshot, never infer visibility from title or size.
-    property var mapping: ({})
+    property var mapping: null
+    readonly property string addresses: Hyprland.toplevels.values.map(t => t.address).sort().join(",")
+    onAddressesChanged: if (syncTasks) syncTasks.start()
+    property int generation: 0
+    property int requested: 0
+    property Timer retryTasks: Timer { interval: 1500; onTriggered: root.syncTasks.start() }
     property Process taskSnapshot: Process {
         command: ["hyprctl", "-j", "clients", "-a"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    const flags = {}
-                    for (const c of JSON.parse(text))
-                        if (typeof c.mapped === "boolean") flags[String(c.address).replace(/^0x/, "")] = c.mapped
+                    const flags = Tasks.snapshot(JSON.parse(text))
+                    if (root.requested !== root.generation) return
                     root.mapping = flags
-                } catch (e) { root.mapping = ({}) }
+                    root.retryTasks.stop()
+                } catch (e) {
+                    // Preserve the last verified snapshot across IPC failures.
+                    root.retryTasks.restart()
+                }
             }
         }
     }
@@ -136,6 +145,7 @@ QtObject {
         running: true
         onTriggered: {
             if (root.taskSnapshot.running) { restart(); return }
+            root.requested = root.generation
             Hyprland.refreshToplevels()
             root.taskSnapshot.running = true
         }
@@ -145,7 +155,17 @@ QtObject {
     property Connections plug: Connections {
         target: Hyprland
         function onRawEvent(event) {
-            if (event.name === "openwindow" || event.name === "closewindow") root.syncTasks.restart()
+            if (event.name === "openwindow" || event.name === "closewindow") {
+                root.generation++
+                const id = Tasks.address(String(event.data).split(",")[0])
+                if (root.mapping !== null && /^[a-f0-9]+$/.test(id)) {
+                    const flags = Object.assign({}, root.mapping)
+                    if (event.name === "closewindow") delete flags[id]
+                    else flags[id] = true
+                    root.mapping = flags
+                }
+                root.syncTasks.start()
+            }
             if (event.name.startsWith("monitoradded") || event.name.startsWith("monitorremoved")) { root.refreshLater.restart(); root.lookLater.restart() }
             else if (/^(moveworkspace|createworkspace|destroyworkspace|configreloaded)/.test(event.name)) root.lookLater.restart()
             // "screencast>>1,0": an app started (1) or stopped (0) capturing.
