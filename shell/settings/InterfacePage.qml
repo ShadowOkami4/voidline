@@ -66,7 +66,7 @@ ColumnLayout {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 10 * page.k
                 Row {
-                    visible: Config.windowButtons && Compositor.name === "hyprland"
+                    visible: Config.windowButtons && Compositor.supported
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 4 * page.k
                     Repeater {
@@ -80,7 +80,7 @@ ColumnLayout {
                     }
                 }
                 Rectangle {
-                    visible: Config.windowButtons && Compositor.name === "hyprland"
+                    visible: Config.windowButtons && Compositor.supported
                     anchors.verticalCenter: parent.verticalCenter
                     width: 1; height: 22 * page.k
                     color: Theme.outlineVariant
@@ -218,8 +218,64 @@ ColumnLayout {
     }
 
     SegGroup {
-        visible: Compositor.name === "hyprland"
+        visible: Compositor.supported
         title: Lang.t("Bar")
+        SegItem {
+            icon: "notifications"
+            title: Lang.t("Notification bell")
+            Dropdown {
+                width: 160
+                value: Config.bellZone
+                options: [{value: "", label: Lang.t("Off")}, {value: "left", label: Lang.t("Left")},
+                    {value: "center", label: Lang.t("Centre")}, {value: "right", label: Lang.t("Right")}]
+                onPicked: v => Config.bellZone = v
+            }
+        }
+        SegItem {
+            icon: "touch_app"
+            title: Lang.t("Open tray menus with left click")
+            description: Lang.t("Right click activates the app instead.")
+            Toggle { checked: Config.trayMenuFirst; onToggled: v => Config.trayMenuFirst = v }
+        }
+        SegItem {
+            icon: "palette"
+            title: Lang.t("Bar colour")
+            Row {
+                spacing: 10
+                Rectangle {
+                    width: 130; height: 40; radius: 20
+                    color: Theme.surfaceContainerHighest
+                    TextInput {
+                        anchors.centerIn: parent
+                        color: Theme.ink
+                        text: Config.barTint || String(Style.barBase)
+                        selectByMouse: true
+                        maximumLength: 7
+                        onEditingFinished: {
+                            if (/^#[0-9a-f]{6}$/i.test(text)) Config.barTint = text
+                            else text = Qt.binding(() => Config.barTint || String(Style.barBase))
+                        }
+                    }
+                }
+                Rectangle { width: 40; height: 40; radius: 20; color: Style.barBase }
+                IconBtn { icon: "restart_alt"; label: Lang.t("Reset"); onClicked: { Config.barTint = ""; Config.barOpacity = -1 } }
+            }
+        }
+        SliderItem {
+            icon: "opacity"
+            title: Lang.t("Bar opacity")
+            suffix: "%"
+            value: Config.barOpacity < 0 ? (Style.macos ? 78 : 100) : Config.barOpacity
+            onChanged: v => Config.barOpacity = v
+        }
+        SliderItem {
+            visible: Style.dock
+            icon: "dock_to_bottom"
+            title: Lang.t("Dock opacity")
+            suffix: "%"
+            value: Config.dockOpacity
+            onChanged: v => Config.dockOpacity = v
+        }
         SegItem {
             icon: "cancel_presentation"
             hue: 1
@@ -229,6 +285,38 @@ ColumnLayout {
             Toggle { checked: Config.windowButtons; onToggled: v => Config.windowButtons = v }
         }
         SegItem {
+            visible: Config.windowButtons && !Style.windows
+            icon: "palette"
+            title: Lang.t("Window button colours")
+            Row {
+                spacing: 8
+                Repeater {
+                    model: [Theme.error, Theme.tertiary, Theme.primary]
+                    Rectangle {
+                        required property int index
+                        required property color modelData
+                        width: 102; height: 40; radius: 20
+                        color: Theme.surfaceContainerHighest
+                        TextInput {
+                            anchors.centerIn: parent
+                            color: Theme.ink
+                            text: Config.windowTones[parent.index] || String(parent.modelData)
+                            maximumLength: 7
+                            selectByMouse: true
+                            onEditingFinished: {
+                                const next = Array.from(Config.windowTones)
+                                while (next.length < 3) next.push("")
+                                next[parent.index] = /^#[0-9a-f]{6}$/i.test(text) ? text : ""
+                                Config.windowTones = next
+                            }
+                        }
+                    }
+                }
+                IconBtn { icon: "restart_alt"; label: Lang.t("Reset"); onClicked: Config.windowTones = [] }
+            }
+        }
+        SegItem {
+            visible: Compositor.name === "hyprland"
             icon: "workspaces"
             hue: 2
             lobes: 4

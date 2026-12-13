@@ -22,6 +22,13 @@ use zbus::message::{Message, Type};
 use zbus::zvariant::{OwnedFd, OwnedObjectPath, OwnedValue};
 use zbus::{Connection, MatchRule, MessageStream};
 
+fn shell_dir() -> std::path::PathBuf {
+    let base = std::env::var_os("XDG_CONFIG_HOME").filter(|p| !p.is_empty())
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config"));
+    base.join("quickshell/voidline")
+}
+
 const NAME: &str = "org.freedesktop.impl.portal.desktop.voidline";
 const LUMINOUS: &str = "org.freedesktop.impl.portal.desktop.luminous";
 const REMOTE: &str = "org.freedesktop.impl.portal.RemoteDesktop";
@@ -89,7 +96,8 @@ async fn ask(app: &str) -> bool {
     let file = format!("{dir}/voidline-remote-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed));
     let _ = tokio::fs::remove_file(&file).await;
     let shown = tokio::process::Command::new("qs")
-        .args(["-c", "voidline", "ipc", "call", "remote", "ask", app, &file])
+        .arg("-p").arg(shell_dir())
+        .args(["ipc", "call", "remote", "ask", app, &file])
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .status()
@@ -112,7 +120,8 @@ async fn ask(app: &str) -> bool {
     }
     // Too late: tell the shell to close the dialog.
     let _ = tokio::process::Command::new("qs")
-        .args(["-c", "voidline", "ipc", "call", "remote", "expire", &file])
+        .arg("-p").arg(shell_dir())
+        .args(["ipc", "call", "remote", "expire", &file])
         .status()
         .await;
     false

@@ -2,6 +2,7 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Widgets
 import QtQuick
+import "../compositor/Tasks.js" as Tasks
 import QtQuick.Layouts
 import qs.core
 import qs.compositor
@@ -45,7 +46,11 @@ PanelSurface {
         }
         return -1
     }
-    function send(win, ws) {
+    function live(record) {
+        return record && Compositor.taskWindows.find(w => w.id === record.id)
+    }
+    function send(record, ws) {
+        const win = live(record)
         if (!win || !ws || win.workspace === ws.id) return
         Compositor.moveToWorkspace(win.id, ws)
         list = list.map(w => w.id === win.id ? Object.assign({}, w, { workspace: ws.id, minimized: false }) : w)
@@ -62,7 +67,7 @@ PanelSurface {
     }
     onQueryChanged: index = 0
     function closeAt(i) {
-        const win = shown[i]
+        const win = live(shown[i])
         if (!win) return
         Compositor.closeWindow(win.id)
         list = list.filter(w => w.id !== win.id)
@@ -74,13 +79,35 @@ PanelSurface {
     }
     onOpenChanged: {
         if (!open) return
-        const wins = Compositor.windows
-        list = wins.filter(w => w.focused).concat(wins.filter(w => !w.focused && !w.minimized), wins.filter(w => w.minimized))
+        const wins = Compositor.taskWindows
+        list = wins.filter(w => w.focused && !w.minimized).concat(wins.filter(w => !w.focused && !w.minimized), wins.filter(w => w.minimized))
         query = ""
         index = list.length > 1 ? 1 : 0
         naming = 0
         dragging = null
         keys.forceActiveFocus()
+    }
+    // Keep the opening order but drop closed or unmapped windows.
+    onDraggingChanged: if (!dragging && open) Qt.callLater(taskUpdates.refresh)
+    Connections {
+        id: taskUpdates
+        target: Compositor
+        function onTaskWindowsChanged() { refresh() }
+        function refresh() {
+            if (!root.open) return
+            const wins = Compositor.taskWindows
+            const selected = root.shown[root.index]
+            const previous = root.index
+            // Rebuilding a Repeater cancels the active DragHandler. Defer
+            // metadata updates while every dragged-list ID is still live.
+            if (root.dragging) {
+                if (root.list.every(w => wins.some(v => v.id === w.id))) return
+                root.dragging = null
+            }
+            root.list = Tasks.reconcile(root.list, wins)
+            const next = root.shown.findIndex(w => w.id === selected?.id)
+            root.index = next >= 0 ? next : Math.max(0, Math.min(previous, root.shown.length - 1))
+        }
     }
     // Pressing the shortcut again while open moves on.
     Connections {
@@ -90,7 +117,7 @@ PanelSurface {
 
     function step(by) { if (shown.length > 0) index = (index + by + shown.length) % shown.length }
     function pick() {
-        const win = shown[index]
+        const win = live(shown[index])
         Shell.close()
         if (!win) return
         if (win.minimized) Compositor.restore(win.id)

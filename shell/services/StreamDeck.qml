@@ -131,7 +131,7 @@ sleep 1`])
         { icon: "terminal", label: Lang.t("Open the terminal"), args: "terminal" },
         { icon: "lock", label: Lang.t("Lock the screen"), args: "lock" }
     ]
-    function commandFor(a) { return "qs -c voidline ipc call shell " + a.args }
+    function commandFor(a) { return "qs -p '" + Quickshell.shellDir.replace(/'/g, "'\\''") + "' ipc call shell " + a.args }
     function copy(a) {
         Quickshell.execDetached(["wl-copy", "--", commandFor(a)])
         copied = a.args

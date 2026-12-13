@@ -14,6 +14,10 @@ Rectangle {
     property string title: ""
     property string description: ""
     property bool clickable: false
+    // A simple row delegates background taps to its only switch. The switch
+    // stays the sole keyboard and accessibility target.
+    readonly property var singleSwitch: slot.visibleChildren.length === 1 && slot.visibleChildren[0] instanceof Toggle
+        && slot.visibleChildren[0].enabled && !below.visibleChildren.length ? slot.visibleChildren[0] : null
     property string appIcon: ""     // show an app icon instead (with appName as fallback letter)
     property string appName: ""
     property bool dimmed: false
@@ -60,17 +64,17 @@ Rectangle {
         bottomLeftRadius: parent.bottomLeftRadius
         bottomRightRadius: parent.bottomRightRadius
         color: Theme.ink
-        opacity: !root.clickable ? 0 : (area.pressed ? 0.12 : (area.containsMouse || root.activeFocus ? 0.06 : 0))
+        opacity: !area.enabled ? 0 : (area.pressed ? 0.12 : (area.containsMouse || root.activeFocus ? 0.06 : 0))
         Behavior on opacity { Fade {} }
     }
 
     MouseArea {
         id: area
         anchors.fill: parent
-        enabled: root.clickable
+        enabled: root.clickable || !!root.singleSwitch
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: root.clicked()
+        onClicked: if (root.clickable) root.clicked(); else if (root.singleSwitch) root.singleSwitch.toggled(!root.singleSwitch.checked)
     }
 
     ColumnLayout {

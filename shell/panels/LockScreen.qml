@@ -1,7 +1,6 @@
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Services.Pam
-import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 import qs.core
@@ -50,13 +49,7 @@ Scope {
     }
 
     // Caps lock is the classic reason for a "wrong" password.
-    property bool caps: false
-    Process {
-        id: capsLook
-        command: ["sh", "-c", "cat /sys/class/leds/*::capslock/brightness 2>/dev/null | sort -rn | head -n 1"]
-        stdout: StdioCollector { onStreamFinished: root.caps = Number(text.trim()) > 0 }
-    }
-    Timer { interval: 600; running: Shell.locked; repeat: true; triggeredOnStart: true; onTriggered: capsLook.running = true }
+    readonly property bool caps: LockKeys.caps
 
     WlSessionLock {
         id: lock

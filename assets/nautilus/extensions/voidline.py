@@ -19,6 +19,9 @@ def label(key):
     return TEXT[key][1 if GERMAN else 0]
 
 
+import os
+
+
 def run(*command, text=None):
     try:
         p = subprocess.Popen(command, stdin=subprocess.PIPE if text is not None else subprocess.DEVNULL,
@@ -31,7 +34,7 @@ def run(*command, text=None):
 
 
 def shell(*args):
-    run("qs", "-c", "voidline", "ipc", "call", "shell", *args)
+    run("qs", "-p", os.path.join(os.getenv("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "quickshell", "voidline"), "ipc", "call", "shell", *args)
 
 
 class VoidlineMenu(GObject.GObject, Nautilus.MenuProvider):

@@ -10,13 +10,16 @@ import qs.widgets
 // "stacked" (hours over minutes, large) and "analog" (a dial with hands).
 Item {
     id: root
-    // Its accent colour (option "accent"): the theme's or one of its own.
+    property Item backdrop: null
+    property rect sampleArea
+    property bool live: true
+    readonly property bool glass: options.liquidGlass === true
     readonly property var pal: Widgets.palette(options.accent)
     property var options: ({})
-    readonly property string look: ["stacked", "analog"].includes(options.style) ? options.style : "classic"
+    readonly property string look: ["stacked", "analog", "split"].includes(options.style) ? options.style : "classic"
 
-    implicitWidth: look === "classic" ? 300 : (look === "stacked" ? stacked.implicitWidth : analog.implicitWidth)
-    implicitHeight: look === "classic" ? column.implicitHeight : (look === "stacked" ? stacked.implicitHeight : analog.implicitHeight)
+    implicitWidth: look === "split" ? split.implicitWidth : look === "classic" ? Math.max(300, timeLabel.implicitWidth) : (look === "stacked" ? stacked.implicitWidth : analog.implicitWidth)
+    implicitHeight: look === "split" ? split.implicitHeight : look === "classic" ? column.implicitHeight : (look === "stacked" ? stacked.implicitHeight : analog.implicitHeight)
 
     SystemClock { id: clock; precision: root.options.seconds ? SystemClock.Seconds : SystemClock.Minutes }
     readonly property var zones: root.options.zones !== false ? Config.worldClocks : []
@@ -28,14 +31,38 @@ Item {
         spacing: 2
 
         Label {
+            id: timeLabel
+            horizontalAlignment: Text.AlignLeft
             Layout.fillWidth: true
             text: Qt.formatDateTime(clock.date, Config.clock24h ? (root.options.seconds ? "HH:mm:ss" : "HH:mm") : (root.options.seconds ? "h:mm:ss AP" : "h:mm AP"))
             font.pixelSize: Theme.textDisplay + 8
+            layer.enabled: root.glass && column.visible && !!root.backdrop && GraphicsInfo.api !== GraphicsInfo.Software
+            layer.smooth: true
+            layer.textureSize: Qt.size(Math.max(1, width * 2), Math.max(1, height * 2))
+            layer.samplerName: "glyph"
+            layer.effect: ShaderEffect {
+                fragmentShader: Qt.resolvedUrl("../assets/shaders/liquidtime.frag.qsb")
+                property size dims: Qt.size(Math.max(1, width), Math.max(1, height))
+                property color ink: Theme.ink
+                property color accent: root.pal.accent
+                property real opacityMix: ({clear: 0.09, balanced: 0.22, bold: 0.42})[root.options.glassTint] ?? 0.22
+                property real pad: 16
+                property var source: ShaderEffectSource {
+                    sourceItem: root.backdrop
+                    readonly property real scaleFactor: root.sampleArea.width / Math.max(1, timeLabel.width)
+                    sourceRect: Qt.rect(root.sampleArea.x - pad * scaleFactor, root.sampleArea.y - pad * scaleFactor,
+                        (timeLabel.width + 2 * pad) * scaleFactor, (timeLabel.height + 2 * pad) * scaleFactor)
+                    textureSize: Qt.size(timeLabel.width + 2 * pad, timeLabel.height + 2 * pad)
+                    live: root.live
+                    visible: false
+                }
+            }
             font.weight: Font.Black
             font.letterSpacing: -2
             font.features: ({ tnum: 1 })
         }
         Label {
+            horizontalAlignment: Text.AlignLeft
             Layout.fillWidth: true
             visible: root.options.date !== false
             text: Lang.date(clock.date, Lang.t("dddd, d MMMM"))
@@ -59,7 +86,7 @@ Item {
                     Layout.fillWidth: true
                     spacing: 8
                     MIcon { icon: "public"; size: 16; color: Theme.inkMuted }
-                    Label { Layout.fillWidth: true; elide: Text.ElideRight; text: Clocks.cityOf(zone.modelData) }
+                    Label { Layout.fillWidth: true; horizontalAlignment: Text.AlignLeft; elide: Text.ElideRight; text: Clocks.cityOf(zone.modelData) }
                     Label { text: Clocks.difference(zone.modelData, clock.date); font.pixelSize: Theme.textLabelS; color: Theme.inkMuted }
                     Label {
                         text: zone.there ? Qt.formatDateTime(zone.there, Config.clock24h ? "HH:mm" : "h:mm AP") : "–"
@@ -67,6 +94,52 @@ Item {
                         font.features: ({ tnum: 1 })
                     }
                 }
+            }
+        }
+    }
+
+    // Two tonal tiles, with time always read hours first.
+    ColumnLayout {
+        id: split
+        visible: root.look === "split"
+        spacing: 10
+        RowLayout {
+            LayoutMirroring.enabled: false
+            LayoutMirroring.childrenInherit: true
+            spacing: 6
+            Repeater {
+                model: split.visible ? 2 : 0
+                Rectangle {
+                    required property int index
+                    implicitWidth: 132
+                    implicitHeight: 112
+                    radius: index ? 56 : Theme.cornerXL
+                    color: index ? root.pal.accent : root.pal.soft
+                    Label {
+                        anchors.centerIn: parent
+                        text: Qt.formatDateTime(clock.date, index ? "mm" : (Config.clock24h ? "HH" : "hh"))
+                        font.pixelSize: 66
+                        font.weight: Font.Black
+                        font.features: ({ tnum: 1 })
+                        color: index ? root.pal.onAccent : root.pal.onSoft
+                    }
+                }
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            visible: root.options.date !== false || root.options.seconds || !Config.clock24h
+            Label {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignLeft
+                text: root.options.date !== false ? Lang.date(clock.date, Lang.t("dddd, d MMMM")) : ""
+                font.weight: Font.Bold
+            }
+            Label {
+                visible: root.options.seconds || !Config.clock24h
+                text: Qt.formatDateTime(clock.date, root.options.seconds ? (Config.clock24h ? "ss" : "ss AP") : "AP")
+                color: root.pal.accent
+                font.weight: Font.Black
             }
         }
     }
@@ -132,11 +205,32 @@ Item {
         spacing: 20
         Item {
             id: dial
+            LayoutMirroring.enabled: false
+            LayoutMirroring.childrenInherit: true
             implicitWidth: 150
             implicitHeight: 150
             readonly property real h: clock.date.getHours() % 12 + clock.date.getMinutes() / 60
             readonly property real m: clock.date.getMinutes() + clock.date.getSeconds() / 60
+            Loader {
+                active: root.glass && analog.visible
+                anchors.fill: parent
+                sourceComponent: WidgetCard {
+                    readonly property real k: root.sampleArea.width / Math.max(1, root.width)
+                    radius: width / 2
+                    opts: ({ look: "liquid", tone: root.options.accent, outline: false })
+                    backdrop: root.backdrop
+                    area: Qt.rect(root.sampleArea.x + dial.x * k, root.sampleArea.y + dial.y * k, width * k, height * k)
+                    live: root.live
+                    refraction: 10
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: width / 2
+                        color: Theme.alpha(Theme.surface, ({clear: 0.12, balanced: 0.32, bold: 0.56})[root.options.glassTint] ?? 0.32)
+                    }
+                }
+            }
             Rectangle {
+                visible: !root.glass
                 anchors.fill: parent
                 radius: width / 2
                 color: Theme.alpha(Theme.ink, 0.05)

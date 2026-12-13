@@ -64,8 +64,8 @@ done ) &
 sound=$!
 answer=$(timeout 10m notify-send -a Voidline -u critical -i voidline-alarm --action=snooze="$3" --action=stop="$4" "$1" "$2")
 kill $sound 2>/dev/null
-[ "$answer" = snooze ] && qs -c voidline ipc call shell snooze
-true`, "sh", Lang.t("Alarm"), label, Lang.t("Snooze 9 minutes"), Lang.t("Stop")])
+[ "$answer" = snooze ] && qs -p "$5" ipc call shell snooze
+true`, "sh", Lang.t("Alarm"), label, Lang.t("Snooze 9 minutes"), Lang.t("Stop"), Quickshell.shellDir])
     }
     function snooze() { snoozed = snoozed.concat([Date.now() + 9 * 60000]) }
 

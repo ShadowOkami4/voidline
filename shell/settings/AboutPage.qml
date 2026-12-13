@@ -168,17 +168,18 @@ ColumnLayout {
 src=$(cat "$1/source.txt" 2>/dev/null)
 # A pacman package: pacman brings new versions; "behind" means the shell
 # still runs the files of an older one.
-if [ -n "$src" ] && [ -f "$src/build.txt" ] && [ ! -d "$src/.git" ]; then
+if [ -n "$src" ] && [ -f "$src/build.txt" ] && [ ! -e "$src/.git" ]; then
     echo "@@package $(cat "$src/build.txt")"
     [ "$(cat "$1/build.txt" 2>/dev/null)" = "$(cat "$src/build.txt")" ] && echo "@@behind 0" || echo "@@behind 1"
     exit 0
 fi
-[ -n "$src" ] && [ -d "$src/.git" ] || { echo "@@nogit"; exit 0; }
+[ -n "$src" ] && [ -e "$src/.git" ] || { echo "@@nogit"; exit 0; }
 cd "$src" || exit 0
 echo "@@commit $(git log -1 --format=%h 2>/dev/null)"
+git symbolic-ref -q HEAD >/dev/null || { echo "@@detached"; exit 0; }
 git rev-parse --abbrev-ref '@{u}' >/dev/null 2>&1 || { echo "@@noupstream"; exit 0; }
 timeout 20 git fetch --quiet 2>/dev/null || { echo "@@offline"; exit 0; }
-[ -z "$(git status --porcelain --untracked-files=no 2>/dev/null)" ] || echo "@@changed"
+[ -z "$(git status --porcelain 2>/dev/null)" ] || echo "@@changed"
 echo "@@behind $(git rev-list --count 'HEAD..@{u}')"
 git log --format='@@news %s' 'HEAD..@{u}' | head -n 6
 true`, "sh", Quickshell.shellDir]
@@ -190,7 +191,7 @@ true`, "sh", Quickshell.shellDir]
                 page.vlBehind = parseInt((t.match(/@@behind (\d+)/) || ["", "0"])[1]) || 0
                 page.vlNews = t.split("\n").filter(l => l.startsWith("@@news ")).map(l => l.slice(7))
                 page.vlPackage = (t.match(/@@package (\S+)/) || ["", ""])[1]
-                page.vlState = page.vlPackage.length > 0 ? "package" : t.includes("@@nogit") ? "nogit" : (t.includes("@@noupstream") ? "noupstream"
+                page.vlState = page.vlPackage.length > 0 ? "package" : t.includes("@@nogit") ? "nogit" : (t.includes("@@detached") ? "detached" : t.includes("@@noupstream") ? "noupstream"
                     : (t.includes("@@offline") ? "offline" : "ready"))
             }
         }
@@ -217,6 +218,7 @@ true`, "sh", Quickshell.shellDir]
                 : page.vlState === "package" && page.vlBehind > 0 ? Lang.t("pacman installed version %1. Click Update to switch to it; the shell restarts.", page.vlPackage)
                 : page.vlState === "package" ? Lang.t("Version %1, installed with pacman. New versions come with your system updates.", page.vlPackage)
                 : page.vlState === "nogit" ? Lang.t("Voidline was installed from a folder without git. Download it again with git clone to get updates here.")
+                : page.vlState === "detached" ? Lang.t("Detached Git checkout. Switch to a tracking branch or check published releases.")
                 : page.vlState === "noupstream" ? Lang.t("The Voidline folder follows no branch on the internet, so there is nothing to compare with.")
                 : page.vlState === "offline" ? Lang.t("Could not reach the internet. Try again later.")
                 : page.vlState === "ready" && page.vlChanged ? Lang.t("Files in the Voidline folder were changed by hand. Update in a terminal with git, so nothing of yours is lost.")
@@ -244,6 +246,13 @@ true`, "sh", Quickshell.shellDir]
 
     SegGroup {
         title: "Shell"
+        SegItem {
+            icon: "open_in_new"
+            title: Lang.t("Check published releases")
+            description: "github.com/ShadowOkami4/voidline/releases"
+            clickable: true
+            onClicked: Apps.openUrl("https://github.com/ShadowOkami4/voidline/releases")
+        }
         SegItem {
             icon: "window"
             hue: 1

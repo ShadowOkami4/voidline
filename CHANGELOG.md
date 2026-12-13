@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Added guided Arch setup, session-specific portal selection, user file rollback
+  and a GRUB theme. Boot artwork requires manual activation.
+- Target Voidline by its Quickshell path. Reconcile switcher tasks by ID and
+  use per-output Niri workspaces. Added Niri pointer focus scroll limits.
+- Improved Settings wheel scrolling, tablet mapping, Bluetooth feedback,
+  screenshot deletion and slider icons. Added bar and Dock appearance controls,
+  tray click preferences and an optional notification bell.
+
 - **Widgets: more to customise**. Each desktop widget has a card colour,
   an accent colour (eight to pick, the theme's or one of its own with a
   colour picker), round, soft or square corners and an outline switch.

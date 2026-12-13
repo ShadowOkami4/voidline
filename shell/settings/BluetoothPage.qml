@@ -20,7 +20,7 @@ ColumnLayout {
     readonly property bool searching: btOn && !!adapter && adapter.discovering
 
     // Search for new devices only while this page is open.
-    Component.onCompleted: if (btOn) adapter.discovering = true
+    Component.onCompleted: { if (btOn) adapter.discovering = true; else if (!adapter) Bt.diagnose() }
     Component.onDestruction: if (adapter && adapter.discovering) adapter.discovering = false
     onBtOnChanged: if (btOn) adapter.discovering = true
 
@@ -42,12 +42,12 @@ ColumnLayout {
         active: page.btOn
         busy: page.searching || Bt.switching
         title: !page.adapter ? Lang.t("No Bluetooth adapter found") : "Bluetooth"
-        subtitle: !page.adapter ? Lang.t("This computer has no Bluetooth, or it is switched off in the firmware.")
+        subtitle: Bt.issue || (!page.adapter ? Lang.t("No Bluetooth adapter found")
             : Bt.switching ? Lang.t("Switching on…")
             : !page.btOn ? Lang.t("Off. Switch it on to use headphones, mice, keyboards and controllers.")
             : Bt.connected.length === 1 ? Lang.t("On  ·  connected to %1", Bt.connected[0].name)
             : Bt.connected.length > 1 ? Lang.t("On  ·  %1 devices connected", Bt.connected.length)
-            : Lang.t("On  ·  nothing connected")
+            : Lang.t("On  ·  nothing connected"))
         Toggle {
             visible: !!page.adapter
             checked: page.btOn

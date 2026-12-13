@@ -56,17 +56,6 @@ Item {
         topRightRadius: Theme.cornerXS
         bottomRightRadius: Theme.cornerXS
         color: root.accent
-        clip: true
-
-        MIcon {
-            x: 12
-            anchors.verticalCenter: parent.verticalCenter
-            icon: root.icon
-            size: 20
-            color: Theme.inkOnPrimary
-            opacity: active.width > 40 ? 1 : 0
-            Behavior on opacity { Fade {} }
-        }
     }
 
     Rectangle {
@@ -77,6 +66,17 @@ Item {
         topLeftRadius: Theme.cornerXS
         bottomLeftRadius: Theme.cornerXS
         color: Theme.secondaryContainer
+    }
+
+    // Place the icon entirely on one side of the handle, even at zero.
+    MIcon {
+        visible: root.icon.length > 0
+        readonly property bool onFill: active.width >= 40
+        x: onFill ? 12 : root.pos + root.handleW + root.gap + 8
+        anchors.verticalCenter: parent.verticalCenter
+        icon: root.icon
+        size: 20
+        color: onFill ? Theme.inkOnPrimary : Theme.inkOnSecondaryContainer
     }
 
     Rectangle {

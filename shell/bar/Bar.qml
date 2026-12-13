@@ -148,7 +148,7 @@ PanelWindow {
                     label: Lang.t("Apps")
                     onClicked: Shell.toggle("launcher", bar.screen)
                 }
-                Workspaces { anchors.verticalCenter: parent.verticalCenter }
+                Workspaces { outputName: bar.screen?.name ?? ""; anchors.verticalCenter: parent.verticalCenter }
                 BarWidgets { screen: bar.screen; zone: "center"; anchors.verticalCenter: parent.verticalCenter }
             }
             Row {
@@ -232,7 +232,7 @@ PanelWindow {
                 x: win.leftAligned ? tasks.x + tasks.width + 16 : 14
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 12
-                Workspaces { visible: Config.winWorkspaces; anchors.verticalCenter: parent.verticalCenter }
+                Workspaces { outputName: bar.screen?.name ?? ""; visible: Config.winWorkspaces; anchors.verticalCenter: parent.verticalCenter }
                 BarWidgets { screen: bar.screen; zone: "left"; contained: false; anchors.verticalCenter: parent.verticalCenter }
             }
         }
@@ -275,7 +275,7 @@ PanelWindow {
             Row {
                 anchors.centerIn: parent
                 spacing: 10
-                Workspaces { anchors.verticalCenter: parent.verticalCenter; implicitHeight: 22 }
+                Workspaces { outputName: bar.screen?.name ?? ""; anchors.verticalCenter: parent.verticalCenter; implicitHeight: 22 }
                 BarWidgets { screen: bar.screen; zone: "center"; contained: false; chipHeight: 26; anchors.verticalCenter: parent.verticalCenter }
             }
             Row {

@@ -32,6 +32,13 @@ Singleton {
     property alias workspaceCount: data.workspaceCount
     // Close / minimise / fill buttons for the active window, in the bar.
     property alias windowButtons: data.windowButtons
+    property alias trayMenuFirst: data.trayMenuFirst
+    property alias bellZone: data.bellZone
+    property alias windowTones: data.windowTones
+    property alias barOpacity: data.barOpacity
+    property alias dockOpacity: data.dockOpacity
+    property alias barTint: data.barTint
+    property alias tabletIdentity: data.tabletIdentity
     // Whole-shell size factor (0.5 - 1.5). Applied at start by start.sh.
     property alias uiScale: data.uiScale
     // Terminal used for apps that need one (launched as: <terminal> -e <command>).
@@ -315,6 +322,13 @@ Singleton {
             property int workspaceCount: 5
             property list<string> workspaceNames: []
             property bool windowButtons: true
+            property bool trayMenuFirst: false
+            property string bellZone: ""
+            property list<string> windowTones: []
+            property int barOpacity: -1
+            property int dockOpacity: 82
+            property string barTint: ""
+            property string tabletIdentity: ""
             property real uiScale: 0.75
             property string terminal: "ghostty"
 
@@ -378,6 +392,7 @@ Singleton {
             property JsonObject niri: JsonObject {
                 property bool hideTitleBars: true
                 property string centerColumn: "never"
+                property int focusScroll: -1
                 property real columnWidth: 0.5
             }
         }
