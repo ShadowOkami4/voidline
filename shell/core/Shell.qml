@@ -17,7 +17,14 @@ Singleton {
     // Where something opened from the keyboard should appear: the screen you
     // are working on.
     function here() { return Quickshell.screens.find(s => s.name === focusedOutput) ?? mainScreen }
-    property bool settingsOpen: false
+    // Keep navigation across a soft reload. Never persist authentication state.
+    property PersistentProperties navigation: PersistentProperties {
+        id: navigationState
+        reloadableId: "voidline-settings"
+        property bool opened: false
+        property string page: "style"
+    }
+    property alias settingsOpen: navigationState.opened
     readonly property string version: "0.4.0"
 
     // Exclusive zone for windows that must cover the whole screen, bars and
@@ -49,7 +56,7 @@ Singleton {
         onExited: code => { if (code === 0) root.lock(); root.lockKnown = true; if (root.locked) Quickshell.execDetached(["touch", root.lockMark]) }
     }
 
-    property string settingsPage: "style"
+    property alias settingsPage: navigationState.page
     // What the page for installing apps should search for when it opens.
     property string installQuery: ""
     function findApp(text) { installQuery = String(text).trim(); openSettings("install") }

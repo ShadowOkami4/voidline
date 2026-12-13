@@ -30,6 +30,7 @@ Item {
     readonly property real bottomEdge: height - 8 - (Style.barEdge === "bottom" ? Style.barHeight : 0) - (Style.dock ? Style.dockHeight + 8 : 0)
 
     property string menuFor: ""
+    readonly property bool menuLocked: byId[menuFor]?.options?.locked === true
 
     Repeater {
         model: KeyedModel { keys: root.list.map(w => w.id) }
@@ -75,22 +76,22 @@ Item {
                 backdrop: root.backdrop
                 area: Qt.rect(card.x, card.y, card.shownW, card.shownH)
                 live: root.live && card.visible
-                hot: grip.drag.active || (card.opts.look === "bare" && grip.containsMouse)
+                hot: !card.opts.locked && (grip.drag.active || (card.opts.look === "bare" && grip.containsMouse))
             }
 
             // Underneath the content: empty parts of the card move it.
             MouseArea {
                 id: grip
                 anchors.fill: parent
-                acceptedButtons: Qt.LeftButton | Qt.RightButton
-                hoverEnabled: true
-                drag.target: card
+                acceptedButtons: card.opts.locked ? Qt.RightButton : Qt.LeftButton | Qt.RightButton
+                hoverEnabled: !card.opts.locked
+                drag.target: card.opts.locked ? null : card
                 drag.threshold: 6
                 drag.minimumX: 8
                 drag.maximumX: root.width - card.shownW - 8
                 drag.minimumY: root.topEdge
                 drag.maximumY: root.bottomEdge - card.shownH
-                cursorShape: drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                cursorShape: card.opts.locked ? Qt.ArrowCursor : drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                 onPressed: mouse => {
                     root.touched()
                     if (mouse.button === Qt.RightButton) {
@@ -101,6 +102,7 @@ Item {
                     } else root.menuFor = ""
                 }
                 onReleased: {
+                    if (card.opts.locked) return
                     if (!drag.active && Math.abs(card.x - card.homeX) + Math.abs(card.y - card.homeY) < 2) return
                     Widgets.moveDesktop(card.key, card.x, card.y)
                     card.x = Qt.binding(() => card.homeX)
@@ -115,6 +117,8 @@ Item {
                 width: item ? item.implicitWidth : 0
                 kind: card.entry ? card.entry.kind : ""
                 options: card.opts
+                backdrop: root.backdrop
+                sampleArea: Qt.rect(card.x + x * card.scale, card.y + y * card.scale, width * card.scale, height * card.scale)
                 live: root.live && card.visible
             }
         }
@@ -143,6 +147,8 @@ Item {
             Repeater {
                 model: [
                     { icon: "widgets", label: Lang.t("Widget settings"), run: () => Shell.openSettings("widgets") },
+                    { icon: "lock", label: Lang.t("Lock widget"), lockAction: true,
+                      run: () => Widgets.setOption(root.menuFor, "locked", !root.menuLocked) },
                     { icon: "delete", label: Lang.t("Remove widget"), run: () => Widgets.removeDesktop(root.menuFor) }
                 ]
                 Pressable {
@@ -152,10 +158,11 @@ Item {
                     height: 42
                     restRadius: Theme.cornerM
                     pressedRadius: Theme.cornerS
-                    label: modelData.label
+                    readonly property bool unlocking: modelData.lockAction === true && root.menuLocked
+                    label: unlocking ? Lang.t("Unlock widget") : modelData.label
                     onClicked: { modelData.run(); root.menuFor = "" }
-                    MIcon { id: glyph; x: 14; anchors.verticalCenter: parent.verticalCenter; icon: entry.modelData.icon; size: 20; color: Theme.inkMuted }
-                    Label { anchors.left: glyph.right; anchors.leftMargin: 14; anchors.verticalCenter: parent.verticalCenter; text: entry.modelData.label }
+                    MIcon { id: glyph; x: 14; anchors.verticalCenter: parent.verticalCenter; icon: entry.unlocking ? "lock_open" : entry.modelData.icon; size: 20; color: Theme.inkMuted }
+                    Label { anchors.left: glyph.right; anchors.leftMargin: 14; anchors.verticalCenter: parent.verticalCenter; text: entry.label }
                 }
             }
         }

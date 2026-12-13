@@ -11,7 +11,9 @@ import qs.widgets
 Item {
     id: root
 
-    readonly property var list: Compositor.workspaces
+    property string outputName: ""
+    readonly property var list: Compositor.name === "niri" && Compositor.backend && outputName
+        ? Compositor.backend.workspacesFor(outputName) : Compositor.workspaces
     readonly property int current: Math.max(0, list.findIndex(w => w.active))
     // A named workspace shows its name while it is the active one.
     readonly property string name: list[current] ? Config.workspaceName(list[current].index) : ""
@@ -74,7 +76,7 @@ Item {
                 width: 8
                 height: 8
                 radius: 4
-                color: dot.modelData.occupied ? Theme.inkMuted : Theme.outlineVariant
+                color: dot.modelData.occupied ? Theme.inkMuted : Theme.alpha(Theme.inkMuted, 0.65)
                 opacity: dot.active ? 0 : 1
                 // Grows under the pointer, and pops when a window arrives.
                 scale: reach.pressed ? 0.8 : (reach.containsMouse ? 1.6 : (dot.modelData.occupied ? 1 : 0.85))

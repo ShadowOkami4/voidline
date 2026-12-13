@@ -27,7 +27,7 @@ Singleton {
     readonly property string shootScript: `
 dir="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")/Screenshots"
 mkdir -p "$dir"
-file="$dir/Screenshot $(date '+%Y-%m-%d %H-%M-%S').png"
+file="$dir/Screenshot $(date '+%Y-%m-%d %H-%M-%S-%N').png"
 if [ "$1" = region ]; then
     area=$(slurp 2>/dev/null) || exit 0
     grim -g "$area" "$file" || exit 1
@@ -39,7 +39,15 @@ if [ "$2" = edit ] && command -v swappy >/dev/null; then
     swappy -f "$file" -o "$file"
 fi
 command -v wl-copy >/dev/null && wl-copy --type image/png < "$file"
-notify-send -a Voidline -i "$file" "Screenshot saved" "$file"
+identity=$(stat -c '%d:%i:%z' -- "$file") || exit 1
+answer=$(timeout 2m notify-send -a Voidline -i "$file" --action="delete=$3" "$4" "$file")
+if [ "$answer" = delete ]; then
+    if [ ! -L "$file" ] && [ "$(stat -c '%d:%i:%z' -- "$file" 2>/dev/null)" = "$identity" ] && rm -- "$file"; then
+        notify-send -a Voidline "$5"
+    else
+        notify-send -a Voidline "$6"
+    fi
+fi
 `
 
     // mode: "screen" | "region"
@@ -54,13 +62,21 @@ notify-send -a Voidline -i "$file" "Screenshot saved" "$file"
         id: later
         property string mode: "screen"
         interval: 350
-        onTriggered: Quickshell.execDetached(["sh", "-c", root.shootScript, "sh", mode, Config.screenshotEdit ? "edit" : ""])
+        onTriggered: Quickshell.execDetached(["sh", "-c", root.shootScript, "sh", mode, Config.screenshotEdit ? "edit" : "", Lang.t("Delete"), Lang.t("Screenshot saved"), Lang.t("Screenshot deleted"), Lang.t("Could not delete the screenshot. Check the file and permissions.")])
     }
 
     // Click any pixel: its colour is copied as #RRGGBB.
     function pickColour() {
         Shell.close()
         Quickshell.execDetached(["sh", "-c", `sleep 0.3
+if command -v hyprpicker >/dev/null; then
+    # One capture before its own lens appears. Cancel never changes the clipboard.
+    hex=$(hyprpicker --no-fancy --format=hex --scale=6) || exit 0
+    printf '%s' "$hex" | grep -Eq '^#[[:xdigit:]]{6}$' || exit 0
+    printf '%s' "$hex" | wl-copy || exit 1
+    notify-send -a Voidline -i voidline-colorize "Colour copied" "$hex"
+    exit 0
+fi
 p=$(slurp -p 2>/dev/null) || exit 0
 hex=$(grim -g "$p" -t ppm - | tail -c 3 | od -An -tx1 | tr -d ' \\n' | tr a-f A-F)
 [ -n "$hex" ] || exit 1

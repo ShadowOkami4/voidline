@@ -25,6 +25,7 @@ Rectangle {
     property color face: Theme.secondaryContainer
     property color accent: Theme.primary
     property color onAccent: Theme.inkOnPrimary
+    property Component playSurface: null
 
     implicitHeight: body.implicitHeight + 28
     radius: Theme.cornerXL
@@ -151,6 +152,11 @@ Rectangle {
                 restRadius: Media.playing ? Theme.cornerL : Theme.cornerFull
                 pressedRadius: Theme.cornerM
                 onClicked: Media.toggle()
+                Loader {
+                    anchors.fill: parent
+                    property real buttonRadius: parent.radius
+                    sourceComponent: root.playSurface
+                }
                 MIcon {
                     anchors.centerIn: parent
                     icon: Media.playing ? "pause" : "play_arrow"

@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Bluetooth
 import Quickshell.Io
 import QtQuick
+import qs.core
 
 // Bluetooth in one place for Settings, the quick tile and its mini menu.
 // Switching on first lifts the radio block (rfkill): on many laptops the
@@ -17,6 +18,28 @@ Singleton {
     readonly property bool on: !!adapter && adapter.enabled
     // True from the click until the adapter reports back.
     property bool switching: false
+    property string issue: ""
+    function diagnose() { if (!diagnosis.running) { diagnosis.device = adapter; diagnosis.running = true } }
+    Process {
+        id: diagnosis
+        property var device: null
+        command: ["sh", "-c", `
+if rfkill -n -o TYPE,HARD 2>/dev/null | grep -Eq '^bluetooth +blocked'; then echo blocked
+elif ! systemctl is-active --quiet bluetooth.service; then echo service
+elif ! ls -d /sys/class/bluetooth/hci* >/dev/null 2>&1; then echo missing
+else echo power; fi`]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (diagnosis.device !== root.adapter) return
+                if (root.on) { root.issue = ""; return }
+                root.issue = text.trim() === "blocked" ? Lang.t("Bluetooth is hardware blocked. Check the radio switch.")
+                    : text.trim() === "service" ? Lang.t("BlueZ is inactive. Check bluetooth.service.")
+                    : text.trim() === "missing" ? Lang.t("No controller detected. Check the adapter and firmware.")
+                    : Lang.t("Bluetooth did not respond. Check rfkill and BlueZ.")
+            }
+        }
+    }
+    onAdapterChanged: { powerOn.stop(); switching = false; issue = ""; if (!adapter) diagnose() }
 
     readonly property var all: adapter ? adapter.devices.values : []
     readonly property var mine: all.filter(d => d.paired || d.bonded || d.connected)
@@ -26,8 +49,9 @@ Singleton {
     readonly property var connected: mine.filter(d => d.connected)
 
     function setOn(v) {
-        if (!adapter) return
-        if (!v) { adapter.enabled = false; return }
+        issue = ""
+        if (!adapter) { diagnose(); return }
+        if (!v) { powerOn.stop(); switching = false; adapter.enabled = false; return }
         switching = true
         Quickshell.execDetached(["rfkill", "unblock", "bluetooth"])
         powerOn.tries = 0
@@ -43,10 +67,10 @@ Singleton {
             if (root.adapter.enabled) { root.switching = false; return }
             root.adapter.enabled = true
             if (++tries < 6) restart()
-            else root.switching = false
+            else { root.switching = false; root.diagnose() }
         }
     }
-    onOnChanged: if (on) switching = false
+    onOnChanged: if (on) { powerOn.stop(); switching = false; issue = "" }
 
     // ---- pairing questions ------------------------------------------------------------
     // Some devices want a number compared or a code typed before they pair.

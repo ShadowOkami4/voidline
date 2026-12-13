@@ -1,0 +1,43 @@
+title-text: ""
+desktop-color: "#0B0A10"
+desktop-image: "sky.png"
++ image {
+  left = 50%-150
+  top = 16%-50
+  width = 300
+  height = 100
+  file = "brand.png"
+}
++ boot_menu {
+  left = 15%
+  top = 32%
+  width = 70%
+  height = 43%
+  item_color = "#F2EEF9"
+  selected_item_color = "#17122B"
+  item_height = 32
+  item_spacing = 22
+  item_padding = 2
+  item_icon_space = 0
+  icon_width = 0
+  icon_height = 0
+  selected_item_pixmap_style = "focus_*.png"
+  scrollbar = true
+}
++ label {
+  left = 10%
+  width = 80%
+  top = 80%
+  align = "center"
+  color = "#F2EEF9"
+  id = "__timeout__"
+  text = "Starting in %d seconds"
+}
++ label {
+  left = 2%
+  width = 96%
+  top = 89%
+  align = "center"
+  color = "#D2C9ED"
+  text = "Up / Down   Choose       Enter   Start       E   Edit       C   Console"
+}

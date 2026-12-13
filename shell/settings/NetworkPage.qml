@@ -206,7 +206,7 @@ ColumnLayout {
 
     // ---- Wi-Fi ----------------------------------------------------------------------------
     SegGroup {
-        visible: page.available
+        visible: page.available && !!page.wifi
         title: Lang.t("Wi-Fi")
 
         SegItem {

@@ -2,6 +2,7 @@ import Quickshell
 import Quickshell.Wayland
 import QtQuick
 import qs.core
+import qs.widgets
 import qs.compositor
 import qs.services
 
@@ -15,7 +16,6 @@ import qs.services
 PanelWindow {
     id: paper
 
-    readonly property string liveId: Config.liveId
     // Windows on the workspace in view hide the wallpaper on a tiling desktop.
     readonly property var activeWorkspace: Compositor.workspaces.find(w => w.active) ?? null
     readonly property bool covered: !!activeWorkspace
@@ -44,46 +44,10 @@ PanelWindow {
             visible: live.status !== Loader.Ready
         }
 
-        Loader {
+        WallpaperScene {
             id: live
-            anchors.fill: parent
-            active: paper.liveId.length > 0 && Config.screenWallpaper(paper.screen ? paper.screen.name : "").length === 0
-            asynchronous: true
-            source: active ? "file://" + Config.liveDir + "/" + paper.liveId + "/wallpaper.qml" : ""
-
-            // Wallpapers declare only the properties they use.
-            function feed() {
-                if (!item) return
-                if ("theme" in item) item.theme = Qt.binding(() => ({
-                    dark: Theme.dark,
-                    primary: Theme.primary,
-                    secondary: Theme.secondary,
-                    tertiary: Theme.tertiary,
-                    primaryContainer: Theme.primaryContainer,
-                    tertiaryContainer: Theme.tertiaryContainer,
-                    surface: Theme.surface,
-                    ink: Theme.ink
-                }))
-                if ("options" in item) item.options = Qt.binding(() => Wallpapers.liveValues(paper.liveId))
-                if ("paused" in item) item.paused = Qt.binding(() => paper.paused)
-            }
-
-            // The clock: a timer instead of per-frame animation, so the wallpaper
-            // redraws at the chosen rate rather than at the display refresh rate.
-            property real last: 0
-            Timer {
-                interval: Math.round(1000 / Math.max(5, Math.min(120, Config.liveFps)))
-                repeat: true
-                running: live.status === Loader.Ready && !paper.paused && typeof live.item.advance === "function"
-                onRunningChanged: live.last = Date.now()
-                onTriggered: {
-                    const now = Date.now()
-                    live.item.advance(Math.min(0.25, (now - live.last) / 1000))
-                    live.last = now
-                }
-            }
-            onLoaded: feed()
-            onStatusChanged: if (status === Loader.Error) console.warn("live wallpaper", paper.liveId, "failed to load")
+            outputName: paper.screen ? paper.screen.name : ""
+            paused: paper.paused
         }
     }
 

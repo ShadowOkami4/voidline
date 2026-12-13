@@ -74,8 +74,125 @@ ColumnLayout {
     readonly property string jobTitle: Packages.busyKind === "remove" ? Lang.t("Removing %1…", Packages.busy)
         : (Packages.busyKind === "update" ? (Packages.busy === Lang.t("System update") ? Lang.t("Updating everything…") : Packages.busy + "…")
         : Lang.t("Installing %1…", Packages.busy))
+    // Keep the search and results in place as the first app is marked.
+    readonly property bool reviewing: Packages.selectedApps.length > 0 && !working
     HeroCard {
-        visible: Packages.available
+        id: selection
+        visible: page.reviewing
+        icon: "shopping_bag"
+        title: Lang.t("%1 selected", Packages.selectedApps.length)
+        subtitle: overflow && !expanded ? Lang.t("Showing %1 of %2", slotsPerRow, Packages.selectedApps.length)
+            : Lang.t("Keep searching to add more apps.")
+        readonly property int slotsPerRow: width >= 800 ? 3 : width >= 540 ? 2 : 1
+        property bool expanded: false
+        readonly property bool overflow: Packages.selectedApps.length > slotsPerRow
+        onOverflowChanged: if (!overflow) expanded = false
+        opacity: visible ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: Motion.effects } }
+
+        Row {
+            spacing: 8
+            IconBtn {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: selection.overflow
+                icon: selection.expanded ? "expand_less" : "expand_more"
+                tonal: true
+                size: 44
+                label: selection.expanded ? Lang.t("Show less") : Lang.t("Show all %1 apps", Packages.selectedApps.length)
+                onClicked: selection.expanded = !selection.expanded
+            }
+            IconBtn {
+                anchors.verticalCenter: parent.verticalCenter
+                icon: "clear_all"
+                tonal: true
+                size: 44
+                label: Lang.t("Clear selection")
+                onClicked: Packages.selectedApps = []
+            }
+            Pressable {
+                width: action.implicitWidth + 40
+                height: 48
+                color: Theme.primary
+                label: Lang.t("Install selected")
+                onClicked: Packages.installSelected()
+                Row {
+                    id: action
+                    anchors.centerIn: parent
+                    spacing: 8
+                    MIcon { anchors.verticalCenter: parent.verticalCenter; icon: "download"; size: 20; color: Theme.inkOnPrimary }
+                    Label { anchors.verticalCenter: parent.verticalCenter; text: Lang.t("Install selected"); font.weight: Font.Bold; color: Theme.inkOnPrimary }
+                }
+            }
+        }
+
+        extra: ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 10
+            GridLayout {
+                Layout.fillWidth: true
+                columns: selection.slotsPerRow
+                columnSpacing: 10
+                rowSpacing: 10
+                Repeater {
+                    model: Packages.selectedApps.slice(0, selection.expanded ? Packages.selectedApps.length : selection.slotsPerRow)
+                    Rectangle {
+                        id: picked
+                        required property var modelData
+                        required property int index
+                        readonly property string logo: page.logo(modelData)
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        implicitHeight: 104
+                        radius: Theme.cornerXL
+                        color: Theme.surfaceContainerHighest
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 16
+                            anchors.rightMargin: 10
+                            spacing: 10
+                            Item {
+                                implicitWidth: 44
+                                implicitHeight: 44
+                                AppIcon { anchors.fill: parent; visible: picked.logo.length > 0; icon: picked.logo; name: picked.modelData.name; size: 44 }
+                                Blob {
+                                    anchors.fill: parent
+                                    visible: !picked.logo
+                                    lobes: [8, 0, 4, 5][picked.index % 4]
+                                    fill: Theme.hueContainer(picked.index % 6)
+                                    MIcon {
+                                        anchors.centerIn: parent
+                                        icon: picked.modelData.source === "flatpak" ? "deployed_code" : picked.modelData.source === "aur" ? "construction" : "package_2"
+                                        size: 22
+                                        color: Theme.hueInk(picked.index % 6)
+                                    }
+                                }
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 3
+                                Label { Layout.fillWidth: true; text: picked.modelData.name; elide: Text.ElideMiddle; font.weight: Font.Bold }
+                                Label {
+                                    Layout.fillWidth: true
+                                    text: picked.modelData.source === "flatpak" ? "Flathub" : picked.modelData.repo
+                                    elide: Text.ElideRight
+                                    font.pixelSize: Theme.textLabel
+                                    color: Theme.inkMuted
+                                }
+                            }
+                            IconBtn {
+                                icon: "close"
+                                label: Lang.t("Deselect %1", picked.modelData.name)
+                                onClicked: Packages.toggleApp(picked.modelData)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    HeroCard {
+        visible: Packages.available && !page.reviewing
         icon: page.working ? "downloading" : (Packages.updates > 0 ? "system_update_alt" : "verified")
         lobes: 9
         busy: page.working
@@ -409,7 +526,8 @@ ColumnLayout {
                 required property var modelData
                 required property int index
                 readonly property string key: modelData.source + ":" + modelData.id
-                readonly property bool working: Packages.busy === modelData.name
+                readonly property bool working: Packages.installingApps.some(a => Packages.sameApp(a, modelData))
+                    || (Packages.busyKind === "remove" && Packages.busy === modelData.name)
                 readonly property bool hot: page.armed === key
                 readonly property string logo: page.logo(modelData)
                 Layout.fillWidth: true
@@ -417,7 +535,9 @@ ColumnLayout {
                 Layout.alignment: Qt.AlignTop
                 implicitHeight: Math.max(132, card.implicitHeight + 36)
                 radius: Theme.cornerXL
-                color: modelData.installed ? Theme.alpha(Theme.secondaryContainer, 0.55) : Theme.surfaceContainerHigh
+                color: modelData.installed ? Theme.alpha(Theme.secondaryContainer, 0.55)
+                    : mark.selected ? Theme.secondaryContainer : Theme.surfaceContainerHigh
+                Behavior on color { Tint {} }
                 // Cards arrive one after the other.
                 NumberAnimation on opacity { from: 0; to: 1; duration: Motion.effectsSlow }
                 transform: Translate { id: rise }
@@ -460,6 +580,35 @@ ColumnLayout {
                                 elide: Text.ElideRight
                                 font.pixelSize: Theme.textLabel
                                 color: Theme.inkMuted
+                            }
+                        }
+                        Pressable {
+                            id: mark
+                            Layout.alignment: Qt.AlignTop
+                            implicitWidth: 40
+                            implicitHeight: 40
+                            visible: !row.modelData.installed
+                            role: Accessible.CheckBox
+                            checkable: true
+                            selected: Packages.marked(row.modelData)
+                            label: selected ? Lang.t("Deselect %1", row.modelData.name) : Lang.t("Select %1", row.modelData.name)
+                            enabledInput: !page.working
+                            onClicked: Packages.toggleApp(row.modelData)
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 24
+                                height: width
+                                radius: width / 2
+                                color: mark.selected ? Theme.primary : "transparent"
+                                border.width: 2
+                                border.color: mark.selected || mark.hovered ? Theme.primary : Theme.alpha(Theme.inkMuted, 0.75)
+                                MIcon {
+                                    anchors.centerIn: parent
+                                    visible: mark.selected
+                                    icon: "check"
+                                    size: 18
+                                    color: Theme.inkOnPrimary
+                                }
                             }
                         }
                     }

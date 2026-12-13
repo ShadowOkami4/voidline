@@ -27,8 +27,8 @@ Item {
         workspace: w.workspace_id
     }))
 
-    readonly property var workspaces: {
-        const output = focusedWs ? focusedWs.output : null
+    readonly property var workspaces: workspacesFor(focusedOutput)
+    function workspacesFor(output) {
         const used = {}
         for (const w of rawWindows) used[w.workspace_id] = true
         return rawWorkspaces
@@ -39,7 +39,13 @@ Item {
 
     function act(args) { Quickshell.execDetached(["niri", "msg", "action"].concat(args)) }
 
-    function focusWorkspace(ws) { act(["focus-workspace", String(ws.index)]) }
+    function focusWorkspace(ws) {
+        const current = rawWorkspaces.find(w => w.id === ws.id && w.name !== Compositor.stash)
+        if (!current) return
+        if (current.output && current.output !== focusedOutput)
+            Quickshell.execDetached(["sh", "-c", 'niri msg action focus-monitor "$1" && niri msg action focus-workspace "$2"', "sh", current.output, String(current.idx)])
+        else act(["focus-workspace", String(current.idx)])
+    }
     function focusWindow(id) { act(["focus-window", "--id", String(id)]) }
     function closeWindow(id) { act(["close-window", "--id", String(id)]) }
     function quit() { act(["quit", "--skip-confirmation"]) }
@@ -62,7 +68,7 @@ Item {
         if (!stashWs) {
             const last = rawWorkspaces.filter(w => !focusedWs || w.output === focusedWs.output)
                 .sort((a, b) => b.idx - a.idx)[0]
-            if (!last) return
+            if (!last || last.name || rawWindows.some(w => w.workspace_id === last.id)) return
             Quickshell.execDetached(["sh", "-c",
                 `niri msg action set-workspace-name --workspace ${last.idx} ${Compositor.stash} && ` +
                 `niri msg action move-window-to-workspace --window-id ${id} --focus false ${Compositor.stash}`])
@@ -218,6 +224,7 @@ niri msg --json windows`]
                         const o = all[k]
                         return {
                             name: o.name,
+                            identity: [o.make, o.model, o.serial].filter(Boolean).join(" "),
                             description: ((o.make || "") + " " + (o.model || "")).trim(),
                             mode: o.current_mode !== null && o.modes[o.current_mode] ? fmt(o.modes[o.current_mode]) : "",
                             scale: o.logical ? o.logical.scale : 1,

@@ -11,7 +11,7 @@ import qs.core
 Singleton {
     id: root
 
-    // `ipc` is passed to "qs -c voidline ipc call shell"; `hypr` and `niri`
+    // `ipc` is passed to the shell by explicit config path; `hypr` and `niri`
     // are used instead where the compositor does the work itself.
     readonly property var actions: [
         { id: "launcher", icon: "apps", label: Lang.t("Open the launcher"), combo: "SUPER+space", ipc: ["toggle", "launcher"] },
@@ -36,10 +36,13 @@ Singleton {
         { id: "zoomOut", icon: "zoom_out", label: Lang.t("Zoom out"), combo: "SUPER+ALT+minus", ipc: ["zoom", "out"] },
         { id: "osk", icon: "keyboard", label: Lang.t("Show or hide the on-screen keyboard"), combo: "SUPER+ALT+K", ipc: ["keyboard"] },
         { id: "reader", icon: "record_voice_over", label: Lang.t("Turn the screen reader on or off"), combo: "SUPER+ALT+O", ipc: [],
-          hypr: 'hl.dsp.exec_cmd("qs -c voidline ipc call access reader")', niri: 'spawn "qs" "-c" "voidline" "ipc" "call" "access" "reader"' },
+          hypr: 'hl.dsp.exec_cmd(' + JSON.stringify(qsCommand + " ipc call access reader") + ')',
+          niri: 'spawn "qs" "-p" ' + JSON.stringify(Quickshell.shellDir) + ' "ipc" "call" "access" "reader"' },
         { id: "snap", icon: "view_quilt", label: Lang.t("Arrange the window (snap layouts)"), combo: "SUPER+Z", ipc: ["toggle", "snap"] },
         { id: "keys", icon: "keyboard_command_key", label: Lang.t("Show all shortcuts"), combo: "SUPER+H", ipc: ["toggle", "keys"] },
         { id: "lock", icon: "lock", label: Lang.t("Lock the screen"), combo: "SUPER+L", ipc: ["lock"] },
+        { id: "showDesktop", icon: "desktop_windows", label: Lang.t("Show desktop and return"), combo: "", ipc: ["showDesktop"] },
+        { id: "toggleMinimize", icon: "minimize", label: Lang.t("Minimise or restore the same window"), combo: "", ipc: ["toggleMinimize"] },
         { id: "minimize", icon: "minimize", label: Lang.t("Minimise the window"), combo: "SUPER+N", ipc: ["minimize"] },
         { id: "restore", icon: "open_in_full", label: Lang.t("Bring back the last minimised window"), combo: "SUPER+SHIFT+N", ipc: ["restore"] },
         { id: "peek", icon: "stacks", label: Lang.t("Show minimised windows"), combo: "SUPER+CTRL+N", ipc: [],
@@ -134,6 +137,9 @@ Singleton {
         return ownGestures.some(g => g.fingers === n && same.includes(g.direction))
     }
 
+    // Quote the IPC path once for the shell, then for Lua or KDL.
+    readonly property string qsCommand: "qs -p '" + Quickshell.shellDir.replace(/'/g, "'\\''") + "'"
+    function luaCall(args) { return JSON.stringify(qsCommand + " ipc call shell " + args) }
     function gestures() {
         const h = Config.hyprland
         const n = h.gestureFingers === 4 ? 4 : 3
@@ -143,7 +149,7 @@ Singleton {
         for (const [dir, pick] of [["up", h.gestureUp], ["down", h.gestureDown]]) {
             const a = gestureActions.find(x => x.value === pick)
             if (!a || a.value === "" || gestureTaken(dir)) continue
-            const what = a.action ? `"${a.action}"` : `function() hl.exec_cmd("qs -c voidline ipc call shell ${a.ipc}") end`
+            const what = a.action ? `"${a.action}"` : `function() hl.exec_cmd(${luaCall(a.ipc)}) end`
             out += `hl.gesture({ fingers = ${n}, direction = "${dir}", action = ${what} })\n`
         }
         // Swipe through the workspaces by number, empty ones included, the way
@@ -161,7 +167,7 @@ Singleton {
         const which = ownBrightnessKeys ? "external" : "all"
         let out = ""
         for (const [key, dir] of [["XF86MonBrightnessUp", "up"], ["XF86MonBrightnessDown", "down"]])
-            out += `hl.bind("${key}", hl.dsp.exec_cmd("qs -c voidline ipc call shell brightness ${dir} ${which}"), { locked = true, repeating = true })\n`
+            out += `hl.bind("${key}", hl.dsp.exec_cmd(${luaCall("brightness " + dir + " " + which)}), { locked = true, repeating = true })\n`
         return out
     }
 
@@ -170,7 +176,7 @@ Singleton {
         for (const a of actions) {
             const c = combo(a.id)
             if (c.length === 0) continue
-            const what = a.hypr ?? `hl.dsp.exec_cmd("qs -c voidline ipc call shell ${a.ipc.join(" ")}")`
+            const what = a.hypr ?? `hl.dsp.exec_cmd(${luaCall(a.ipc.join(" "))})`
             out += `hl.bind("${c.split("+").join(" + ")}", ${what}${a.release ? ", { release = true }" : ""})\n`
         }
         return out
@@ -183,8 +189,8 @@ Singleton {
             const p = c.split("+")
             const key = p.pop()
             const keys = p.map(m => ({ SUPER: "Mod", CTRL: "Ctrl", ALT: "Alt", SHIFT: "Shift" })[m]).concat([key]).join("+")
-            const what = a.niri ?? "spawn " + ["qs", "-c", "voidline", "ipc", "call", "shell"].concat(a.ipc).map(w => `"${w}"`).join(" ")
-            out += `    ${keys} hotkey-overlay-title="Voidline: ${a.label}" { ${what}; }\n`
+            const what = a.niri ?? "spawn " + ["qs", "-p", Quickshell.shellDir, "ipc", "call", "shell"].concat(a.ipc).map(w => JSON.stringify(w)).join(" ")
+            out += `    ${keys} hotkey-overlay-title=${JSON.stringify("Voidline: " + a.label)} { ${what}; }\n`
         }
         return out.length > 0 ? "binds {\n" + out + "}\n" : ""
     }
