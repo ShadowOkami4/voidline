@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import QtQuick.Controls as QQC
 import "../shell/compositor/Tasks.js" as Tasks
 
 TestCase {
@@ -22,32 +23,94 @@ TestCase {
         width: 360; height: 300
         contentHeight: 4000
         boundsBehavior: Flickable.StopAtBounds
-        SettingsWheel { view: pane }
+        SettingsWheel { id: wheel; view: pane }
+        Keys.onPressed: event => wheel.pageKey(event)
+        QQC.ScrollBar.vertical: SettingsScrollBar { id: bar }
         Flickable {
-            id: strip
-            width: 330; height: 140; contentWidth: 1400
+            id: nested
+            y: 145; width: 140; height: 130; contentHeight: 950
             boundsBehavior: Flickable.StopAtBounds
-            SettingsWheel { view: strip; horizontal: true }
-            SettingsWheel { view: strip; horizontal: true; orientation: Qt.Horizontal }
+            SettingsWheel { view: nested }
+            MouseArea { width: 140; height: 950; onWheel: e => e.accepted = false }
+        }
+        ListView {
+            id: strip
+            flickableDirection: Flickable.HorizontalFlick
+            width: 330; height: 140; clip: true
+            orientation: ListView.Horizontal
+            model: 12
+            delegate: Item { width: 188; height: 120 }
+            QQC.ScrollBar.horizontal: SettingsScrollBar { id: hbar }
+            boundsBehavior: Flickable.StopAtBounds
+            SettingsWheel { view: strip; itemWidth: 188; horizontal: true }
         }
     }
+    function init() {
+        strip.currentIndex = 0
+        pane.contentY = 0
+        strip.contentX = 0
+        nested.contentY = 0
+        wait(30)
+    }
     function test_wheel() {
-        pane.contentY = 0
-        mouseWheel(pane, 60, 200, 0, -120)
-        wait(350)
-        console.log("one notch", pane.contentY)
-        const step = pane.contentY
-        compare(step, 108)
-        for(let i=0;i<5;i++) mouseWheel(pane, 60, 200, 0, -120)
-        wait(350)
+        const step = Qt.styleHints.wheelScrollLines * Math.ceil(wheel.metrics.lineSpacing)
+        mouseWheel(pane, 200, 200, 0, -120)
+        compare(pane.contentY, step)
+        for (let i=0;i<5;i++) mouseWheel(pane, 200, 200, 0, -120)
         compare(pane.contentY, step*6)
-        pane.contentY = 0
-        mouseWheel(pane, 60, 30, 0, -120, Qt.NoButton, Qt.ShiftModifier)
-        wait(300)
+        wait(200)
+        compare(pane.contentY, step*6)
+        mouseWheel(pane, 200, 200, 0, 15)
+        compare(pane.contentY, step*(6-1/8))
+    }
+    function test_highResolutionWheel() {
+        for (let i=0; i<8; i++) mouseWheel(pane, 200, 200, 0, -15)
+        compare(pane.contentY, wheel.step)
+        for (let i=0; i<8; i++) mouseWheel(pane, 200, 200, 0, 15)
         compare(pane.contentY, 0)
-        compare(strip.contentX, 140)
+    }
+    function test_nested() {
+        mouseWheel(pane, 60, 200, 0, -120)
+        wait(200)
+        compare(nested.contentY, wheel.step)
+        compare(pane.contentY, 0)
+        mouseWheel(pane, 60, 30, 0, -120, Qt.NoButton, Qt.ShiftModifier)
+        compare(strip.contentX, 188)
         mouseWheel(pane, 60, 30, -120, 0)
-        wait(300)
-        compare(strip.contentX, 280)
+        compare(strip.contentX, 376)
+        mouseWheel(pane, 60, 30, -120, -30)
+        wait(200)
+        compare(strip.contentX, 564)
+        compare(pane.contentY, 0)
+        mouseWheel(pane, 60, 30, 0, -120)
+        wait(250)
+        compare(pane.contentY, wheel.step)
+        compare(strip.contentX, 564)
+    }
+    function test_horizontalDrag() {
+        verify(hbar.visible && hbar.interactive && hbar.height >= 10)
+        mouseDrag(hbar, 10, hbar.height/2, 90, 0)
+        verify(strip.contentX > 0)
+        compare(pane.contentY, 0)
+    }
+    function test_keyboard() {
+        pane.forceActiveFocus()
+        keyClick(Qt.Key_PageDown)
+        compare(pane.contentY, pane.height)
+        keyClick(Qt.Key_PageUp)
+        compare(pane.contentY, 0)
+        strip.forceActiveFocus()
+        keyClick(Qt.Key_Right)
+        compare(strip.currentIndex, 1)
+        keyClick(Qt.Key_Left)
+        compare(strip.currentIndex, 0)
+    }
+    function test_drag() {
+        verify(bar.visible && bar.interactive && bar.width >= 10)
+        mouseDrag(bar, bar.width/2, 10, 0, 90)
+        verify(pane.contentY > 0)
+        pane.contentHeight = 200
+        tryCompare(bar, "visible", false)
+        pane.contentHeight = 4000
     }
 }

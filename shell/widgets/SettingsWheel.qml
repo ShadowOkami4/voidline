@@ -1,28 +1,48 @@
 import QtQuick
-import qs.core
 
-// Leave touchpad pixels and kinetic gestures to Flickable. A wheel notch
-// advances one settings row. Fractional notches retain their resolution.
-WheelHandler {
+// A detent is 120 angle units. Use lines of text, not entire controls.
+MouseArea {
     required property Flickable view
-    target: null
     property bool horizontal: false
-    acceptedDevices: PointerDevice.Mouse
+    property real itemWidth: 188
+    readonly property FontMetrics metrics: FontMetrics { font.pixelSize: 14 }
+    readonly property real step: horizontal ? itemWidth : Math.ceil(metrics.lineSpacing) * Qt.styleHints.wheelScrollLines
+    // Qt Wayland may share a single virtual pointing device across
+    // the seat. Let Qt filter by wheel event source instead of device type.
+    scrollGestureEnabled: false
+    acceptedButtons: Qt.NoButton
+    x: view.contentX
+    y: view.contentY
+    parent: view.contentItem
+    z: -1
+    width: view.width
+    height: view.height
     onWheel: event => {
         event.accepted = false
-        if (event.pixelDelta.x || event.pixelDelta.y || event.modifiers & (Qt.ControlModifier | Qt.AltModifier)) return
+        if (event.phase !== Qt.NoScrollPhase || event.modifiers & (Qt.ControlModifier | Qt.AltModifier)) return
         const shifted = !!(event.modifiers & Qt.ShiftModifier)
         const dx = event.angleDelta.x
         const dy = event.angleDelta.y
-        if (horizontal !== (shifted || Math.abs(dx) > Math.abs(dy))) return
-        const delta = horizontal ? (dx || dy) : dy
+        const sideways = Math.abs(dx) > Math.abs(dy)
+        if (horizontal !== (shifted || sideways)) return
+        const delta = sideways ? dx : dy
+        if (!delta || step <= 0) return
+        event.accepted = move(-delta * step / 120)
+    }
+
+    function move(distance) {
         const span = horizontal ? view.contentWidth - view.width : view.contentHeight - view.height
-        if (!delta || span <= 0) return
+        if (span <= 0) return false
         const pos = horizontal ? "contentX" : "contentY"
         const origin = horizontal ? view.originX : view.originY
-        const step = horizontal ? view.height : Math.max(96, Theme.textTitle * 6)
         view.cancelFlick()
-        view[pos] = Math.max(origin, Math.min(origin + span, view[pos] - delta * step / 120))
-        event.accepted = true
+        view[pos] = Math.max(origin, Math.min(origin + span, view[pos] + distance))
+        return true
+    }
+
+    function pageKey(event) {
+        if (event.modifiers !== Qt.NoModifier) return
+        if (event.key === Qt.Key_PageDown || event.key === Qt.Key_PageUp)
+            event.accepted = move((event.key === Qt.Key_PageDown ? 1 : -1) * view.height)
     }
 }
