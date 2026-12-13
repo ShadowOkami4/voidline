@@ -10,14 +10,17 @@ import qs.widgets
 // Voidline Settings, Material 3 Expressive list-detail layout: categories with
 // shaped colour icons on the left, the selected page in a large rounded pane
 // on the right. Every control writes straight to Config.
-FloatingWindow {
+Window {
     id: window
 
     title: "Voidline Settings"
-    color: Theme.surface
-    implicitWidth: 1080
-    implicitHeight: 760
-    minimumSize: Qt.size(820, 520)
+    flags: Qt.Window | Qt.FramelessWindowHint
+    visible: true
+    color: "transparent"
+    width: 1080
+    height: 760
+    minimumWidth: 820
+    minimumHeight: 520
 
     property alias page: state.page
     // Follows Shell.settingsPage in both directions: a click in the list must
@@ -48,9 +51,91 @@ FloatingWindow {
     Component.onCompleted: Wallpapers.refresh()
     onVisibleChanged: if (!visible) Shell.settingsOpen = false
 
+    readonly property bool expanded: visibility === Window.Maximized || visibility === Window.FullScreen
+    function toggleSize() {
+        if (expanded) showNormal()
+        else showMaximized()
+    }
+    function park() {
+        // Wayland compositors may ignore a native minimize request.
+        const win = Compositor.windows.find(w => w.title === title && w.appId === "org.quickshell" && !w.minimized)
+        if (win && Compositor.supported) Compositor.minimize(win.id)
+        else showMinimized()
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        color: Theme.surface
+        // The managed Niri window rule already clips to the focus ring.
+        radius: window.expanded || (Compositor.name === "niri" && Config.desktop.managed) ? 0 : Theme.cornerXL
+    }
+
+    Item {
+        id: header
+        anchors { left: parent.left; right: parent.right; top: parent.top }
+        height: 60
+        Row {
+            anchors { left: parent.left; leftMargin: 24; verticalCenter: parent.verticalCenter }
+            spacing: 12
+            MIcon { anchors.verticalCenter: parent.verticalCenter; icon: "settings"; size: 25; color: Theme.primary }
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                text: Lang.t("Settings")
+                font.pixelSize: 22
+                font.weight: Font.Bold
+            }
+        }
+        MouseArea {
+            anchors.fill: parent
+            onPressed: window.startSystemMove()
+            onDoubleClicked: window.toggleSize()
+        }
+        Row {
+            anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+            spacing: 6
+            IconBtn { icon: "remove"; label: Lang.t("Minimise"); onClicked: window.park() }
+            IconBtn {
+                icon: window.expanded ? "filter_none" : "crop_square"
+                label: window.expanded ? Lang.t("Restore window") : Lang.t("Maximise")
+                onClicked: window.toggleSize()
+            }
+            IconBtn {
+                icon: "close"
+                label: Lang.t("Close")
+                color: hovered ? Theme.errorContainer : Theme.surfaceContainerHigh
+                onClicked: window.close()
+            }
+        }
+    }
+
+    // Ask the compositor to resize so pointer grabs and scaling stay native.
+    Repeater {
+        model: window.expanded ? [] : [
+            Qt.LeftEdge, Qt.RightEdge, Qt.TopEdge, Qt.BottomEdge,
+            Qt.LeftEdge | Qt.TopEdge, Qt.RightEdge | Qt.TopEdge,
+            Qt.LeftEdge | Qt.BottomEdge, Qt.RightEdge | Qt.BottomEdge
+        ]
+        MouseArea {
+            required property int modelData
+            readonly property bool side: !!(modelData & (Qt.LeftEdge | Qt.RightEdge))
+            readonly property bool endEdge: !!(modelData & (Qt.TopEdge | Qt.BottomEdge))
+            readonly property bool corner: side && endEdge
+            z: 5
+            width: corner ? 14 : side ? 6 : parent.width - 28
+            height: corner ? 14 : endEdge ? 6 : parent.height - 28
+            x: !side ? 14 : (modelData & Qt.LeftEdge) ? 0 : parent.width - width
+            y: !endEdge ? 14 : (modelData & Qt.TopEdge) ? 0 : parent.height - height
+            cursorShape: !corner ? (side ? Qt.SizeHorCursor : Qt.SizeVerCursor)
+                : (modelData === (Qt.LeftEdge | Qt.TopEdge) || modelData === (Qt.RightEdge | Qt.BottomEdge))
+                    ? Qt.SizeFDiagCursor : Qt.SizeBDiagCursor
+            onPressed: window.startSystemResize(modelData)
+        }
+    }
+
     RowLayout {
         anchors.fill: parent
         anchors.margins: 12
+        anchors.topMargin: header.height
         spacing: 12
 
         // ---- list pane ----------------------------------------------------------
@@ -59,15 +144,6 @@ FloatingWindow {
             Layout.preferredWidth: 300
             Layout.maximumWidth: 300
             spacing: 14
-
-            Label {
-                Layout.leftMargin: 12
-                Layout.topMargin: 14
-                text: Lang.t("Settings")
-                font.pixelSize: 34
-                font.weight: Font.Black
-                font.letterSpacing: -0.8
-            }
 
             // Search
             Rectangle {
@@ -110,13 +186,10 @@ FloatingWindow {
                 contentHeight: list.implicitHeight
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
-                SettingsWheel { view: categoriesView }
-                QQC.ScrollBar.vertical: QQC.ScrollBar {
-                    policy: size < 1 ? QQC.ScrollBar.AlwaysOn : QQC.ScrollBar.AlwaysOff
-                    interactive: true
-                    width: 10
-                    z: 5
-                }
+                SettingsWheel { id: categoriesViewWheel; view: categoriesView }
+                Keys.priority: Keys.AfterItem
+                Keys.onPressed: event => categoriesViewWheel.pageKey(event)
+                QQC.ScrollBar.vertical: SettingsScrollBar {}
 
                 Column {
                     id: list
@@ -240,13 +313,10 @@ FloatingWindow {
                 anchors.fill: parent
                 contentHeight: detail.implicitHeight + 56
                 boundsBehavior: Flickable.StopAtBounds
-                SettingsWheel { view: flick }
-                QQC.ScrollBar.vertical: QQC.ScrollBar {
-                    policy: size < 1 ? QQC.ScrollBar.AlwaysOn : QQC.ScrollBar.AlwaysOff
-                    interactive: true
-                    width: 10
-                    z: 5
-                }
+                SettingsWheel { id: flickWheel; view: flick }
+                Keys.priority: Keys.AfterItem
+                Keys.onPressed: event => flickWheel.pageKey(event)
+                QQC.ScrollBar.vertical: SettingsScrollBar {}
 
                 ColumnLayout {
                     id: detail

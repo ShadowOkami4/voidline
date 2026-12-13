@@ -76,6 +76,11 @@ Singleton {
     readonly property color barBase: /^#[0-9a-f]{6}$/i.test(Config.barTint) ? Config.barTint : macos ? Theme.surface : Theme.surfaceContainerLow
     readonly property color barColor: Theme.alpha(barBase, Config.barOpacity < 0 ? (macos ? 0.78 : 1) : Math.min(1, Config.barOpacity / 100))
 
+    readonly property bool protectBar: Config.barTint.length > 0 || barColor.a < 0.72
+    readonly property string clockZone: Config.clockZone || (voidline ? "left" : "right")
+    readonly property string workspaceZone: Config.workspaceZone || (windows ? (Config.winWorkspaces ? "left" : "off") : "center")
+    readonly property string clockLayout: Config.barClockLayout || (windows ? "stacked" : macos ? "inline" : "split")
+
     // Voidline: the bar continues into a thin frame around the screen and
     // panels grow out of it, joined with concave curves.
     readonly property bool framed: voidline

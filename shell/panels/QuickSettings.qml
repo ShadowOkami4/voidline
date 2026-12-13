@@ -71,6 +71,10 @@ true`]
     }
     // "" is the normal view; "wifi" and "bluetooth" are the mini menus.
     property string view: ""
+    Connections {
+        target: Network
+        function onHasWifiChanged() { if (!Network.hasWifi && root.view === "wifi") root.view = "" }
+    }
 
     onOpenChanged: { armed = ""; view = ""; fold = ""; unfolded = []; if (open) { Sys.once(); who.running = true }; Vpn.watching = open }
     Behavior on panelHeight { Spring { duration: Motion.spatial; easing.bezierCurve: Motion.spatialCurve } }
@@ -302,11 +306,11 @@ true`]
                 title: !Network.hasWifi ? Lang.t("Network") : Network.type === "ethernet" ? "Ethernet" : Lang.t("Wi-Fi")
                 subtitle: Network.label
                 active: Network.connected
-                enabledInput: Network.available
-                opacity: (Network.available ? 1 : 0.5) * root.shown(1)
+                enabledInput: true
+                opacity: root.shown(1)
                 hasMore: Network.available && Network.hasWifi
                 onMore: root.view = "wifi"
-                onClicked: Network.hasWifi ? Network.setWifi(!Network.wifiEnabled) : Shell.openSettings("network")
+                onClicked: Network.hasWifi && Network.type !== "ethernet" ? Network.setWifi(!Network.wifiEnabled) : Shell.openSettings("network")
             }
             Tile {
                 Layout.fillWidth: true
@@ -314,7 +318,7 @@ true`]
                 transform: Translate { y: (1 - root.shown(1.25)) * 22 }
                 icon: Bt.on ? (Bt.connected.length > 0 ? "bluetooth_connected" : "bluetooth") : "bluetooth_disabled"
                 title: "Bluetooth"
-                subtitle: !Bt.available ? Lang.t("Unavailable") : (Bt.switching ? Lang.t("Switching on…")
+                subtitle: Bt.message ? Bt.message : !Bt.available ? Lang.t("Unavailable") : (Bt.switching ? Lang.t("Switching on…")
                     : (!Bt.on ? Lang.t("Off") : (Bt.connected.length > 0 ? Bt.connected[0].name : Lang.t("On"))))
                 active: Bt.on
                 enabledInput: Bt.available
@@ -530,12 +534,14 @@ true`]
         }
 
         ListView {
+            id: notificationsList
             Layout.fillWidth: true
             implicitHeight: Math.min(contentHeight, 280)
             visible: count > 0
             clip: true
             spacing: 6
             boundsBehavior: Flickable.StopAtBounds
+            SettingsWheel { view: notificationsList }
             model: KeyedModel { keys: root.noteRows.map(r => r.kind + ":" + r.n.id) }
             add: Transition {
                 ParallelAnimation {
@@ -570,7 +576,7 @@ true`]
                     visible: noteRow.modelData.kind === "card" && !!noteRow.modelData.n
                     width: parent.width
                     notification: noteRow.modelData.n
-                    onDismissed: if (noteRow.modelData.n) noteRow.modelData.n.dismiss()
+                    onDismissed: if (noteRow.modelData.n?.tracked) noteRow.modelData.n.dismiss()
                 }
                 // "4 more from Discord": opens the group.
                 Pressable {
@@ -637,12 +643,14 @@ true`]
             color: Theme.inkMuted
         }
         ListView {
+            id: historyList
             Layout.fillWidth: true
             implicitHeight: Math.min(contentHeight, 190)
             visible: count > 0
             clip: true
             spacing: 4
             boundsBehavior: Flickable.StopAtBounds
+            SettingsWheel { view: historyList }
             model: KeyedModel { keys: Notifs.earlier.map(e => e.key) }
             add: Transition { Fade { property: "opacity"; from: 0; to: 1 } }
             remove: Transition {

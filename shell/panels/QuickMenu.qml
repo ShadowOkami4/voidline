@@ -29,7 +29,12 @@ ColumnLayout {
     // Scan only while the menu is open.
     onVisibleChanged: {
         if (wifi) wifi.scannerEnabled = visible && wifiKind
-        if (Bt.adapter && Bt.on && !wifiKind) Bt.adapter.discovering = visible
+    }
+    readonly property bool bluetoothOpen: visible && !wifiKind
+    onBluetoothOpenChanged: Bt.menuOpen = bluetoothOpen
+    Component.onDestruction: Bt.menuOpen = false
+    Component.onCompleted: {
+        Bt.menuOpen = bluetoothOpen
     }
 
     function bars(strength) {
@@ -60,11 +65,11 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.topMargin: 10
         Layout.bottomMargin: 10
-        visible: !root.switchedOn || list.count === 0
+        visible: !root.switchedOn || list.count === 0 || (!root.wifiKind && !!Bt.message)
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
         color: Theme.inkMuted
-        text: !root.switchedOn ? (root.wifiKind ? Lang.t("Wi-Fi is off") : (Bt.switching ? Lang.t("Switching on…") : Lang.t("Bluetooth is off")))
+        text: !root.wifiKind && Bt.message ? Bt.message : !root.switchedOn ? (root.wifiKind ? Lang.t("Wi-Fi is off") : (Bt.switching ? Lang.t("Switching on…") : Lang.t("Bluetooth is off")))
             : (root.wifiKind ? Lang.t("Looking for networks…") : Lang.t("No devices yet. Add one in Bluetooth settings."))
     }
 
@@ -76,6 +81,7 @@ ColumnLayout {
         clip: true
         spacing: 4
         boundsBehavior: Flickable.StopAtBounds
+        SettingsWheel { view: list }
         model: !root.switchedOn ? [] : (root.wifiKind ? root.networks : Bt.mine.concat(Bt.nearby))
 
         delegate: Pressable {
@@ -94,15 +100,14 @@ ColumnLayout {
             pressedRadius: Theme.cornerM
             Behavior on color { Tint {} }
             onClicked: {
-                if (live) { modelData.disconnect(); return }
+                if (live) { if (wifiRow) modelData.disconnect(); else Bt.perform(modelData, "disconnect"); return }
                 if (wifiRow) {
                     const s = modelData.security
                     if (mine || !secured) modelData.connect()
                     else if (s === WifiSecurityType.Wpa2Eap || s === WifiSecurityType.WpaEap || s === WifiSecurityType.Wpa3SuiteB192) Shell.openSettings("network")
                     else { root.asking = modelData; secret.forceActiveFocus() }
                 } else {
-                    if (mine) modelData.connect()
-                    else modelData.pair()
+                    Bt.perform(modelData, mine ? "connect" : "pair")
                 }
             }
 

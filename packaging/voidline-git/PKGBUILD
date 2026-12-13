@@ -14,14 +14,18 @@ pkgdesc='Material 3 Expressive desktop shell for Hyprland and Niri, built with Q
 arch=('x86_64' 'aarch64')
 url='https://github.com/ShadowOkami4/voidline'
 license=('MIT')
-depends=('quickshell' 'ttf-material-symbols-variable' 'bash')
+depends=('quickshell' 'python' 'ttf-material-symbols-variable' 'bash')
 makedepends=('git' 'cargo')
 optdepends=(
+    'python-gobject: magnified colour picker'
+    'python-cairo: magnified colour picker'
+    'gtk4-layer-shell: magnified colour picker'
     'ghostty: the default terminal'
     'inter-font: the interface font'
     'papirus-icon-theme: app icons'
     'networkmanager: Wi-Fi and wired network'
     'bluez: Bluetooth'
+    'bluez-utils: Bluetooth pairing agent'
     'brightnessctl: screen brightness'
     'upower: battery'
     'pipewire: sound'
@@ -46,6 +50,7 @@ optdepends=(
     'system-config-printer: printers that need a driver'
     'xdg-desktop-portal-hyprland: screen sharing on Hyprland'
     'xdg-desktop-portal-gnome: screen sharing on Niri'
+    'xwayland-satellite: run X11 applications such as Steam on Niri'
     'xdg-desktop-portal-gtk: file dialogs'
 )
 provides=('voidline')

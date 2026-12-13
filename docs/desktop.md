@@ -41,19 +41,33 @@ Run `bash installer/diagnose.sh` inside the affected Arch session after a cold s
 
 1. Compare workspace IDs per output with `niri msg -j workspaces`. Start empty, open one then several windows, rename, reorder, minimise and restore. Include the real empty workspace and exclude the internal stash. Test focus from another output. Set maximum scrolling to 33%, change an unrelated option, reload and reset. Verify the user's direct directive survives. This limits viewport movement, not pointer speed. Check [Niri input](https://niri-wm.github.io/niri/Configuration%3A-Input.html).
 2. On each compositor switch through Voidline, Windows and macOS. Compare taskbar, Dock separator and Super+Tab during Steam launch, library, chat, dialogs, minimise, tray close, reopen and exit. Locally compare IDs, app identity, mapped flags and geometry with hyprctl -j clients -a or niri msg -j windows. Omit titles. Keep the switcher open while windows disappear. Test search, drag, keyboard selection, last window closing, duplicate IDs and a real minimised window. Missing mapping data stays eligible.
-3. Try one wheel notch, six quick notches, Shift+wheel over wallpapers, scrollbar drag, keyboard, touchpad inertia and natural scrolling. Check that the parent stays still during horizontal input. Repeat at fractional scale. See [Qt WheelHandler](https://doc.qt.io/qt-6/qml-qtquick-wheelhandler.html).
+3. Try one wheel notch, six quick notches, Shift+wheel over wallpapers, scrollbar drag, keyboard, touchpad inertia and natural scrolling. Check that the parent stays still during horizontal input. Repeat at fractional scale. See [Qt scroll gesture filtering](https://doc.qt.io/qt-6/qml-qtquick-mousearea.html#scrollGestureEnabled-prop).
 4. Test button hover and snap, muted and full sliders, Delete on a disposable capture, tray buttons, bell placement, Wi-Fi unplug and disable, and accent reset. Capture the bar externally while a normal window retains focus. Rapidly switch clock backgrounds. Compare blur on/off with identical panel bounds and pointer clicks. Record exact options and output scale.
 5. Bind the optional toggle once to a free key. The next invocation targets the parked window even after focus changes. Close it and retry. Show Desktop visits an empty workspace on the focused output and returns by ID when possible. Check pinned windows and intervening workspace changes. It does not mass-minimise windows. Confirm existing bindings and prior minimised windows survive.
 
 ## Coverage and parity
 
-| Area | Hyprland | Niri | Remaining check |
+| Area | Hyprland | Niri | Verification and limits |
 |---|---|---|---|
-| Widgets, wallpapers, launcher, tray, clipboard, notifications, lock | Shared QML | Shared QML | All styles, login and hotplug |
-| Window controls, focus, fullscreen, floating, snap | Hyprland actions | Niri backend, shared buttons exposed | Verify each action and unavailable states |
-| Ring and workspaces | Gradient and minimum count | Ring width, dynamic output list | Gradient remains Hyprland-specific |
-| Shortcuts and tablet mapping | Lua | KDL | Generated configs validated, physical input pending |
-| Capture, recording, portal and display | Hyprland portal | GNOME portal | File chooser, recording, scaling and restore pending |
+| Startup and IPC | Explicit Quickshell path | Same | Root and named shells coexisted under an XDG path containing spaces. Restarting at scale 1.25 and stopping Voidline left the other IPC target alive. |
+| Bar and desktop | Three styles, widgets and wallpapers | Same controls, including window buttons | Windows style has a separate workspace visibility switch. Physical bar placement still needs visual review. |
+| Workspaces and tracking | Configurable minimum dot count | Per-output IPC list, native names and a real trailing empty workspace | Nested Niri 26.04 matched IDs, occupancy, order and active state. A two-output fixture checked filtering. The reserved workspace named minimized remains reachable in Niri. |
+| Window actions | Special workspace for minimize, Hyprland layout dispatchers | Named stash, floating snap and maximize to edges | Nested test exercised focus, floating, return to tiling, park, restore and close. Maximize and exclusive fullscreen are distinct. A live test moved a disposable window from DP-3 to the stash on HDMI-A-1 and restored it to its original workspace on DP-3. Origins are held in memory until shell reload. Exact snap geometry and fullscreen remain unverified. |
+| Focus ring | One to three stops | Solid or two endpoints per gradient | Generated KDL validated. A shared three-stop palette retains its middle stop for Hyprland. Niri has no minimum workspace count control. |
+| Focus follows pointer | Native Hyprland settings | Optional 0–100% maximum viewport movement | Disable the override to defer to the direct config.kdl directive. A directive hidden in a separate include may escape detection. Unmanaged mode omits the generated focus rule. |
+| Launcher, tray, notifications and clipboard | Shared QML | Shared QML | Check tray providers, notification ownership and clipboard history in a full login. |
+| Lock and authentication | Session lock and Polkit | Same | The lock uses PAM. Voidline attempts Polkit registration after its startup delay and logs a warning if unregistered. No competing agent is stopped. |
+| Shortcuts | Lua | KDL | Both generated configs validated. Super tap and Hyprland gesture bindings remain Hyprland-specific. |
+| Screenshots, recording and portals | Hyprland portal | GNOME portal | Capture tools have separate dependencies. Niri selected a window and created a PipeWire node. The local GStreamer test could not negotiate frames. End-to-end sharing remains unverified. |
+| Displays | Hyprland monitor controls | Niri outputs, HDR unavailable | Physical hotplug, mixed scale and rollback remain unverified. |
+
+### Checking the Discord reports
+
+Run `bash tests/quickshell.sh`, `bash tests/generated.sh`, `dbus-run-session -- bash tests/nested-niri.sh` and `bash tests/update.sh`. The workspace probe loads the actual bar component in an isolated shell. It compares its model with Niri IPC and exercises backend actions. It does not inspect rendered pixels.
+
+If package authorization looks different, distinguish a terminal sudo prompt from a graphical Polkit request. Check the Voidline log with `qs -p "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/voidline" log` and inspect session autostarts. A registration failure can also indicate a session problem. Keep the existing working agent until you choose a single provider, then log out and back in. Leave PAM and policy files unchanged.
+
+Settings → About checks the source recorded by the installer. A Git branch comparison and an installed package comparison each answer a different question from whether a release has been published. Use **Check published releases** for the release list. If the branch has no upstream, inspect `git branch -vv` and `git remote -v` before selecting one. The updater does not choose a remote, discard edits or replace local commits.
 
 Run the scripts under tests with Bash on a disposable Arch account. desktop uses Qt Test, transaction mocks privilege and package operations, installer uses isolated homes, boot simulates loader indicators and capture mocks filesystem failures. quickshell, generated and nested-niri need a working Wayland environment and isolated D-Bus session. grub needs BIOS GRUB modules, xorriso, QEMU and ImageMagick. No test establishes a complete fresh TTY install.
 
@@ -66,9 +80,9 @@ Run the scripts under tests with Bash on a disposable Arch account. desktop uses
 | Setup | Separate theme flags and binary-based dependencies | Wizard, backups and session plan | install.sh, installer, PKGBUILD | Simulated failure, retry, rerun, undo | Actual package transaction and greeter |
 | Boot | Missing themes | Artwork staging and new GRUB assets | grub, installer/desktop.sh | BIOS VM at 800×600, 1280×800, 1920×1080 plus plain fallback | Long labels truncate, simulated entries halt, UEFI and unlock untested |
 | Shell discovery | Tester confirmed root conflict | Explicit paths through startup and IPC | start.sh, Keybinds, helper, portal | Side-by-side configs, offline Rust checks | Session autostarts and competing agents |
-| Workspaces and focus | Niri report and output filter | Per-output IDs, native threshold | NiriBackend, Workspaces, WmPage, WmConfig | Nested compositor and validators | Full bar counts and indirect config includes |
-| Updates and auth | Agent conflict resolved externally, missing upstream reported | Respect agent, release link and Git guards | AboutPage, update.sh, start.sh | Static review | Live provider order, offline states and package upgrades |
-| Controls and style | Hidden group confirmed, alignment and slider reported | Shared toggles, icon layout, tint, tones, opacity, bell and tray | InterfacePage, WindowButtons, ExpSlider, SegItem, Tray, BarWidgets | Component loading | Contrast, snap, positioning and blur across styles |
+| Workspaces and focus | Niri report and output filter | Per-output IDs, native threshold | NiriBackend, Workspaces, WmPage, WmConfig | Nested bar model, two-output fixture and validators | Rendered bars on multiple displays and indirect config includes |
+| Updates and auth | Agent conflict resolved externally, missing upstream reported | Respect agent, release link and Git guards | AboutPage, update-check.sh, update.sh, AuthDialog | Local remote, missing upstream, offline, archive and package fixtures | Live provider order and package upgrades |
+| Controls and style | Hidden group confirmed, alignment and slider reported | Shared toggles, icon layout, tint, tones, opacity, bell and tray | InterfacePage, WindowButtons, ExpSlider, SegItem, Tray, BarWidgets | Component loading and nested snap actions | Contrast, exact positioning and blur across styles |
 | Capture | Delete report, notification lacked action | Capture identity checks and magnifier when available | Capture.qml | Mocked failure paths | Real notifications, crosshair and mixed DPI |
 | Clock and blur | Report only | No speculative geometry changes | Existing widget and Bar.qml | Static review | Need exact transition and compositor blur reproduction |
 | Network and app theme | Enhancement | Hardware-aware Wi-Fi and GTK ownership guard | Network, QuickSettings, Appearance | Component checks | Hotplug, manual GTK edits and Qt restoration |

@@ -17,8 +17,15 @@ fail() {
     if [ -e .git ]; then
         git symbolic-ref -q HEAD >/dev/null || fail "Detached HEAD. Switch to a tracking branch first."
         git rev-parse --verify '@{u}' >/dev/null 2>&1 || fail "No upstream configured. Check the branch in Git."
-        [ -z "$(git status --porcelain)" ] || fail "Local changes present. Review them before updating."
-        git pull --ff-only || fail "git could not take the new version."
+        case "$(git rev-parse --symbolic-full-name '@{u}')" in
+            refs/remotes/*) ;;
+            *) fail "No remote tracking branch." ;;
+        esac
+        changes=$(git status --porcelain) || fail "Could not check the working tree."
+        [ -z "$changes" ] || fail "Local changes present. Review them before updating."
+        GIT_TERMINAL_PROMPT=0 timeout 60 git fetch --quiet || fail "Could not fetch the tracking branch."
+        git merge-base --is-ancestor HEAD '@{u}' || fail "Local commits found. Review the branch first."
+        git merge --ff-only '@{u}' || fail "Could not fast-forward the branch."
     elif [ ! -f build.txt ]; then
         fail "The folder it was installed from is not a git checkout."
     fi

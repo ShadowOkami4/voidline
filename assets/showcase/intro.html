@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<!-- Showcase intro, 6 s at 1920x1200. window.seek(t) shows moment t; ?t=2.5 opens at 2.5 s. -->
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="shapes.css">
+<link rel="stylesheet" href="scene.css">
+<style>
+  :root { --w: 1920px; --h: 1200px; --spring: cubic-bezier(.34, 1.56, .64, 1); --out: cubic-bezier(.2, .8, .2, 1); --smooth: cubic-bezier(.65, 0, .35, 1); --soft-spring: cubic-bezier(.25, 1.25, .4, 1); }
+  .bg { animation: fade .6s ease-out both; }
+  .grid { animation: fade 1s .2s ease-out both; }
+  .field { animation: drift 6s linear both; }
+  .field i { animation: pop .7s calc(.15s + var(--d) * 1.1s) var(--spring) both; }
+  .ghost { left: 50%; bottom: -70px; translate: -50% 0; font-size: 420px; animation: rise 1.4s .4s var(--out) both; }
+
+  .stage { position: absolute; inset: 0; display: grid; place-items: center; animation: away .8s 5.2s ease-in both; }
+  .stage > div { position: relative; }
+  .stage > div::before { content: ""; position: absolute; inset: -200px -260px; z-index: -1; background: radial-gradient(closest-side, rgb(8 7 12 / .9) 45%, transparent); }
+  .lockup { display: flex; align-items: center; gap: 44px; }
+  .logo { position: relative; z-index: 2; width: 330px; height: 330px; translate: var(--shift) 0; animation: slide 1.1s 2.5s var(--smooth) both; }
+  .logo svg { width: 100%; height: 100%; overflow: visible; }
+  #planet, #moon { transform-box: fill-box; transform-origin: center; }
+  #planet { animation: grow 1.5s .3s var(--soft-spring) both; }
+  #moon { animation: moon .9s 1.85s var(--soft-spring) both; }
+  #orbit-back ellipse, #orbit-front ellipse { stroke-dasharray: 1; animation: draw 1.6s .75s var(--smooth) both; }
+  .word { font-size: 250px; clip-path: inset(-10% 100% -10% 0); animation: reveal 1.05s 2.95s var(--smooth) both; }
+  .sub { display: flex; justify-content: center; align-items: center; gap: 28px; margin-top: 40px; font-size: 40px; }
+  .sub .chip { animation: up .8s 3.55s var(--soft-spring) both; }
+  .sub span { color: var(--soft); font-weight: 500; animation: up .8s 3.72s var(--out) both; }
+
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes drift { to { translate: -36px 0; } }
+  @keyframes pop { from { scale: 0; rotate: var(--r); opacity: 0; } }
+  @keyframes rise { from { translate: -50% 120px; opacity: 0; } }
+  @keyframes grow { from { scale: 0; rotate: -30deg; opacity: 0; } 30% { opacity: 1; } }
+  @keyframes moon { from { scale: 0; rotate: -90deg; translate: -40px 30px; opacity: 0; } 40% { opacity: 1; } }
+  @keyframes draw { from { stroke-dashoffset: 1; } }
+  @keyframes slide { to { translate: 0 0; } }
+  @keyframes reveal { to { clip-path: inset(-10% 0 -10% 0); } }
+  @keyframes up { from { translate: 0 30px; opacity: 0; } }
+  @keyframes away { to { scale: 1.05; opacity: 0; filter: blur(6px); } }
+  body::after { content: ""; position: absolute; inset: 0; background: #000; pointer-events: none; animation: black .6s 5.4s ease-in both; opacity: 0; }
+  @keyframes black { to { opacity: 1; } }
+</style>
+</head>
+<body>
+  <div class="bg"></div>
+  <div class="grid"></div>
+  <div class="field" id="field"></div>
+  <div class="ghost">VOIDLINE</div>
+  <div class="stage">
+    <div>
+      <div class="lockup">
+        <div class="logo" id="logo"></div>
+        <div class="word" id="word">Voidline</div>
+      </div>
+      <div class="sub"><div class="chip"><b></b>0.4.0</div><span>A desktop shell for Hyprland and Niri</span></div>
+    </div>
+  </div>
+<script src="scene.js"></script>
+<script>
+  Scene.field(document.getElementById("field"), { w: 1920, h: 1200, pitch: 80, seed: 11, from: [.5, .5] });
+  const logo = Scene.inlineLogo(document.getElementById("logo"));
+  document.fonts.ready.then(() => {
+    const w = document.getElementById("word").getBoundingClientRect().width;
+    document.documentElement.style.setProperty("--shift", `${(w + 44) / 2}px`);
+  });
+  Scene.ready(logo);
+</script>
+</body>
+</html>

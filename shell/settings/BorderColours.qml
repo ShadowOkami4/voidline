@@ -9,6 +9,7 @@ import qs.widgets
 // more). The swatch picked is edited in the colour field underneath.
 ColumnLayout {
     id: root
+    property int maxColours: 3
     spacing: 16
 
     readonly property var d: Config.desktop
@@ -58,7 +59,7 @@ ColumnLayout {
                     Rectangle { anchors.fill: parent; anchors.margins: 3; radius: 7; color: Theme.surfaceContainer }
                     GradientFrame {
                         anchors.fill: parent
-                        colors: side.list
+                        colors: side.list.length > root.maxColours ? [side.list[0], side.list[side.list.length - 1]] : side.list
                         angle: side.angle
                         line: 3
                         radius: 10
@@ -98,7 +99,7 @@ ColumnLayout {
                     }
                 }
                 IconBtn {
-                    visible: side.list.length < 3
+                    visible: side.list.length < root.maxColours
                     icon: "add"
                     size: 32
                     iconSize: 18

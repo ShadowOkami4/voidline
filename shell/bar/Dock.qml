@@ -19,6 +19,12 @@ PanelWindow {
     // One input area that changes its size (switching the region between
     // items leaves it empty): the dock, or a thin strip at the edge.
     mask: Region { item: hit }
+    BackgroundEffect.blurRegion: Region {
+        x: Math.round(plate.x)
+        y: Math.round(plate.y + Style.slide * (Style.dockHeight + 16) + dock.tuck)
+        width: Config.dockBlur ? Math.round(plate.width) : 0
+        height: plate.height
+    }
 
     // Auto-hide: down under the edge, up when the pointer reaches it, down
     // a moment after it leaves, up while a panel is open.

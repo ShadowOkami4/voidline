@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as QQC
 import qs.core
 import qs.widgets
 
@@ -97,6 +98,8 @@ Pressable {
                 clip: true
                 spacing: 2
                 boundsBehavior: Flickable.StopAtBounds
+                SettingsWheel { view: list }
+                QQC.ScrollBar.vertical: SettingsScrollBar {}
                 model: root.options
                 delegate: Pressable {
                     id: row

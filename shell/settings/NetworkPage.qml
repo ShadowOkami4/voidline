@@ -14,6 +14,13 @@ ColumnLayout {
     readonly property bool available: Networking.backend !== NetworkBackendType.None
     readonly property var devices: Networking.devices.values
     readonly property var wifi: devices.find(d => d.type === DeviceType.Wifi) ?? null
+    onWifiChanged: {
+        if (wifi) wifi.scannerEnabled = true
+        asking = null
+        failed = ""
+        again.stop()
+        again.password = ""
+    }
     readonly property var wired: devices.filter(d => d.type !== DeviceType.Wifi)
     readonly property var networks: wifi ? wifi.networks.values.slice().sort((a, b) =>
         (b.connected - a.connected) || (b.known - a.known) || (b.signalStrength - a.signalStrength)) : []
@@ -80,7 +87,6 @@ ColumnLayout {
     // Scan only while this page is open.
     Component.onCompleted: if (wifi) wifi.scannerEnabled = true
     Component.onDestruction: if (wifi) wifi.scannerEnabled = false
-    onWifiChanged: if (wifi) wifi.scannerEnabled = true
 
     function bars(strength) {
         return strength > 0.75 ? "signal_wifi_4_bar" : (strength > 0.5 ? "network_wifi_3_bar"

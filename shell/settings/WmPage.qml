@@ -127,10 +127,14 @@ ColumnLayout {
             readonly property real barH: 18
             readonly property bool shadows: page.hypr && Config.hyprland.shadows
             readonly property bool dim: page.hypr && Config.hyprland.dimInactive
+            function previewColours(list) {
+                const stops = page.niri && list.length > 2 ? [list[0], list[list.length-1]] : list
+                return stops.map(c => "#" + c)
+            }
             readonly property var focusedColours: page.borderMode === "theme" ? [Theme.primary]
-                : (page.borderMode === "custom" ? WmConfig.borderList.map(c => "#" + c) : ["#33ccff", "#00ff99"])
+                : (page.borderMode === "custom" ? previewColours(WmConfig.borderList) : ["#33ccff", "#00ff99"])
             readonly property var otherColours: page.borderMode === "theme" ? [Theme.outlineVariant]
-                : (page.borderMode === "custom" ? WmConfig.othersList.map(c => "#" + c) : ["#595959"])
+                : (page.borderMode === "custom" ? previewColours(WmConfig.othersList) : ["#595959"])
 
             // The window animation: replayed on a change, and over and over
             // while the Motion tab is open.
@@ -357,20 +361,14 @@ ColumnLayout {
                         hue: 3
                         lobes: 5
                         title: page.niri ? Lang.t("Focus ring") : Lang.t("Border")
-                        description: !page.hypr ? "" : (page.borderMode === "theme" ? Lang.t("The accent colour for the focused window.")
-                            : (page.borderMode === "custom" ? Lang.t("Your own colours; two or three make a gradient.") : Lang.t("The colours from your hyprland.lua.")))
+                        description: page.borderMode === "theme" ? Lang.t("The accent colour for the focused window.")
+                            : page.borderMode === "custom" ? (page.niri ? Lang.t("Niri uses the first and last colours of each gradient.") : Lang.t("Your own colours; two or three make a gradient."))
+                            : (page.niri ? Lang.t("Use the colours from config.kdl.") : Lang.t("The colours from your hyprland.lua."))
                         Choice {
-                            visible: page.hypr
                             segmentWidth: 90
                             value: page.borderMode
-                            options: [{ value: "theme", label: Lang.t("Theme") }, { value: "custom", label: Lang.t("Own") }, { value: "wm", label: "Hyprland" }]
+                            options: [{ value: "theme", label: Lang.t("Theme") }, { value: "custom", label: Lang.t("Own") }, { value: "wm", label: page.wmName }]
                             onPicked: v => { page.d.borderColours = v; page.d.themedBorders = v === "theme" }
-                        }
-                        Toggle {
-                            visible: !page.hypr
-                            label: Lang.t("Borders follow the theme")
-                            checked: page.d.themedBorders
-                            onToggled: v => page.d.themedBorders = v
                         }
                         extra: ColumnLayout {
                             Layout.fillWidth: true
@@ -382,7 +380,8 @@ ColumnLayout {
                                 onChanged: v => page.d.border = v
                             }
                             BorderColours {
-                                visible: page.hypr && page.borderMode === "custom" && page.d.border > 0
+                                maxColours: page.niri ? 2 : 3
+                                visible: page.borderMode === "custom" && page.d.border > 0
                                 Layout.fillWidth: true
                             }
                         }

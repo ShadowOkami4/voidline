@@ -115,7 +115,14 @@ ColumnLayout {
     property bool checking: false
     Process {
         id: check
-        command: ["sh", "-c", "command -v checkupdates >/dev/null || { echo missing; exit 0; }; checkupdates 2>/dev/null | wc -l"]
+        command: ["sh", "-c", `
+command -v checkupdates >/dev/null || { echo missing; exit 0; }
+updates=$(timeout 45 checkupdates 2>/dev/null)
+case $? in
+    0) printf '%s\\n' "$updates" | grep -c . ;;
+    2) echo 0 ;;
+    *) echo unknown ;;
+esac`]
         onStarted: page.checking = true
         stdout: StdioCollector { onStreamFinished: { page.updates = text.trim(); page.checking = false } }
     }
@@ -126,8 +133,9 @@ ColumnLayout {
             hue: 0
             lobes: 5
             title: page.checking ? Lang.t("Checking…") : (page.updates === "" ? "Updates"
-                : (page.updates === "missing" ? "Updates" : (page.updates === "0" ? Lang.t("Up to date") : page.updates + Lang.t(" updates available"))))
-            description: page.updates === "missing" ? Lang.t("Checking needs the package “pacman-contrib”.")
+                : (page.updates === "missing" || page.updates === "unknown" ? "Updates" : (page.updates === "0" ? Lang.t("Up to date") : page.updates + Lang.t(" updates available"))))
+            description: page.updates === "unknown" ? Lang.t("Package check failed. Check your connection and retry.")
+                : page.updates === "missing" ? Lang.t("Checking needs the package “pacman-contrib”.")
                 : (parseInt(page.updates) > 0 ? Lang.t("Install them in a terminal with:  sudo pacman -Syu") : Lang.t("Looks for new package versions. Nothing is installed."))
             clickable: !page.checking
             onClicked: check.running = true
@@ -153,7 +161,7 @@ ColumnLayout {
     // ---- Voidline itself ------------------------------------------------------------
     // install.sh notes the folder it was run from. When that is a git
     // checkout, new versions are fetched from there and installed the same way.
-    property string vlState: ""     // "" | checking | nogit | offline | noupstream | ready
+    property string vlState: ""
     property int vlBehind: 0
     property bool vlChanged: false
     property string vlCommit: ""
@@ -164,42 +172,29 @@ ColumnLayout {
     Component.onCompleted: checkVoidline()
     Process {
         id: vlCheck
-        command: ["sh", "-c", `
-src=$(cat "$1/source.txt" 2>/dev/null)
-# A pacman package: pacman brings new versions; "behind" means the shell
-# still runs the files of an older one.
-if [ -n "$src" ] && [ -f "$src/build.txt" ] && [ ! -e "$src/.git" ]; then
-    echo "@@package $(cat "$src/build.txt")"
-    [ "$(cat "$1/build.txt" 2>/dev/null)" = "$(cat "$src/build.txt")" ] && echo "@@behind 0" || echo "@@behind 1"
-    exit 0
-fi
-[ -n "$src" ] && [ -e "$src/.git" ] || { echo "@@nogit"; exit 0; }
-cd "$src" || exit 0
-echo "@@commit $(git log -1 --format=%h 2>/dev/null)"
-git symbolic-ref -q HEAD >/dev/null || { echo "@@detached"; exit 0; }
-git rev-parse --abbrev-ref '@{u}' >/dev/null 2>&1 || { echo "@@noupstream"; exit 0; }
-timeout 20 git fetch --quiet 2>/dev/null || { echo "@@offline"; exit 0; }
-[ -z "$(git status --porcelain 2>/dev/null)" ] || echo "@@changed"
-echo "@@behind $(git rev-list --count 'HEAD..@{u}')"
-git log --format='@@news %s' 'HEAD..@{u}' | head -n 6
-true`, "sh", Quickshell.shellDir]
+        command: ["sh", Quickshell.shellDir + "/update-check.sh"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const t = text
                 page.vlCommit = (t.match(/@@commit (\w+)/) || ["", ""])[1]
-                page.vlChanged = t.includes("@@changed")
+                page.vlChanged = /^@@changed$/m.test(t)
                 page.vlBehind = parseInt((t.match(/@@behind (\d+)/) || ["", "0"])[1]) || 0
                 page.vlNews = t.split("\n").filter(l => l.startsWith("@@news ")).map(l => l.slice(7))
                 page.vlPackage = (t.match(/@@package (\S+)/) || ["", ""])[1]
-                page.vlState = page.vlPackage.length > 0 ? "package" : t.includes("@@nogit") ? "nogit" : (t.includes("@@detached") ? "detached" : t.includes("@@noupstream") ? "noupstream"
-                    : (t.includes("@@offline") ? "offline" : "ready"))
+                const state = t.match(/^@@(ready|detached|noupstream|offline|local|missing|copied|nogit|unknown)$/m)
+                page.vlState = page.vlPackage ? "package" : state ? state[1] : "unknown"
             }
         }
+    }
+    Process {
+        id: updater
+        command: ["setsid", "--fork", "--wait", "sh", Quickshell.shellDir + "/update.sh"]
+        onExited: code => { page.vlUpdating = false; page.checkVoidline() }
     }
     function updateVoidline() {
         vlUpdating = true
         // Detached: the update restarts the shell, and with it this window.
-        Quickshell.execDetached(["setsid", "sh", Quickshell.shellDir + "/update.sh"])
+        updater.running = true
     }
     SegGroup {
         title: "Voidline"
@@ -210,20 +205,24 @@ true`, "sh", Quickshell.shellDir]
             title: page.vlUpdating ? Lang.t("Updating Voidline…")
                 : page.vlState === "checking" ? Lang.t("Checking…")
                 : page.vlState === "package" && page.vlBehind > 0 ? Lang.t("A new version of Voidline is installed")
-                : page.vlState === "package" ? Lang.t("Voidline is up to date")
-                : page.vlState === "ready" && page.vlBehind > 0 ? Lang.t("A new version of Voidline is ready")
-                : page.vlState === "ready" ? Lang.t("Voidline is up to date")
+                : page.vlState === "package" ? Lang.t("Voidline matches the installed package")
+                : page.vlState === "ready" && page.vlBehind > 0 ? Lang.t("%1 upstream changes available", page.vlBehind)
+                : page.vlState === "ready" ? Lang.t("No new upstream commits")
                 : Lang.t("Voidline updates")
             description: page.vlUpdating ? Lang.t("Downloading and installing. The shell restarts by itself when it is done.")
                 : page.vlState === "package" && page.vlBehind > 0 ? Lang.t("pacman installed version %1. Click Update to switch to it; the shell restarts.", page.vlPackage)
                 : page.vlState === "package" ? Lang.t("Version %1, installed with pacman. New versions come with your system updates.", page.vlPackage)
+                : page.vlState === "copied" ? Lang.t("No installation source recorded. Check published releases or reinstall from a trusted checkout.")
+                : page.vlState === "missing" ? Lang.t("The original installation folder is missing. Restore it or reinstall from its new location.")
+                : page.vlState === "local" ? Lang.t("This branch has local commits. Review its history before updating manually.")
+                : page.vlState === "unknown" ? Lang.t("Could not verify the installed version. Check Git and the installation source.")
                 : page.vlState === "nogit" ? Lang.t("Voidline was installed from a folder without git. Download it again with git clone to get updates here.")
                 : page.vlState === "detached" ? Lang.t("Detached Git checkout. Switch to a tracking branch or check published releases.")
-                : page.vlState === "noupstream" ? Lang.t("The Voidline folder follows no branch on the internet, so there is nothing to compare with.")
-                : page.vlState === "offline" ? Lang.t("Could not reach the internet. Try again later.")
+                : page.vlState === "noupstream" ? Lang.t("No remote tracking branch. Check git branch -vv or use the published releases link.")
+                : page.vlState === "offline" ? Lang.t("Git fetch failed. Check the network and remote access, then retry.")
                 : page.vlState === "ready" && page.vlChanged ? Lang.t("Files in the Voidline folder were changed by hand. Update in a terminal with git, so nothing of yours is lost.")
                 : page.vlState === "ready" && page.vlBehind > 0 ? Lang.t("%1 changes:", page.vlBehind) + "\n" + page.vlNews.map(n => "•  " + n).join("\n")
-                : page.vlState === "ready" ? Lang.t("Installed version: %1", Shell.version + (page.vlCommit ? " (" + page.vlCommit + ")" : ""))
+                : page.vlState === "ready" ? Lang.t("Installed version: %1", Shell.version) + (page.vlCommit ? "  ·  Git " + page.vlCommit : "")
                 : ""
             clickable: page.vlState !== "checking" && !page.vlUpdating
             onClicked: page.checkVoidline()

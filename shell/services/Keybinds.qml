@@ -72,18 +72,23 @@ Singleton {
     function isDefault(id) { return saved[id] === undefined }
     readonly property bool allDefault: Config.keybinds.length === 0
 
+    function chord(value) {
+        const parts = value.toUpperCase().split("+")
+        const key = parts.pop()
+        return parts.sort().concat([key]).join("+")
+    }
     function assign(id, value) {
         let list = Config.keybinds.filter(e => !e.startsWith(id + "="))
         // One shortcut, one action: take it away from whoever had it.
         if (value.length > 0)
             for (const a of actions)
-                if (a.id !== id && combo(a.id).toLowerCase() === value.toLowerCase())
+                if (a.id !== id && chord(combo(a.id)) === chord(value))
                     list = list.filter(e => !e.startsWith(a.id + "=")).concat([a.id + "="])
         const action = actions.find(a => a.id === id)
         if (action && value !== action.combo) list = list.concat([id + "=" + value])
         Config.keybinds = list
     }
-    function reset(id) { Config.keybinds = Config.keybinds.filter(e => !e.startsWith(id + "=")) }
+    function reset(id) { const action = actions.find(a => a.id === id); if (action) assign(id, action.combo) }
     function resetAll() { Config.keybinds = [] }
 
     // ---- display ---------------------------------------------------------------------
@@ -172,20 +177,26 @@ Singleton {
     }
 
     function hyprland() {
+        const used = new Set()
         let out = gestures() + brightnessKeys()
         for (const a of actions) {
             const c = combo(a.id)
             if (c.length === 0) continue
+            if (used.has(chord(c))) continue
+            used.add(chord(c))
             const what = a.hypr ?? `hl.dsp.exec_cmd(${luaCall(a.ipc.join(" "))})`
             out += `hl.bind("${c.split("+").join(" + ")}", ${what}${a.release ? ", { release = true }" : ""})\n`
         }
         return out
     }
     function niri() {
+        const used = new Set()
         let out = ""
         for (const a of actions) {
             const c = combo(a.id)
             if (c.length === 0 || a.hyprOnly) continue
+            if (used.has(chord(c))) continue
+            used.add(chord(c))
             const p = c.split("+")
             const key = p.pop()
             const keys = p.map(m => ({ SUPER: "Mod", CTRL: "Ctrl", ALT: "Alt", SHIFT: "Shift" })[m]).concat([key]).join("+")

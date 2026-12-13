@@ -1,6 +1,7 @@
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import QtQuick.Controls as QQC
 import QtQuick.Layouts
 import qs.core
 import qs.services
@@ -177,6 +178,8 @@ ColumnLayout {
                     clip: true
                     spacing: 2
                     boundsBehavior: Flickable.StopAtBounds
+                    SettingsWheel { view: zoneList }
+                    QQC.ScrollBar.vertical: SettingsScrollBar {}
                     model: page.matches
                     delegate: Pressable {
                         id: zoneRow

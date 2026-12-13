@@ -18,7 +18,7 @@ PanelSurface {
         const q = search.text.trim().toLowerCase()
         return q.length === 0 ? Clipboard.entries : Clipboard.entries.filter(e => e.text.toLowerCase().includes(q))
     }
-    onOpenChanged: if (open) { search.text = ""; view.currentIndex = 0; search.forceActiveFocus() }
+    onOpenChanged: if (open) { search.text = ""; clipboardList.currentIndex = 0; search.forceActiveFocus() }
 
     function take(entry) {
         if (!entry) return
@@ -54,9 +54,9 @@ PanelSurface {
                     font.pixelSize: Theme.textTitle
                     clip: true
                     Keys.onEscapePressed: Shell.close()
-                    Keys.onReturnPressed: root.take(root.shown[view.currentIndex])
-                    Keys.onDownPressed: view.incrementCurrentIndex()
-                    Keys.onUpPressed: view.decrementCurrentIndex()
+                    Keys.onReturnPressed: root.take(root.shown[clipboardList.currentIndex])
+                    Keys.onDownPressed: clipboardList.incrementCurrentIndex()
+                    Keys.onUpPressed: clipboardList.decrementCurrentIndex()
                     Label {
                         visible: search.text.length === 0
                         anchors.verticalCenter: parent.verticalCenter
@@ -76,12 +76,13 @@ PanelSurface {
         }
 
         ListView {
-            id: view
+            id: clipboardList
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
             spacing: 4
             boundsBehavior: Flickable.StopAtBounds
+            SettingsWheel { id: clipboardListWheel; view: clipboardList }
             model: root.shown
             highlightMoveDuration: Motion.effects
 
@@ -89,14 +90,14 @@ PanelSurface {
                 id: row
                 required property var modelData
                 required property int index
-                readonly property bool current: view.currentIndex === index
-                width: view.width
+                readonly property bool current: clipboardList.currentIndex === index
+                width: clipboardList.width
                 height: 54
                 color: current ? Theme.secondaryContainer : "transparent"
                 restRadius: current ? Theme.cornerFull : Theme.cornerL
                 pressedRadius: Theme.cornerM
                 onClicked: root.take(modelData)
-                onHoveredChanged: if (hovered) view.currentIndex = index
+                onHoveredChanged: if (hovered && clipboardListWheel.fullyVisible(this)) clipboardList.currentIndex = index
 
                 MIcon {
                     id: kind
@@ -132,7 +133,7 @@ PanelSurface {
             Label {
                 anchors.centerIn: parent
                 width: parent.width - 60
-                visible: view.count === 0
+                visible: clipboardList.count === 0
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
                 text: !Clipboard.available ? Lang.t("Clipboard history needs the packages “cliphist” and “wl-clipboard”.")

@@ -74,7 +74,7 @@ Item {
                 opts: card.opts
                 kind: card.entry ? card.entry.kind : ""
                 backdrop: root.backdrop
-                area: Qt.rect(card.x, card.y, card.shownW, card.shownH)
+                area: Qt.rect(card.x, card.y, card.width * card.scale, card.height * card.scale)
                 live: root.live && card.visible
                 hot: !card.opts.locked && (grip.drag.active || (card.opts.look === "bare" && grip.containsMouse))
             }

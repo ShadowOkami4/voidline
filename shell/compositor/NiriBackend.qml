@@ -3,9 +3,10 @@ import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
 import qs.core
+import "Tasks.js" as Tasks
 
 // Niri: state comes from `niri msg --json event-stream`, actions go through
-// `niri msg action`. Niri has no hidden workspaces, so minimised windows are
+// the CLI or native IPC for stable workspace IDs. Niri has no hidden workspaces, so minimised windows are
 // parked on a named workspace ("minimized") that the shell never lists.
 Item {
     id: root
@@ -22,7 +23,7 @@ Item {
         appId: w.app_id || "",
         title: w.title || "",
         focused: !!w.is_focused,
-        handle: ToplevelManager.toplevels.values.find(t => t.appId === (w.app_id || "") && t.title === (w.title || "")) ?? null,
+        handle: Tasks.preview(w, rawWindows, ToplevelManager.toplevels.values),
         minimized: !!root.stashWs && w.workspace_id === root.stashWs.id,
         workspace: w.workspace_id
     }))
@@ -34,17 +35,44 @@ Item {
         return rawWorkspaces
             .filter(w => w.name !== Compositor.stash && (!output || w.output === output))
             .sort((a, b) => a.idx - b.idx)
-            .map((w, i) => ({ id: w.id, name: w.name || String(i + 1), index: w.idx, active: !!w.is_active, occupied: !!used[w.id] }))
+            .map((w, i) => ({ id: w.id, name: w.name || String(i + 1), nativeName: w.name || "", output: w.output, index: w.idx, active: !!w.is_active, occupied: !!used[w.id] }))
     }
 
     function act(args) { Quickshell.execDetached(["niri", "msg", "action"].concat(args)) }
 
+    // The CLI accepts monitor-local indices. IPC also accepts stable IDs.
+    // Use one connection per action so replies cannot cross during a burst.
+    Component {
+        id: request
+        Socket {
+            id: socket
+            required property var action
+            property var complete
+            path: Quickshell.env("NIRI_SOCKET")
+            Component.onCompleted: connected = true
+            onConnectionStateChanged: if (connected) {
+                write(JSON.stringify({Action: action}) + "\n")
+                flush()
+            }
+            parser: SplitParser {
+                onRead: line => {
+                    let result
+                    try { result = JSON.parse(line) } catch (e) { result = {Err: String(e)} }
+                    if (result.Err) console.warn("Niri action failed:", result.Err)
+                    else if (socket.complete) socket.complete()
+                    socket.destroy()
+                }
+            }
+            onError: error => { console.warn("Niri IPC error", error); destroy() }
+            property Timer deadline: Timer { running: true; interval: 5000; onTriggered: socket.destroy() }
+        }
+    }
+    function send(action, complete = null) {
+        request.createObject(root, {action: action, complete: complete})
+    }
     function focusWorkspace(ws) {
-        const current = rawWorkspaces.find(w => w.id === ws.id && w.name !== Compositor.stash)
-        if (!current) return
-        if (current.output && current.output !== focusedOutput)
-            Quickshell.execDetached(["sh", "-c", 'niri msg action focus-monitor "$1" && niri msg action focus-workspace "$2"', "sh", current.output, String(current.idx)])
-        else act(["focus-workspace", String(current.idx)])
+        if (ws && rawWorkspaces.some(w => w.id === ws.id && w.name !== Compositor.stash))
+            send({FocusWorkspace: {reference: {Id: ws.id}}})
     }
     function focusWindow(id) { act(["focus-window", "--id", String(id)]) }
     function closeWindow(id) { act(["close-window", "--id", String(id)]) }
@@ -62,19 +90,21 @@ Item {
         refreshLater.restart()
     }
 
+    property var origins: ({})
     function minimize(id) {
-        // Create the parking workspace on first use: name the trailing empty
-        // workspace, which niri then keeps alive.
-        if (!stashWs) {
-            const last = rawWorkspaces.filter(w => !focusedWs || w.output === focusedWs.output)
-                .sort((a, b) => b.idx - a.idx)[0]
-            if (!last || last.name || rawWindows.some(w => w.workspace_id === last.id)) return
-            Quickshell.execDetached(["sh", "-c",
-                `niri msg action set-workspace-name --workspace ${last.idx} ${Compositor.stash} && ` +
-                `niri msg action move-window-to-workspace --window-id ${id} --focus false ${Compositor.stash}`])
-            return
+        const win = rawWindows.find(w => w.id === id)
+        const home = win && rawWorkspaces.find(w => w.id === win.workspace_id)
+        if (!home || home.name === Compositor.stash) return
+        const destination = stashWs || rawWorkspaces.filter(w => w.output === home.output)
+            .sort((a,b) => b.idx - a.idx)[0]
+        if (!destination) return
+        const park = () => {
+            origins[id] = {id: home.id, output: home.output}
+            send({MoveWindowToWorkspace: {window_id: id, reference: {Id: destination.id}, focus: false}})
         }
-        act(["move-window-to-workspace", "--window-id", String(id), "--focus", "false", Compositor.stash])
+        if (stashWs) park()
+        else if (!destination.name && !rawWindows.some(w => w.workspace_id === destination.id))
+            send({SetWorkspaceName: {workspace: {Id: destination.id}, name: Compositor.stash}}, park)
     }
 
     // ---- placing windows -------------------------------------------------------------
@@ -145,13 +175,26 @@ niri msg --json windows`]
     property var casts: ({})
     readonly property bool sharing: Object.keys(casts).some(k => casts[k])
 
-    function moveToWorkspace(id, ws) { act(["move-window-to-workspace", "--window-id", String(id), "--focus", "false", String(ws.index)]) }
+    function moveToWorkspace(id, ws) {
+        if (ws && rawWorkspaces.some(w => w.id === ws.id && w.name !== Compositor.stash))
+            send({MoveWindowToWorkspace: {window_id: id, reference: {Id: ws.id}, focus: false}})
+    }
 
     function restore(id) {
-        const target = focusedWs && focusedWs.name !== Compositor.stash ? String(focusedWs.idx) : "1"
-        Quickshell.execDetached(["sh", "-c",
-            `niri msg action move-window-to-workspace --window-id ${id} --focus false ${target} && ` +
-            `niri msg action focus-window --id ${id}`])
+        if (!stashWs || !rawWindows.some(w => w.id === id && w.workspace_id === stashWs.id)) return
+        const home = origins[id]
+        const visible = rawWorkspaces.filter(w => w.name !== Compositor.stash)
+        // Niri removes empty workspaces. Fall back to the same output first.
+        const target = (home && visible.find(w => w.id === home.id))
+            || (home && visible.find(w => w.output === home.output && w.is_active))
+            || (home && visible.find(w => w.output === home.output))
+            || visible.find(w => w.is_focused) || visible.find(w => w.output === stashWs.output)
+            || visible[0]
+        if (!target) return
+        send({MoveWindowToWorkspace: {window_id: id, reference: {Id: target.id}, focus: false}}, () => {
+            delete origins[id]
+            root.focusWindow(id)
+        })
     }
 
     function handle(ev) {
@@ -166,6 +209,7 @@ niri msg --json windows`]
             list.push(win)
             rawWindows = list.sort((a, b) => a.id - b.id)
         } else if (ev.WindowClosed) {
+            delete origins[ev.WindowClosed.id]
             rawWindows = rawWindows.filter(w => w.id !== ev.WindowClosed.id)
         } else if (ev.WindowFocusChanged) {
             const id = ev.WindowFocusChanged.id

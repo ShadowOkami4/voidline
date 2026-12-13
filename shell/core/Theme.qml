@@ -113,6 +113,13 @@ Singleton {
     function hueContainer(i) { return tone(seed, hueShifts[i % hueShifts.length], dark ? 0.30 : 0.86, 0.55) }
     function hueInk(i) { return tone(seed, hueShifts[i % hueShifts.length], dark ? 0.90 : 0.20, 0.65) }
 
+    // Pick the higher contrast foreground for an arbitrary opaque fill.
+    function symbolInk(c) {
+        function linear(v) { return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) }
+        const luminance = 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b)
+        return luminance > 0.179 ? "#000000" : "#ffffff"
+    }
+
     function alpha(c, a) { return Qt.rgba(c.r, c.g, c.b, a) }
     // True when `item` sits inside something drawn larger than it is (an
     // enlarged desktop widget, a shrunk preview: an ancestor with

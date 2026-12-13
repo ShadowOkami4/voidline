@@ -34,8 +34,10 @@ Row {
             Behavior on color { Tint {} }
 
             onClicked: mouse => {
-                if (mouse.button === Qt.MiddleButton) Compositor.closeWindow(modelData.id)
-                else Compositor.activate(modelData)
+                const live = Compositor.task(modelData?.id)
+                if (!live) return
+                if (mouse.button === Qt.MiddleButton) Compositor.closeWindow(live.id)
+                else Compositor.activate(live)
             }
 
             AppIcon {

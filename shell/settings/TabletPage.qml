@@ -15,6 +15,15 @@ ColumnLayout {
     spacing: 24
 
     Component.onCompleted: Tablet.refresh()
+    // OTD can change its virtual bounds even when the connector stays the same.
+    readonly property string layoutKey: Quickshell.screens.map(s =>
+        [s.name, s.x, s.y, s.width, s.height].join(",")).join("|")
+    onLayoutKeyChanged: layoutRefresh.restart()
+    Timer {
+        id: layoutRefresh
+        interval: 800
+        onTriggered: Tablet.refresh()
+    }
 
     function screenLabel(s) { return s.name + (s.model ? "  ·  " + s.model : "") }
     readonly property bool ready: Tablet.running && Tablet.settings !== null
@@ -116,6 +125,7 @@ ColumnLayout {
                 onPicked: v => {
                     const output = Compositor.outputs.find(o => o.name === v)
                     Config.tabletIdentity = output?.identity || ""
+                    Tablet.moveScreen(Config.tabletScreen, v)
                     Config.tabletScreen = v
                 }
             }
@@ -173,6 +183,25 @@ ColumnLayout {
                         { value: "relative", label: Lang.t("Touchpad") }
                     ].filter(o => (o.value === "relative" ? Tablet.relativeMode : o.value === "artist" ? Tablet.artistMode : Tablet.absoluteMode).length > 0)
                     onPicked: v => Tablet.setMode(tab.name, v)
+                }
+            }
+            SegItem {
+                visible: Compositor.supported && (tab.mode === "absolute" || tab.mode === "artist")
+                icon: "center_focus_strong"
+                title: Lang.t("Pen alignment")
+                readonly property bool available: !!Tablet.destination(tab.mode)
+                description: !available ? Lang.t("Check the selected screen and refresh the tablet list.")
+                    : Tablet.aligned(tab.name, tab.mode) ? Lang.t("Display mapping matches this mode. Check the corners with your pen.")
+                    : Lang.t("Align replaces the custom display mapping. Your drawing area and buttons stay the same.")
+                Pressable {
+                    width: 130
+                    height: 42
+                    visible: !!Tablet.destination(tab.mode)
+                    enabled: !Tablet.busy && !Tablet.scanning
+                    color: Theme.primary
+                    tint: Theme.inkOnPrimary
+                    onClicked: Tablet.align(tab.name)
+                    Label { anchors.centerIn: parent; text: Lang.t("Align pen"); font.weight: Font.Bold; color: Theme.inkOnPrimary }
                 }
             }
             SliderItem {

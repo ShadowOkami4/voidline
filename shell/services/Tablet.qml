@@ -4,12 +4,11 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import qs.core
+import "TabletMapping.js" as Mapping
 
 // Drawing tablets through OpenTabletDriver (OTD), when it is installed.
 //
-// Which screen the pen works on is the compositor's job (WmConfig writes it
-// for Hyprland and Niri, for every tablet). Changing the output must not overwrite custom
-// OTD display areas, tablet areas or button bindings.
+// Keep custom areas unless the user explicitly requests alignment.
 Singleton {
     id: root
 
@@ -83,6 +82,28 @@ timeout 10 otd loadsettings "$f" && timeout 10 otd save-defaults`, [text])
         const path = p && p.OutputMode ? p.OutputMode.Path : ""
         return /Artist/.test(path) ? "artist" : (/Relative/.test(path) ? "relative" : (/Absolute/.test(path) ? "absolute" : ""))
     }
+    readonly property bool scanning: scan.running
+    property var displays: ({})
+    function destination(kind, screen = Config.tabletScreen) {
+        return Mapping.target(displays, screen, kind)
+    }
+    function aligned(name, kind) {
+        return Mapping.matches(profile(name)?.AbsoluteModeSettings?.Display, destination(kind))
+    }
+    function align(name) {
+        const area = destination(modeOf(name))
+        if (area && profile(name)?.AbsoluteModeSettings)
+            change(name, p => Object.assign(p.AbsoluteModeSettings.Display, area))
+    }
+    function moveScreen(previous, next) {
+        const area = destination("absolute", next)
+        if (!area) return
+        for (const t of tablets) {
+            if (modeOf(t.name) === "absolute" && Mapping.matches(
+                    profile(t.name)?.AbsoluteModeSettings?.Display, destination("absolute", previous)))
+                change(t.name, p => Object.assign(p.AbsoluteModeSettings.Display, area))
+        }
+    }
     function setMode(name, kind) {
         const path = kind === "artist" ? artistMode : (kind === "relative" ? relativeMode : absoluteMode)
         if (path.length === 0) { problem = Lang.t("This output mode is unavailable in the running driver."); return }
@@ -90,8 +111,11 @@ timeout 10 otd loadsettings "$f" && timeout 10 otd save-defaults`, [text])
         // again for the new one.
         const pens = []
         for (let i = 0; i < buttonCount(name); i++) pens.push(buttonKind(name, i))
+        const area = destination(kind)
+        const standard = aligned(name, "artist") || aligned(name, "absolute")
         const artist = kind === "artist"
         change(name, p => {
+            if (standard && area) Object.assign(p.AbsoluteModeSettings.Display, area)
             p.OutputMode = { Path: path, Settings: [], Enable: true }
             pens.forEach((k, i) => { if (k !== "other") p.Bindings.PenButtons[i] = makeBinding(k, artist) })
         })
@@ -231,6 +255,7 @@ echo "@@kernel $mods"
 systemctl --user is-active --quiet opentabletdriver.service || pgrep -x otd-daemon >/dev/null || pgrep -f "[O]penTabletDriver[.]Daemon" >/dev/null || { echo "@@stopped"; exit 0; }
 systemctl --user is-enabled --quiet opentabletdriver.service || echo "@@notenabled"
 # "OpenTabletDriver.Desktop.Output.LinuxArtistMode [Artist Mode]"
+echo "@@displays"; timeout 10 otd listdisplays 2>/dev/null
 echo "@@modes"; timeout 10 otd listoutputmodes 2>/dev/null
 # The tablets connected now: those the daemon found in its latest search
 # (it searches again by itself when one is plugged in or out).
@@ -254,6 +279,7 @@ true`]
                 // the session does not start graphical-session.target.
                 if (root.installed && !root.running && Config.tabletDaemon && !root.busy && !root.triedStart) { root.triedStart = true; root.startDaemon() }
                 else if (root.running && root.notEnabled && Config.tabletDaemon) Quickshell.execDetached(["systemctl", "--user", "enable", "opentabletdriver.service"])
+                root.displays = Mapping.parse(t)
                 let part = "", modes = [], tablets = []
                 for (const line of t.split("\n")) {
                     if (line === "@@modes" || line === "@@tablets") { part = line; continue }

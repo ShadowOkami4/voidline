@@ -30,6 +30,13 @@ PanelWindow {
     // Only the bar itself takes input; the join area below is click-through.
     // Hidden, only a thin strip at the edge notices the pointer.
     mask: Region { item: hit }
+    // Leave the transparent span between the corner joins unblurred.
+    // The painted surface slides independently of the input strip.
+    BackgroundEffect.blurRegion: Region {
+        y: Math.round(surface.y + bar.slideBy)
+        width: Config.barBlur ? bar.width : 0
+        height: Style.barHeight
+    }
 
     // Auto-hide (Windows style): out of sight but for a thin line, up when
     // the pointer reaches the edge, down again a moment after it leaves,
@@ -115,29 +122,16 @@ PanelWindow {
             transformOrigin: Item.TopLeft
             // Enlarged or shrunk: sharp glyphs and pictures (Theme.scaledUp).
             readonly property bool sharpen: Style.voidScale !== 1
-            Clock {
-                id: voidClock
+            BarGroup {
                 anchors.left: parent.left
                 anchors.leftMargin: 22
                 anchors.verticalCenter: parent.verticalCenter
-                layout: "split"
+                spacing: 16
+                ClockWorkspaces { monitor: bar.screen?.name ?? ""; zone: "left" }
+                WindowButtons { anchors.verticalCenter: parent.verticalCenter }
+                BarWidgets { screen: bar.screen; zone: "left"; anchors.verticalCenter: parent.verticalCenter }
             }
-            WindowButtons {
-                id: voidButtons
-                anchors.left: voidClock.right
-                anchors.leftMargin: 18
-                anchors.verticalCenter: parent.verticalCenter
-            }
-            // Right after the clock, or after the window buttons while
-            // they show (hidden they keep their width, so not anchored to them then).
-            BarWidgets {
-                screen: bar.screen
-                zone: "left"
-                anchors.left: voidButtons.visible ? voidButtons.right : voidClock.right
-                anchors.leftMargin: voidButtons.visible ? 12 : 18
-                anchors.verticalCenter: parent.verticalCenter
-            }
-            Row {
+            BarGroup {
                 anchors.centerIn: parent
                 spacing: 8
                 IconBtn {
@@ -148,10 +142,10 @@ PanelWindow {
                     label: Lang.t("Apps")
                     onClicked: Shell.toggle("launcher", bar.screen)
                 }
-                Workspaces { outputName: bar.screen?.name ?? ""; anchors.verticalCenter: parent.verticalCenter }
+                ClockWorkspaces { monitor: bar.screen?.name ?? ""; zone: "center" }
                 BarWidgets { screen: bar.screen; zone: "center"; anchors.verticalCenter: parent.verticalCenter }
             }
-            Row {
+            BarGroup {
                 anchors.right: parent.right
                 anchors.rightMargin: 16
                 anchors.verticalCenter: parent.verticalCenter
@@ -165,6 +159,7 @@ PanelWindow {
                     label: Lang.t("On-screen keyboard")
                     onClicked: Config.onScreenKeyboard = !Config.onScreenKeyboard
                 }
+                ClockWorkspaces { monitor: bar.screen?.name ?? ""; zone: "right" }
                 BarWidgets { screen: bar.screen; anchors.verticalCenter: parent.verticalCenter }
                 Tray { window: bar; anchors.verticalCenter: parent.verticalCenter }
                 Status { screen: bar.screen; anchors.verticalCenter: parent.verticalCenter }
@@ -179,7 +174,7 @@ PanelWindow {
         Item {
             id: win
             readonly property bool leftAligned: Config.winAlign === "left"
-            Row {
+            BarGroup {
                 id: tasks
                 // Centred like Windows 11, or on the left like Windows 10.
                 // Placed by x: switching anchors back and forth gets stuck.
@@ -205,9 +200,10 @@ PanelWindow {
                     onClicked: Shell.toggle("launcher", bar.screen)
                 }
                 TaskList { anchors.verticalCenter: parent.verticalCenter; cell: Style.taskCell; iconSize: Style.taskIconSize }
+                ClockWorkspaces { monitor: bar.screen?.name ?? ""; zone: "center" }
                 BarWidgets { screen: bar.screen; zone: "center"; contained: false; anchors.verticalCenter: parent.verticalCenter }
             }
-            Row {
+            BarGroup {
                 anchors.right: parent.right
                 anchors.rightMargin: 14
                 anchors.verticalCenter: parent.verticalCenter
@@ -224,15 +220,16 @@ PanelWindow {
                 BarWidgets { screen: bar.screen; contained: false; anchors.verticalCenter: parent.verticalCenter }
                 Tray { window: bar; anchors.verticalCenter: parent.verticalCenter }
                 Status { screen: bar.screen; contained: false; anchors.verticalCenter: parent.verticalCenter }
-                Clock { layout: "stacked"; anchors.verticalCenter: parent.verticalCenter }
+                ClockWorkspaces { monitor: bar.screen?.name ?? ""; zone: "right" }
             }
             // Left of the buttons when they are centred, after them when
             // they sit on the left.
-            Row {
+            BarGroup {
                 x: win.leftAligned ? tasks.x + tasks.width + 16 : 14
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 12
-                Workspaces { outputName: bar.screen?.name ?? ""; visible: Config.winWorkspaces; anchors.verticalCenter: parent.verticalCenter }
+                WindowButtons { anchors.verticalCenter: parent.verticalCenter }
+                ClockWorkspaces { monitor: bar.screen?.name ?? ""; zone: "left" }
                 BarWidgets { screen: bar.screen; zone: "left"; contained: false; anchors.verticalCenter: parent.verticalCenter }
             }
         }
@@ -242,7 +239,7 @@ PanelWindow {
     Component {
         id: macLayout
         Item {
-            Row {
+            BarGroup {
                 anchors.left: parent.left
                 anchors.leftMargin: 10
                 anchors.verticalCenter: parent.verticalCenter
@@ -270,15 +267,16 @@ PanelWindow {
                     font.pixelSize: 13
                     font.weight: Font.Bold
                 }
+                ClockWorkspaces { monitor: bar.screen?.name ?? ""; zone: "left" }
                 BarWidgets { screen: bar.screen; zone: "left"; contained: false; chipHeight: 26; anchors.verticalCenter: parent.verticalCenter }
             }
-            Row {
+            BarGroup {
                 anchors.centerIn: parent
                 spacing: 10
-                Workspaces { outputName: bar.screen?.name ?? ""; anchors.verticalCenter: parent.verticalCenter; implicitHeight: 22 }
+                ClockWorkspaces { monitor: bar.screen?.name ?? ""; zone: "center" }
                 BarWidgets { screen: bar.screen; zone: "center"; contained: false; chipHeight: 26; anchors.verticalCenter: parent.verticalCenter }
             }
-            Row {
+            BarGroup {
                 anchors.right: parent.right
                 anchors.rightMargin: 12
                 anchors.verticalCenter: parent.verticalCenter
@@ -295,7 +293,7 @@ PanelWindow {
                 BarWidgets { screen: bar.screen; contained: false; chipHeight: 26; anchors.verticalCenter: parent.verticalCenter }
                 Tray { window: bar; anchors.verticalCenter: parent.verticalCenter }
                 Status { screen: bar.screen; contained: false; implicitHeight: 26; anchors.verticalCenter: parent.verticalCenter }
-                Clock { layout: "inline"; anchors.verticalCenter: parent.verticalCenter }
+                ClockWorkspaces { monitor: bar.screen?.name ?? ""; zone: "right" }
             }
         }
     }

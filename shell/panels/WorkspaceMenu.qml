@@ -20,7 +20,9 @@ PanelSurface {
     // The workspace as the compositor lists it now (the one that was clicked
     // may be an old copy by the time a button is pressed).
     readonly property var target: Shell.workspaceTarget
-    readonly property var space: target ? (Compositor.workspaces.find(w => w.id === target.id) ?? target) : null
+    readonly property var spaces: Compositor.name === "niri" && target?.output && Compositor.backend
+        ? Compositor.backend.workspacesFor(target.output) : Compositor.workspaces
+    readonly property var space: target ? (spaces.find(w => w.id === target.id) ?? null) : null
     readonly property var windows: space ? Compositor.windows.filter(w => w.workspace === space.id && !w.minimized) : []
     readonly property var active: Compositor.focusedWindow
     readonly property bool canBring: !!active && !!space && active.workspace !== space.id

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<!-- YouTube thumbnail for the 0.4.0 showcase, 1280x720. -->
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="shapes.css">
+<link rel="stylesheet" href="scene.css">
+<style>
+  :root { --w: 1280px; --h: 720px; }
+  .bg { background:
+    radial-gradient(60% 90% at 78% 45%, rgb(142 107 255 / .45), transparent 65%),
+    radial-gradient(40% 60% at 0% 100%, rgb(94 211 220 / .12), transparent 70%),
+    var(--void); }
+  .ghost { right: -30px; bottom: -40px; font-size: 260px; -webkit-text-stroke-color: rgb(195 177 255 / .12); }
+
+  .shot { position: absolute; right: -150px; top: 70px; width: 820px; rotate: -4deg; }
+  .shot img { position: relative; width: 100%; filter: drop-shadow(0 34px 44px rgb(0 0 0 / .7)); }
+  .shot .eclipse { left: 50%; top: -24%; width: 50%; translate: -50% 0; rotate: 12deg; }
+  .shot .eclipse-glow { left: 50%; top: -29%; width: 60%; translate: -50% 0; }
+
+  .text::before { content: ""; position: absolute; inset: -120px -160px -120px -200px; z-index: -1; background: radial-gradient(closest-side, rgb(8 7 12 / .9), transparent); }
+  .text { position: absolute; left: 62px; top: 64px; width: 640px; }
+  .logo { width: 150px; height: 150px; margin-left: -10px; filter: drop-shadow(0 0 40px rgb(142 107 255 / .6)); }
+  .word { margin-top: 8px; font-size: 168px; text-shadow: 0 8px 30px rgb(0 0 0 / .5); }
+  .ver { display: flex; align-items: center; gap: 18px; margin-top: 26px; }
+  .ver .chip { font-size: 56px; background: var(--lilac); color: #1a1230; padding: .14em .6em .14em .44em; }
+  .ver .chip b { background: #1a1230; }
+  .ver span { font-size: 46px; font-weight: 800; font-stretch: 75%; color: var(--teal); text-transform: uppercase; letter-spacing: .01em; line-height: .95; }
+  .tags { display: flex; gap: 12px; margin-top: 30px; }
+  .tags div { padding: 10px 20px; border-radius: 16px; background: rgb(255 255 255 / .08); border: 1px solid rgb(255 255 255 / .12); font-size: 26px; font-weight: 700; }
+</style>
+</head>
+<body>
+  <div class="bg"></div>
+  <div class="grid"></div>
+  <div class="field" id="field"></div>
+  <div class="shot">
+    <div class="eclipse-glow"></div>
+    <div class="eclipse"></div>
+    <img src="laptop.webp" alt="">
+  </div>
+  <div class="text">
+    <img class="logo" src="../logo/voidline-logo.svg" alt="">
+    <div class="word">Voidline</div>
+    <div class="ver"><div class="chip"><b></b>0.4.0</div><span>Rebuilt<br>from scratch</span></div>
+    <div class="tags"><div>Hyprland</div><div>Niri</div><div>3 styles</div></div>
+  </div>
+<script src="scene.js"></script>
+<script>
+  Scene.field(document.getElementById("field"), { w: 1280, h: 720, pitch: 56, seed: 3, size: [10, 32], density: .8 });
+  Scene.ready();
+</script>
+</body>
+</html>

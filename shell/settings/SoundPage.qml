@@ -19,6 +19,15 @@ ColumnLayout {
     readonly property var outputs: nodes.filter(n => n.isSink && !n.isStream)
     readonly property var inputs: nodes.filter(n => !n.isSink && !n.isStream)
     readonly property var streams: nodes.filter(n => n.isStream && n.isSink)
+    // JACK clients can feed an output without exposing a mixer stream.
+    // Track linked sources for metadata and collapse multiple output links.
+    readonly property var linkedSources: [...new Set(Pipewire.linkGroups.values
+        .filter(l => l.target?.isSink && !l.target.isStream && !!l.target.audio
+            && l.source && !l.source.audio)
+        .map(l => l.source))]
+    PwObjectTracker { objects: page.linkedSources }
+    readonly property var jackApps: linkedSources.filter(n =>
+        prop(n, "client.api") === "jack" && prop(n, "media.type") === "Audio")
     readonly property PwNode sink: Pipewire.defaultAudioSink
     readonly property PwNode source: Pipewire.defaultAudioSource
 
@@ -174,12 +183,23 @@ ColumnLayout {
         title: Lang.t("Apps")
 
         SegItem {
-            visible: page.streams.length === 0
+            visible: page.streams.length === 0 && page.jackApps.length === 0
             icon: "music_off"
             hue: 4
             lobes: 0
             title: Lang.t("No app is playing sound")
             description: Lang.t("Apps that play sound show up here, each with its own volume.")
+        }
+
+        Repeater {
+            model: page.jackApps
+            SegItem {
+                required property PwNode modelData
+                appIcon: page.appIcon(modelData) || appName.toLowerCase()
+                appName: page.appName(modelData)
+                title: appName
+                description: Lang.t("JACK · Adjust volume in the app.")
+            }
         }
 
         Repeater {
