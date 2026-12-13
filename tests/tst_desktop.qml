@@ -54,6 +54,43 @@ TestCase {
         compare(Tasks.reconcile([c,c,b,a],wins).map(w => w.id), [3,1,4])
         compare(Tasks.reconcile(wins,[]), [])
     }
+    function test_clientLifecycle() {
+        const a = {id:"aa", mapped:true, title:"", handle:null, workspace:12}
+        const b = {id:"bb", mapped:true, hidden:false, appId:"Steamwebhelper"}
+        const c = {id:"cc", minimized:true, focused:true, mapped:false}
+        const stale = {id:"dd", mapped:true}
+        const raw = [a,b,c,stale,a,{id:"ee"}]
+        const clients = [{address:"0xAA", mapped:true}, {address:"0xbb", mapped:false},
+                         {address:"0xcc", mapped:false}]
+        let flags = Tasks.snapshot(clients)
+        const first = Tasks.usable(raw,flags)
+        compare(first.map(w=>w.id), ["aa","cc"])
+        compare(Tasks.opening(first).map(w=>w.id), ["aa","cc"])
+        clients[1].mapped = true
+        flags = Tasks.snapshot(clients)
+        const next = Tasks.reconcile(first, Tasks.usable(raw,flags))
+        compare(next.map(w=>w.id), ["aa","cc","bb"])
+        compare(Tasks.selection(next.slice(1), "bb", 2), 1)
+        compare(Tasks.selection(next.slice(1), "aa", 0), 0)
+        compare(Tasks.selection([], "bb", 1), 0)
+        compare(Tasks.usable(raw, Tasks.snapshot([])), [])
+        compare(Tasks.usable([{id:"ab"}], null), [])
+        compare(Tasks.usable([a,c], null).length, 2)
+        compare(Tasks.usable([{id:1,title:"",handle:null,workspace:99}]).length, 1)
+        {
+            let rejected = false
+            try { Tasks.snapshot([{address:"0xaa"}]) } catch (_) { rejected = true }
+            verify(rejected)
+        }
+    }
+    function test_ambiguousPreview() {
+        const a = {id:1,app_id:"app",title:""}
+        const b = {id:2,app_id:"app",title:""}
+        const h = {appId:"app",title:""}
+        compare(Tasks.preview(a,[a],[h]), h)
+        compare(Tasks.preview(a,[a,b],[h]), null)
+        compare(Tasks.preview(a,[a],[h,h]), null)
+    }
     Flickable {
         id: pane
         width: 360; height: 300

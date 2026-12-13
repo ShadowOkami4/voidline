@@ -26,7 +26,7 @@ Item {
     readonly property bool isRight: aimed ? aimedX >= width - panelWidth - edge - 0.5 : anchor.endsWith("right")
     readonly property bool isLeft: aimed ? aimedX <= edge + 0.5 : anchor.endsWith("left")
     readonly property bool isTop: anchor.startsWith("top")
-    readonly property color fill: attached ? Style.barColor : Theme.surfaceContainerLow
+    readonly property color fill: attached && !Style.protectBar ? Style.barColor : Theme.surfaceContainerLow
     readonly property int r: Style.frameRadius
 
     property real progress: open ? 1 : 0

@@ -59,35 +59,6 @@ command -v dbus-update-activation-environment >/dev/null && dbus-update-activati
 exit 0`, "sh", name, size])
     }
 
-    // Dark / light follows the shell. libadwaita apps read the colour scheme.
-    // GTK 3 does not: that includes the file chooser and "Open with" dialogs
-    // every app shows, which come from xdg-desktop-portal-gtk. GTK 3 takes
-    // dark from its own settings.ini (only that key is touched), and the
-    // portal reads it at start, so it is restarted when the value changes.
-    readonly property bool wantDark: Config.dark
-    function applyScheme() {
-        if (!available || !Config.loaded || !Config.syncAppTheme) return
-        gset("color-scheme", Config.dark ? "prefer-dark" : "prefer-light")
-        Quickshell.execDetached(["sh", "-c", `
-f="\${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0/settings.ini"
-key=gtk-application-prefer-dark-theme
-old=$(sed -n "s/^$key *= *//p" "$f" 2>/dev/null | head -n 1)
-[ "$old" = "$1" ] && exit 0
-mkdir -p "\${f%/*}"
-if [ -n "$old" ]; then sed -i "s/^$key *=.*/$key=$1/" "$f"
-elif grep -q '^\\[Settings\\]' "$f" 2>/dev/null; then sed -i "/^\\[Settings\\]/a $key=$1" "$f"
-else printf '[Settings]\\n%s=%s\\n' "$key" "$1" >> "$f"; fi
-systemctl --user try-restart xdg-desktop-portal-gtk.service 2>/dev/null
-exit 0`, "sh", Config.dark ? "1" : "0"])
-    }
-    onWantDarkChanged: applyScheme()
-    onAvailableChanged: applyScheme()
-    Connections {
-        target: Config
-        function onLoadedChanged() { root.applyScheme() }
-        function onSyncAppThemeChanged() { root.applyScheme() }
-    }
-
     Process {
         running: true
         command: ["sh", "-c", `
@@ -320,40 +291,40 @@ button.star:hover, button.star.interacted.starred image { color: @accent_color; 
 .nautilus-network-view listview, placesview list { border-radius: 20px; }
 `
 
-    readonly property bool gtkWanted: Config.loaded && Config.appColors
+    // Coalesce palette and scheme changes into a single ownership-aware write.
+    readonly property string backupDir: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/voidline/theme-backup"
+    property bool themeError: false
+    property bool themeReady: false
+    readonly property bool includeModern: Config.tintGtk4
+    onIncludeModernChanged: gtkWrite.restart()
+    readonly property string appScheme: Config.themeExternal && Config.syncAppTheme
+        ? (Config.dark ? "dark" : "light") : "off"
+    readonly property bool gtkWanted: Config.themeExternal && Config.appColors
     onGtk3CssChanged: gtkWrite.restart()
     onGtkWantedChanged: gtkWrite.restart()
+    onAppSchemeChanged: gtkWrite.restart()
+    Connections {
+        target: Config
+        function onLoadedChanged() { gtkWrite.restart() }
+    }
     Timer {
         id: gtkWrite
+        running: true
         interval: 600
         onTriggered: {
             if (!Config.loaded) return
-            const script = `
-line='@import "voidline.css";'
-portal=$(cat "\${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0/voidline.css" 2>/dev/null | md5sum)
-for v in gtk-4.0 gtk-3.0; do
-    dir="\${XDG_CONFIG_HOME:-$HOME/.config}/$v"
-    # Never take ownership of someone else's stylesheet or follow a link.
-    [ ! -L "$dir/voidline.css" ] && [ ! -L "$dir/gtk.css" ] || continue
-    if [ -e "$dir/voidline.css" ]; then
-        head -n1 "$dir/voidline.css" | grep -qF '/* Written by Voidline (Settings > Apps & startup).' || continue
-    elif [ "$1" != on ]; then continue
-    fi
-    if [ "$1" = on ]; then
-        mkdir -p "$dir"
-        if [ "$v" = gtk-3.0 ]; then printf '%s' "$3" > "$dir/voidline.css"; else printf '%s' "$2" > "$dir/voidline.css"; fi
-        [ -f "$dir/gtk.css" ] || : > "$dir/gtk.css"
-        grep -qxF "$line" "$dir/gtk.css" || { printf '%s\n' "$line"; cat "$dir/gtk.css"; } > "$dir/gtk.css.voidline-new" && [ -f "$dir/gtk.css.voidline-new" ] && mv "$dir/gtk.css.voidline-new" "$dir/gtk.css"
-    elif [ -f "$dir/gtk.css" ]; then
-        grep -vxF "$line" "$dir/gtk.css" > "$dir/gtk.css.voidline-new"; mv "$dir/gtk.css.voidline-new" "$dir/gtk.css"
-        rm -f "$dir/voidline.css"
-    fi
-done
-# The dialogs (xdg-desktop-portal-gtk) read their style only at start.
-[ "$(cat "\${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0/voidline.css" 2>/dev/null | md5sum)" = "$portal" ] ||
-    systemctl --user try-restart xdg-desktop-portal-gtk.service 2>/dev/null
-exit 0`
-            Quickshell.execDetached(["sh", "-c", script, "sh", root.gtkWanted ? "on" : "off", root.gtkCss, root.gtk3Css])
+            if (writer.running) { restart(); return }
+            writer.command = ["python3", Quickshell.shellDir + "/app-theme.py", root.appScheme,
+                root.gtkWanted ? "on" : "off", root.includeModern ? "on" : "off", root.gtkCss, root.gtk3Css]
+            writer.running = true
+        }
+    }
+    Process {
+        id: writer
+        onExited: code => {
+            root.themeError = code !== 0
+            if (code === 0) root.themeReady = true
+            else console.warn("Could not update external app colours")
         }
     }
 

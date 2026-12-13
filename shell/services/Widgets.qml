@@ -254,9 +254,9 @@ Singleton {
     }
 
     // For scripts and keybinds:
-    //   qs -c voidline ipc call widgets open power     the bar widget's panel
-    //   qs -c voidline ipc call widgets add system     on the desktop
-    //   qs -c voidline ipc call widgets list
+    //   qs -p "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/voidline" ipc call widgets open power     the bar widget's panel
+    //   qs -p "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/voidline" ipc call widgets add system     on the desktop
+    //   qs -p "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/voidline" ipc call widgets list
     IpcHandler {
         target: "widgets"
         function open(kind: string): void { if (root.info(kind)) Shell.openWidget(kind, null) }

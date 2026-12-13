@@ -250,10 +250,18 @@ Singleton {
         const n = Config.niri
         const border = clamp(d.border, 0, 10)
         const center = ["never", "always", "on-overflow"].includes(n.centerColumn) ? n.centerColumn : "never"
+        function paint(state, colors, angle) {
+            if (!colors.length) return ""
+            if (colors.length === 1) return '        ' + state + '-color "#' + colors[0] + '"\n'
+            return '        ' + state + '-gradient from="#' + colors[0] + '" to="#' + colors[colors.length-1]
+                + '" angle=' + clamp(angle, 0, 359) + '\n'
+        }
         let ring = "        off\n"
         if (border > 0) {
             ring = `        width ${border}\n`
-            if (d.themedBorders) ring += `        active-color "${active}"\n        inactive-color "${inactive}"\n`
+            if (borderMode === "theme") ring += `        active-color "${active}"\n        inactive-color "${inactive}"\n`
+            else if (borderMode === "custom")
+                ring += paint("active", borderList, d.borderAngle) + paint("inactive", othersList, d.borderOthersAngle)
         }
         let out = header + outputs
             + "layout {\n"
@@ -277,7 +285,7 @@ Singleton {
         if (d.focusFollowsMouse) {
             if (n.focusScroll >= 0)
                 input += `    focus-follows-mouse max-scroll-amount="${clamp(n.focusScroll, 0, 100)}%"\n`
-            else if (!/^\s*focus-follows-mouse\b/m.test(niriUser.text() || ""))
+            else if (!/(?:^|[;{])\s*focus-follows-mouse\b/m.test(niriUser.text() || ""))
                 input += "    focus-follows-mouse\n"
         }
         input += tablet

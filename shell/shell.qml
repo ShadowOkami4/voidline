@@ -117,7 +117,7 @@ ShellRoot {
     }
 
     // Control surface for keybinds and voidlinectl:
-    //   qs -c voidline ipc call shell toggle launcher
+    //   qs -p "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/voidline" ipc call shell toggle launcher
     IpcHandler {
         target: "shell"
 

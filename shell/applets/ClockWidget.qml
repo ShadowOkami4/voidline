@@ -49,7 +49,7 @@ Item {
                 property real pad: 16
                 property var source: ShaderEffectSource {
                     sourceItem: root.backdrop
-                    readonly property real scaleFactor: root.sampleArea.width / Math.max(1, timeLabel.width)
+                    readonly property real scaleFactor: root.sampleArea.width / Math.max(1, root.width)
                     sourceRect: Qt.rect(root.sampleArea.x - pad * scaleFactor, root.sampleArea.y - pad * scaleFactor,
                         (timeLabel.width + 2 * pad) * scaleFactor, (timeLabel.height + 2 * pad) * scaleFactor)
                     textureSize: Qt.size(timeLabel.width + 2 * pad, timeLabel.height + 2 * pad)
@@ -219,7 +219,7 @@ Item {
                     radius: width / 2
                     opts: ({ look: "liquid", tone: root.options.accent, outline: false })
                     backdrop: root.backdrop
-                    area: Qt.rect(root.sampleArea.x + dial.x * k, root.sampleArea.y + dial.y * k, width * k, height * k)
+                    area: Qt.rect(root.sampleArea.x + (analog.x + dial.x) * k, root.sampleArea.y + (analog.y + dial.y) * k, width * k, height * k)
                     live: root.live
                     refraction: 10
                     Rectangle {
