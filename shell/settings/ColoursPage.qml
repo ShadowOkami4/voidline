@@ -2,6 +2,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
 import QtQuick
+import QtQuick.Controls as QQC
 import QtQuick.Layouts
 import qs.core
 import qs.services
@@ -246,8 +247,13 @@ ColumnLayout {
             Layout.fillWidth: true
             implicitHeight: 150
             orientation: ListView.Horizontal
-            SettingsWheel { view: carousel; horizontal: true }
-            SettingsWheel { view: carousel; horizontal: true; orientation: Qt.Horizontal }
+            QQC.ScrollBar.horizontal: SettingsScrollBar {}
+            activeFocusOnTab: count > 0
+            onActiveFocusChanged: if (activeFocus) A11y.reveal(this)
+            Keys.onReturnPressed: currentItem?.choose()
+            Keys.onEnterPressed: currentItem?.choose()
+            Keys.onSpacePressed: currentItem?.choose()
+            SettingsWheel { view: carousel; horizontal: true; itemWidth: 180 + carousel.spacing }
             spacing: 8
             clip: true
             boundsBehavior: Flickable.StopAtBounds
@@ -260,12 +266,13 @@ ColumnLayout {
 
             delegate: Item {
                 id: paper
+                required property int index
                 required property string modelData
                 readonly property bool current: (Config.wallpaper.length > 0 ? Config.wallpaperPath : "") === modelData
                 // The selected item is wider, as in an M3 carousel.
                 readonly property bool adder: modelData === "+"
                 width: current ? 250 : (modelData.length === 0 || adder ? 110 : 180)
-                height: carousel.height
+                height: carousel.height - 16
                 Behavior on width { Spring { duration: Motion.spatial; easing.bezierCurve: Motion.spatialCurve } }
 
                 ClippingRectangle {
@@ -294,8 +301,8 @@ ColumnLayout {
                         anchors.fill: parent
                         radius: frame.radius
                         color: "transparent"
-                        border.width: paper.current ? 4 : 0
-                        border.color: Theme.primary
+                        border.width: paper.activeFocus ? 6 : (paper.current ? 4 : 0)
+                        border.color: paper.activeFocus ? Theme.ink : Theme.primary
                     }
                 }
 
@@ -310,14 +317,15 @@ ColumnLayout {
                     MIcon { anchors.centerIn: parent; icon: "check"; size: 18; color: Theme.inkOnPrimary }
                 }
 
+                function choose() {
+                    if (adder) { if (!addPicture.running) addPicture.running = true; return }
+                    if (aim.screenName.length > 0) Config.setScreenWallpaper(aim.screenName, modelData)
+                    else { Config.wallpaper = modelData; Config.screenWallpapers = [] }
+                }
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        if (paper.adder) { if (!addPicture.running) addPicture.running = true; return }
-                        if (aim.screenName.length > 0) Config.setScreenWallpaper(aim.screenName, paper.modelData)
-                        else { Config.wallpaper = paper.modelData; Config.screenWallpapers = [] }
-                    }
+                    onClicked: { carousel.currentIndex = paper.index; paper.choose() }
                 }
             }
         }
@@ -350,8 +358,13 @@ ColumnLayout {
             Layout.fillWidth: true
             implicitHeight: 150
             orientation: ListView.Horizontal
-            SettingsWheel { view: liveCarousel; horizontal: true }
-            SettingsWheel { view: liveCarousel; horizontal: true; orientation: Qt.Horizontal }
+            QQC.ScrollBar.horizontal: SettingsScrollBar {}
+            activeFocusOnTab: count > 0
+            onActiveFocusChanged: if (activeFocus) A11y.reveal(this)
+            Keys.onReturnPressed: currentItem?.choose()
+            Keys.onEnterPressed: currentItem?.choose()
+            Keys.onSpacePressed: currentItem?.choose()
+            SettingsWheel { view: liveCarousel; horizontal: true; itemWidth: 180 + liveCarousel.spacing }
             spacing: 8
             clip: true
             boundsBehavior: Flickable.StopAtBounds
@@ -359,10 +372,12 @@ ColumnLayout {
 
             delegate: Item {
                 id: card
+                required property int index
+                function choose() { Config.wallpaper = "live:" + modelData.id }
                 required property var modelData
                 readonly property bool current: Config.liveId === modelData.id
                 width: current ? 250 : 180
-                height: liveCarousel.height
+                height: liveCarousel.height - 16
                 Behavior on width { Spring { duration: Motion.spatial; easing.bezierCurve: Motion.spatialCurve } }
 
                 ClippingRectangle {
@@ -396,8 +411,8 @@ ColumnLayout {
                         anchors.fill: parent
                         radius: Theme.cornerXL
                         color: "transparent"
-                        border.width: card.current ? 4 : 0
-                        border.color: Theme.primary
+                        border.width: card.activeFocus ? 6 : (card.current ? 4 : 0)
+                        border.color: card.activeFocus ? Theme.ink : Theme.primary
                     }
                 }
 
@@ -415,7 +430,7 @@ ColumnLayout {
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: Config.wallpaper = "live:" + card.modelData.id
+                    onClicked: { liveCarousel.currentIndex = card.index; card.choose() }
                 }
             }
         }

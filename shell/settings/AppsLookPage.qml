@@ -1,5 +1,6 @@
 import Quickshell
 import QtQuick
+import QtQuick.Controls as QQC
 import QtQuick.Layouts
 import qs.core
 import qs.services
@@ -259,12 +260,15 @@ ColumnLayout {
             onClicked: page.adding = !page.adding
             MIcon { icon: page.adding ? "expand_less" : "expand_more"; size: 24; color: Theme.inkMuted }
             extra: ListView {
+                id: appList
                 visible: page.adding
                 Layout.fillWidth: true
                 implicitHeight: 280
                 clip: true
                 spacing: 2
                 boundsBehavior: Flickable.StopAtBounds
+                SettingsWheel { view: appList }
+                QQC.ScrollBar.vertical: SettingsScrollBar {}
                 model: page.adding ? Apps.all : []
                 delegate: Pressable {
                     id: appRow

@@ -110,13 +110,10 @@ FloatingWindow {
                 contentHeight: list.implicitHeight
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
-                SettingsWheel { view: categoriesView }
-                QQC.ScrollBar.vertical: QQC.ScrollBar {
-                    policy: size < 1 ? QQC.ScrollBar.AlwaysOn : QQC.ScrollBar.AlwaysOff
-                    interactive: true
-                    width: 10
-                    z: 5
-                }
+                SettingsWheel { id: categoriesViewWheel; view: categoriesView }
+                Keys.priority: Keys.AfterItem
+                Keys.onPressed: event => categoriesViewWheel.pageKey(event)
+                QQC.ScrollBar.vertical: SettingsScrollBar {}
 
                 Column {
                     id: list
@@ -240,13 +237,10 @@ FloatingWindow {
                 anchors.fill: parent
                 contentHeight: detail.implicitHeight + 56
                 boundsBehavior: Flickable.StopAtBounds
-                SettingsWheel { view: flick }
-                QQC.ScrollBar.vertical: QQC.ScrollBar {
-                    policy: size < 1 ? QQC.ScrollBar.AlwaysOn : QQC.ScrollBar.AlwaysOff
-                    interactive: true
-                    width: 10
-                    z: 5
-                }
+                SettingsWheel { id: flickWheel; view: flick }
+                Keys.priority: Keys.AfterItem
+                Keys.onPressed: event => flickWheel.pageKey(event)
+                QQC.ScrollBar.vertical: SettingsScrollBar {}
 
                 ColumnLayout {
                     id: detail
