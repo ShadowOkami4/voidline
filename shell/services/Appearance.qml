@@ -333,6 +333,12 @@ line='@import "voidline.css";'
 portal=$(cat "\${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0/voidline.css" 2>/dev/null | md5sum)
 for v in gtk-4.0 gtk-3.0; do
     dir="\${XDG_CONFIG_HOME:-$HOME/.config}/$v"
+    # Never take ownership of someone else's stylesheet or follow a link.
+    [ ! -L "$dir/voidline.css" ] && [ ! -L "$dir/gtk.css" ] || continue
+    if [ -e "$dir/voidline.css" ]; then
+        head -n1 "$dir/voidline.css" | grep -qF '/* Written by Voidline (Settings > Apps & startup).' || continue
+    elif [ "$1" != on ]; then continue
+    fi
     if [ "$1" = on ]; then
         mkdir -p "$dir"
         if [ "$v" = gtk-3.0 ]; then printf '%s' "$3" > "$dir/voidline.css"; else printf '%s' "$2" > "$dir/voidline.css"; fi

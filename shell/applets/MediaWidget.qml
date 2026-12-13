@@ -18,10 +18,11 @@ Item {
     readonly property var pal: Widgets.palette(options.accent)
     // On frosted glass, without a card or over the cover the styles drop
     // their own background, so what is behind shows through.
-    readonly property bool clear: options.look === "glass" || options.look === "bare" || (options.artBack === true && Media.available && Media.art.length > 0)
+    readonly property bool clear: options.look === "glass" || options.look === "liquid" || options.look === "bare" || (options.artBack === true && Media.available && Media.art.length > 0)
     readonly property color face: clear ? "transparent" : Theme.secondaryContainer
     property var options: ({})
 
+    property bool live: true
     readonly property string style: ["card", "wide", "vinyl", "terminal"].includes(options.style) ? options.style : "card"
     readonly property var player: Media.player
     readonly property bool timed: !!player && player.positionSupported && player.lengthSupported && player.length > 0
@@ -38,12 +39,12 @@ Item {
     Timer {
         interval: 1000
         repeat: true
-        running: root.visible && Media.playing && root.timed && root.style !== "card"
+        running: root.live && root.visible && Media.playing && root.timed && root.style !== "card"
         onTriggered: root.player.positionChanged()
     }
 
     implicitWidth: style === "wide" ? 560 : (style === "terminal" ? 440 : 380)
-    implicitHeight: Media.available ? (view.item ? view.item.implicitHeight : 0) : idle.implicitHeight
+    implicitHeight: view.active ? (view.item ? view.item.implicitHeight : 0) : idle.implicitHeight
 
     Loader {
         id: view
@@ -53,7 +54,7 @@ Item {
     }
     Row {
         id: idle
-        visible: !Media.available
+        visible: !view.active
         spacing: 12
         MIcon { anchors.verticalCenter: parent.verticalCenter; icon: "music_off"; size: 24; color: Theme.inkMuted }
         Label { anchors.verticalCenter: parent.verticalCenter; text: Lang.t("Nothing is playing"); color: Theme.inkMuted }
@@ -128,12 +129,19 @@ Item {
         Pressable {
             implicitWidth: Math.round(parent.big * 1.4)
             implicitHeight: parent.big
+            enabledInput: !!root.player && root.player.canTogglePlaying
             color: root.pal.accent
             tint: root.pal.onAccent
             restRadius: Media.playing ? Theme.cornerL : Theme.cornerFull
             pressedRadius: Theme.cornerM
             label: Media.playing ? Lang.t("Pause") : Lang.t("Play")
             onClicked: Media.toggle()
+            Loader {
+                anchors.fill: parent
+                active: root.options.liquidGlass === true
+                property real buttonRadius: parent.radius
+                sourceComponent: playLens
+            }
             MIcon {
                 anchors.centerIn: parent
                 icon: Media.playing ? "pause" : "play_arrow"
@@ -156,7 +164,48 @@ Item {
     // ---- card ---------------------------------------------------------------------------------
     Component {
         id: card
-        MediaCard { face: root.face; accent: root.pal.accent; onAccent: root.pal.onAccent }
+        MediaCard {
+            face: root.face
+            accent: root.pal.accent
+            onAccent: root.pal.onAccent
+            playSurface: root.options.liquidGlass ? playLens : null
+        }
+    }
+
+    // The existing button keeps its hit area, icon and play/pause shape.
+    Component {
+        id: playLens
+        WidgetCard {
+            id: lens
+            radius: Math.min(height / 2, parent?.buttonRadius ?? 0)
+            opts: ({ look: "liquid", outline: true, tone: root.options.accent })
+            refraction: 5
+            backdrop: texture
+            area: Qt.rect(12, 12, width, height)
+            Rectangle {
+                id: texture
+                visible: false
+                width: lens.width + 24
+                height: lens.height + 24
+                gradient: Gradient {
+                    GradientStop { position: 0; color: Theme.tertiary }
+                    GradientStop { position: 1; color: root.pal.accent }
+                }
+                Image {
+                    anchors.fill: parent
+                    source: Media.art
+                    sourceSize: Qt.size(120, 120)
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                }
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: lens.radius
+                color: Theme.alpha(root.pal.accent, ({clear: 0.42, balanced: 0.64, bold: 0.82})[root.options.glassTint] ?? 0.64)
+                border.color: Theme.alpha("#ffffff", 0.4)
+            }
+        }
     }
 
     // ---- wide ---------------------------------------------------------------------------------

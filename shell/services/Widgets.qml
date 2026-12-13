@@ -31,6 +31,16 @@ Singleton {
     // desktop (for the little map in Settings); `bar` says whether it fits
     // in the bar. `options` are the kind's own settings:
     //   { key, label, type: "bool" | "choice", def, choices: [{ value, label }], where: "desktop" | "bar" (default both) }
+    readonly property var alignmentOption: ({
+        "key": "alignment", "label": Lang.t("Alignment"), "type": "choice", "def": "left", "where": "desktop",
+        "choices": [{ value: "left", label: Lang.t("Left") }, { value: "right", label: Lang.t("Right") }]
+    })
+    readonly property var liquidOption: ({ key: "liquidGlass", label: Lang.t("Liquid glass"), type: "bool", def: false })
+    readonly property var glassOption: ({
+        key: "glassTint", label: Lang.t("Glass tint"), type: "choice", def: "balanced",
+        choices: [{ value: "clear", label: Lang.t("Clear") }, { value: "balanced", label: Lang.t("Balanced") },
+            { value: "bold", label: Lang.t("Strong") }]
+    })
     readonly property var kinds: [
         { kind: "system", icon: "monitoring", lobes: 8, label: Lang.t("System load"), hint: Lang.t("Processor, memory and heat"), w: 356, h: 160, bar: true,
             options: [
@@ -47,18 +57,22 @@ Singleton {
                 { key: "text", label: Lang.t("Show the name"), type: "bool", def: false, where: "bar" }] },
         { kind: "phone", icon: "smartphone", lobes: 4, label: Lang.t("Phone"), hint: Lang.t("Battery, ring it, send the clipboard"), w: 336, h: 76, bar: true,
             options: [
+                alignmentOption,
                 { key: "style", label: Lang.t("Variant"), type: "choice", variant: true, def: "row", choices: [{ value: "row", label: Lang.t("Row") }, { value: "card", label: Lang.t("Card") }] },
                 { key: "text", label: Lang.t("Show the battery"), type: "bool", def: true, where: "bar" }] },
         { kind: "clock", icon: "schedule", lobes: 9, label: Lang.t("Clock"), hint: Lang.t("Time, date and other places"), w: 320, h: 150, bar: false,
             options: [
-                { key: "style", label: Lang.t("Variant"), type: "choice", variant: true, def: "classic", choices: [{ value: "classic", label: Lang.t("Classic") }, { value: "stacked", label: Lang.t("Stacked") }, { value: "analog", label: Lang.t("Analog") }] },
+                alignmentOption,
+                { key: "style", label: Lang.t("Variant"), type: "choice", variant: true, def: "classic", choices: [{ value: "classic", label: Lang.t("Classic") }, { value: "stacked", label: Lang.t("Stacked") }, { value: "analog", label: Lang.t("Analog") }, { value: "split", label: Lang.t("Split") }] },
+                liquidOption, glassOption,
                 { key: "seconds", label: Lang.t("Seconds"), type: "bool", def: false },
                 { key: "date", label: Lang.t("Date"), type: "bool", def: true },
                 { key: "zones", label: Lang.t("Clocks for other places"), type: "bool", def: true }
             ] },
         { kind: "weather", icon: "partly_cloudy_day", lobes: 9, label: Lang.t("Weather"), hint: Lang.t("Now and the next days"), w: 336, h: 200, bar: true,
             options: [
-                { key: "style", label: Lang.t("Variant"), type: "choice", variant: true, def: "card", choices: [{ value: "card", label: Lang.t("Card") }, { value: "big", label: Lang.t("Large") }, { value: "list", label: Lang.t("List") }] },
+                alignmentOption,
+                { key: "style", label: Lang.t("Variant"), type: "choice", variant: true, def: "card", choices: [{ value: "card", label: Lang.t("Card") }, { value: "big", label: Lang.t("Large") }, { value: "list", label: Lang.t("List") }, { value: "range", label: Lang.t("Temperature range") }] },
                 { key: "forecast", label: Lang.t("Next days"), type: "bool", def: true },
                 { key: "text", label: Lang.t("Show the temperature"), type: "bool", def: true, where: "bar" }
             ] },
@@ -67,6 +81,7 @@ Singleton {
                 { key: "style", label: Lang.t("Variant"), type: "choice", variant: true, def: "card", choices: [
                     { value: "card", label: Lang.t("Card") }, { value: "wide", label: Lang.t("Long") },
                     { value: "vinyl", label: Lang.t("Vinyl") }, { value: "terminal", label: Lang.t("Terminal") }] },
+                liquidOption, glassOption,
                 { key: "look", label: Lang.t("Look"), type: "choice", def: "title", where: "bar", choices: [
                     { value: "icon", label: Lang.t("Symbol") }, { value: "title", label: Lang.t("Title") },
                     { value: "cover", label: Lang.t("Cover") }, { value: "player", label: Lang.t("Player") }] },
@@ -88,12 +103,18 @@ Singleton {
                     { value: 1, label: Lang.t("Today") }, { value: 3, label: Lang.t("3 days") }, { value: 7, label: Lang.t("A week") }, { value: 30, label: Lang.t("A month") }], where: "desktop" },
                 { key: "text", label: Lang.t("Show the next event"), type: "bool", def: true, where: "bar" }
             ] },
-        { kind: "battery", icon: "battery_full", lobes: 8, label: Lang.t("Battery"), hint: Lang.t("Charge and time left"), w: 300, h: 110, bar: false, options: [{ key: "style", label: Lang.t("Variant"), type: "choice", variant: true, def: "ring", choices: [{ value: "ring", label: Lang.t("Ring") }, { value: "bar", label: Lang.t("Bar##battery") }, { value: "big", label: Lang.t("Large number") }] }] },
+        { kind: "battery", icon: "battery_full", lobes: 8, label: Lang.t("Battery"), hint: Lang.t("Charge and time left"), w: 300, h: 110, bar: false, options: [alignmentOption, { key: "style", label: Lang.t("Variant"), type: "choice", variant: true, def: "ring", choices: [{ value: "ring", label: Lang.t("Ring") }, { value: "bar", label: Lang.t("Bar##battery") }, { value: "big", label: Lang.t("Large number") }, { value: "segments", label: Lang.t("Segments") }] }] },
         { kind: "network", icon: "wifi", lobes: 8, label: Lang.t("Network"), hint: Lang.t("Connection, Wi-Fi on or off"), w: 320, h: 90, bar: false, options: [{ key: "style", label: Lang.t("Variant"), type: "choice", variant: true, def: "row", choices: [{ value: "row", label: Lang.t("Row") }, { value: "tile", label: Lang.t("Tile") }, { value: "minimal", label: Lang.t("Minimal") }] }] },
         { kind: "sound", icon: "volume_up", lobes: 5, label: Lang.t("Sound"), hint: Lang.t("Volume and microphone"), w: 340, h: 150, bar: false,
             options: [
                 { key: "style", label: Lang.t("Variant"), type: "choice", variant: true, def: "sliders", choices: [{ value: "sliders", label: Lang.t("Sliders") }, { value: "dial", label: Lang.t("Dial") }, { value: "compact", label: Lang.t("Compact") }] },
                 { key: "mic", label: Lang.t("Microphone"), type: "bool", def: true }
+            ] },
+        { kind: "month", icon: "calendar_month", lobes: 7, label: Lang.t("Calendar"), hint: Lang.t("Month or week at a glance"), w: 336, h: 308, bar: false,
+            options: [
+                alignmentOption,
+                { key: "style", label: Lang.t("Variant"), type: "choice", variant: true, def: "month", choices: [
+                    { value: "month", label: Lang.t("Month view") }, { value: "week", label: Lang.t("Week view") }] }
             ] },
         { kind: "timer", icon: "timer", lobes: 4, label: Lang.t("Timer"), hint: Lang.t("Start a countdown with one click"), w: 320, h: 130, bar: true, options: [{ key: "style", label: Lang.t("Variant"), type: "choice", variant: true, def: "presets", choices: [{ value: "presets", label: Lang.t("Buttons") }, { value: "ring", label: Lang.t("Ring") }, { value: "compact", label: Lang.t("Compact") }] }] }
     ]
@@ -118,14 +139,14 @@ Singleton {
     // How every desktop card can look.
     readonly property var cardOptions: [
         { key: "look", label: Lang.t("Background"), type: "choice", def: "solid", choices: [
-            { value: "solid", label: Lang.t("Card") }, { value: "glass", label: Lang.t("Frosted glass") }, { value: "bare", label: Lang.t("None") }] },
+            { value: "solid", label: Lang.t("Card") }, { value: "glass", label: Lang.t("Frosted glass") }, { value: "liquid", label: Lang.t("Liquid glass") }, { value: "bare", label: Lang.t("None") }] },
         { key: "tone", label: Lang.t("Card colour"), type: "colour", def: "theme" },
         { key: "accent", label: Lang.t("Accent colour"), type: "colour", def: "theme" },
         { key: "corners", label: Lang.t("Corners"), type: "choice", def: "round", choices: [
             { value: "round", label: Lang.t("Round") }, { value: "soft", label: Lang.t("Soft") }, { value: "square", label: Lang.t("Square") }] },
         { key: "outline", label: Lang.t("Outline"), type: "bool", def: true },
-        { key: "size", label: Lang.t("Size"), type: "choice", def: 1, choices: [
-            { value: 0.85, label: Lang.t("Small") }, { value: 1, label: Lang.t("Normal") }, { value: 1.2, label: Lang.t("Large") }] }
+        { key: "size", label: Lang.t("Size"), type: "scale", def: 1 },
+        { key: "locked", label: Lang.t("Lock widget"), type: "bool", def: false }
     ]
     // The colours a widget draws its accent in: the theme's, or those made
     // from a colour of its own (#rrggbb), with ink that stays readable.
@@ -152,6 +173,11 @@ Singleton {
         for (const o of list) {
             const v = saved ? saved[o.key] : undefined
             out[o.key] = v === undefined || typeof v !== typeof o.def ? o.def : v
+        }
+        // Read settings written by the short-lived standalone glass variants.
+        if (out.style === "liquid" && (kind === "clock" || kind === "media")) {
+            out.style = kind === "clock" ? "classic" : "card"
+            out.liquidGlass = saved.liquidGlass !== false
         }
         return out
     }
@@ -180,6 +206,7 @@ Singleton {
     }
     function removeDesktop(id) { store.desktop = desktop.filter(w => w.id !== id) }
     function moveDesktop(id, x, y) {
+        if (desktop.some(w => w.id === id && w.options?.locked === true)) return
         store.desktop = desktop.map(w => w.id === id ? Object.assign({}, w, { x: Math.round(x), y: Math.round(y) }) : w)
     }
     function setOption(id, key, value) {
@@ -187,6 +214,7 @@ Singleton {
             : Object.assign({}, w, { options: Object.assign({}, w.options || {}, { [key]: value }) }))
     }
     function setScreen(id, name) {
+        if (desktop.some(w => w.id === id && w.options?.locked === true)) return
         store.desktop = desktop.map(w => w.id === id ? Object.assign({}, w, { screen: name }) : w)
     }
 

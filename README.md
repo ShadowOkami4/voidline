@@ -24,20 +24,24 @@ available under the tag [`v0.3.0dev`](https://github.com/ShadowOkami4/voidline/t
 
 ## Install (Arch Linux)
 
+From a networked Arch TTY, sign in as your normal user. If Git is missing,
+run `sudo pacman -Syu --needed git` first. Use a current Arch package database.
+
 ```bash
 git clone https://github.com/ShadowOkami4/voidline.git
 cd voidline
-./install.sh --install-deps
+./install.sh --dry-run both
+./install.sh --setup
 ```
 
-Run it as your normal user. The installer copies the shell to
-`~/.config/quickshell/voidline`, puts one Voidline file next to your compositor
-config and adds a single include line to it (after making a backup). It does not
-replace your Hyprland or Niri config. `./install.sh --uninstall` reverts it.
+Choose Hyprland, Niri or both, then review the package and service plan.
+The wizard can enable SDDM for the next boot. Plymouth and GRUB artwork
+are staged only. Existing compositor configs receive an include. See
+[setup, recovery and hardware checks](docs/desktop.md) before applying.
 
 Then log out and back in, or start it right away with `sh ~/.config/quickshell/voidline/start.sh`.
 
-To update, use Settings → About → Update, or `git pull && ./install.sh` in the
+To update, use Settings → About → Update, or `git pull --ff-only && ./install.sh --refresh` in the
 folder you cloned. Your settings stay.
 
 ### As a pacman package
@@ -138,7 +142,7 @@ already enables them.
 Any setting can also be changed from a script or keybind:
 
 ```bash
-qs -c voidline ipc call shell set desktop.gaps 16
+qs -p "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/voidline" ipc call shell set desktop.gaps 16
 ```
 
 `voidlinectl` (optional, built by the installer when Rust is installed) edits
@@ -188,7 +192,7 @@ settings (any MPRIS player).
 Also part of the shell: volume and brightness popups, screenshots and screen
 recording, clipboard history, a calendar on the clock, a window switcher, a
 command runner in the launcher (type `>`), a first-run welcome screen and a
-login screen theme (`./install.sh --sddm`) and boot splash (`./install.sh --plymouth`).
+login screen theme (`./install.sh --sddm`) and boot splash assets (`./install.sh --plymouth`, manual activation).
 
 Some features use small helper programs and stay switched off, with a note in
 Settings, until they are installed (`./install.sh --install-deps` installs all

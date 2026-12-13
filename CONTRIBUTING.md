@@ -16,12 +16,33 @@ Use the bug report form on GitHub. The most useful things to include:
 
 ## Working on the shell
 
-Install from your clone and restart the shell after a change:
+See the [shared design prompt for Codex and Claude](docs/design-prompt.md)
+for UI patterns and a review checklist.
+
+Install once from your clone. The installer copies the shell, so only edits
+in the running configuration trigger automatic reloads. For a single-file
+iteration, copy just the file you changed. For example:
 
 ```bash
 ./install.sh
-sh ~/.config/quickshell/voidline/start.sh
+cp shell/settings/WidgetsPage.qml "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/voidline/settings/"
 ```
+
+For a batch of related files, pause watching before copying, then resume and
+request one soft reload. Run these in the desktop session.
+
+```bash
+qs -c voidline ipc call shell pauseReload
+# Copy the related files here.
+qs -c voidline ipc call shell resumeReload
+qs -c voidline ipc call shell reload
+```
+
+The pause expires after two minutes. Reload requests return `busy` during
+the pause or while locked. Check `qs -c voidline log` for error details.
+Set `VOIDLINE_HOT_RELOAD=0` at launch to disable watching, or
+`QS_NO_RELOAD_POPUP=1` to silence reload notices. Full installs and scale
+changes still restart the process. A reload can reset transient editor state.
 
 Two rules keep Voidline portable (see "How it is put together" in the README):
 

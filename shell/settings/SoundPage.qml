@@ -58,7 +58,7 @@ ColumnLayout {
         icon: !ok ? "volume_off" : (muted ? "volume_off" : page.kind(page.sink).icon)
         lobes: 9
         title: !ok ? Lang.t("No output device found") : (muted ? Lang.t("Muted") : page.kind(page.sink).name)
-        subtitle: ok ? page.label(page.sink) : Lang.t("Connect speakers or headphones.")
+        subtitle: ok ? page.label(page.sink) : Lang.t("Check the output profile and port in pavucontrol. If no cards appear, check PipeWire and WirePlumber.")
 
         Row {
             visible: out.ok

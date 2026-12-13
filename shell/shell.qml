@@ -14,11 +14,20 @@ import qs.services
 // Voidline 0.4 - a Material 3 Expressive desktop shell for Hyprland and Niri.
 ShellRoot {
     id: root
-    // Quickshell reloads itself when one of its files changes. During an
-    // update many files change at once and the reload in the middle of it
-    // crashed, so the installer restarts the shell instead. Developers who
-    // want it back start the shell with VOIDLINE_HOT_RELOAD=1.
-    Component.onCompleted: if (Quickshell.env("VOIDLINE_HOT_RELOAD") !== "1") Quickshell.watchFiles = false
+    // Keep the lock surface intact and never read a half-installed QML tree.
+    readonly property bool canReload: Shell.lockKnown && !Shell.locked && !installPause.running && !rearm.running
+    readonly property bool autoReload: canReload && Quickshell.env("VOIDLINE_HOT_RELOAD") !== "0"
+    Component.onCompleted: Quickshell.watchFiles = autoReload
+    onAutoReloadChanged: Quickshell.watchFiles = autoReload
+    Timer { id: installPause; interval: 120000 }
+    // Reattach the watcher to the surviving generation after a parse error.
+    Timer { id: rearm; interval: 150 }
+    Connections {
+        target: Quickshell
+        function onReloadFailed(errorString) { rearm.restart() }
+    }
+    Timer { id: manualReload; interval: 50; onTriggered: if (root.canReload) Quickshell.reload(false) }
+    ReloadNotice {}
 
     Variants {
         model: Quickshell.screens
@@ -96,12 +105,29 @@ ShellRoot {
     readonly property real startedScale: parseFloat(Quickshell.env("VOIDLINE_UI_SCALE") || "0")
     readonly property real wantedScale: Math.max(0.5, Math.min(1.5, Config.uiScale))
     readonly property bool scaleStale: Config.loaded && startedScale > 0 && Math.abs(wantedScale - startedScale) > 0.004
-    onScaleStaleChanged: if (scaleStale) Quickshell.execDetached(["sh", Quickshell.shellDir + "/start.sh"])
+    // Waits a moment first: the config file is written in the background, and
+    // start.sh reads the scale from it. Restarting at once could read the old
+    // value (or kill the shell before the new one is saved). Quick changes in
+    // a row also end in one restart instead of several racing each other.
+    onScaleStaleChanged: if (scaleStale) restartTimer.restart(); else restartTimer.stop()
+    Timer {
+        id: restartTimer
+        interval: 900
+        onTriggered: if (root.scaleStale) Quickshell.execDetached(["sh", Quickshell.shellDir + "/start.sh"])
+    }
 
     // Control surface for keybinds and voidlinectl:
     //   qs -c voidline ipc call shell toggle launcher
     IpcHandler {
         target: "shell"
+
+        function reload(): string {
+            if (!root.canReload) return "busy"
+            manualReload.restart()
+            return "scheduled"
+        }
+        function pauseReload(): void { installPause.restart() }
+        function resumeReload(): void { installPause.stop() }
 
         function toggle(panel: string): void { Shell.toggle(panel, null) }
         function close(): void { Shell.close() }
@@ -229,6 +255,8 @@ ShellRoot {
             else Audio.setVolume(Audio.volume + (how === "down" ? -0.05 : 0.05))
         }
         function mic(): void { Audio.toggleMic() }
+        function showDesktop(): void { Compositor.showDesktop() }
+        function toggleMinimize(): void { Compositor.toggleMinimize() }
         function minimize(): void { Compositor.minimizeFocused() }
         function restore(): void { Compositor.restoreLast() }
         function compositor(): string { return Compositor.name }

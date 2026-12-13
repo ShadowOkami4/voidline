@@ -299,14 +299,14 @@ true`]
                 Layout.preferredWidth: 1
                 transform: Translate { y: (1 - root.shown(1.0)) * 22 }
                 icon: Network.icon
-                title: Network.type === "ethernet" ? "Ethernet" : Lang.t("Wi-Fi")
+                title: !Network.hasWifi ? Lang.t("Network") : Network.type === "ethernet" ? "Ethernet" : Lang.t("Wi-Fi")
                 subtitle: Network.label
                 active: Network.connected
                 enabledInput: Network.available
                 opacity: (Network.available ? 1 : 0.5) * root.shown(1)
-                hasMore: Network.available
+                hasMore: Network.available && Network.hasWifi
                 onMore: root.view = "wifi"
-                onClicked: Network.setWifi(!Network.wifiEnabled)
+                onClicked: Network.hasWifi ? Network.setWifi(!Network.wifiEnabled) : Shell.openSettings("network")
             }
             Tile {
                 Layout.fillWidth: true

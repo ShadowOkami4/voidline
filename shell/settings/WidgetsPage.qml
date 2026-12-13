@@ -1,4 +1,5 @@
 import Quickshell
+import Quickshell.Widgets
 import QtQuick
 import QtQuick.Layouts
 import qs.applets
@@ -38,7 +39,11 @@ ColumnLayout {
     readonly property var values: !sel ? ({}) : sel.mode === "desktop" ? (selEntry ? Widgets.desktopOptions(selEntry) : ({}))
         : sel.mode === "bar" ? Widgets.barOptions(sel.kind) : Widgets.optionsFor(sel.kind, draft, "desktop")
     readonly property var variantOption: selInfo ? (selInfo.options.find(o => o.variant) ?? null) : null
-    readonly property var otherOptions: !sel ? [] : Widgets.optionsOf(sel.kind, where).filter(o => !o.variant && !Widgets.cardOptions.includes(o))
+    readonly property bool glassSupported: sel?.kind === "clock" ? ["classic", "analog"].includes(values.style)
+        : sel?.kind === "media" && ["card", "wide", "vinyl"].includes(values.style)
+    readonly property bool glassVariant: glassSupported && values.liquidGlass === true
+    readonly property var otherOptions: !sel ? [] : Widgets.optionsOf(sel.kind, where).filter(o => !o.variant && !Widgets.cardOptions.includes(o)
+        && (o.key !== "liquidGlass" || glassSupported) && (o.key !== "glassTint" || glassVariant))
     // How the card looks (desktop only): background, colours, corners, size.
     readonly property var lookOptions: !sel || where !== "desktop" ? [] : Widgets.cardOptions
 
@@ -102,6 +107,8 @@ ColumnLayout {
                 height: item ? item.implicitHeight : 0
                 kind: lv.kind
                 options: lv.options
+                backdrop: lv.backdrop
+                sampleArea: Qt.rect(lv.x + (lv.width - width * lv.k) / 2, lv.y + (lv.height - height * lv.k) / 2, width * lv.k, height * lv.k)
                 live: lv.visible
             }
         }
@@ -128,54 +135,90 @@ ColumnLayout {
         }
     }
 
-    // A switch or a menu per option.
-    component OptionList: ColumnLayout {
+    // Share row geometry, keyboard actions and corner treatment with other pages.
+    component OptionList: SegGroup {
         id: optionList
         property var list: []
         property var values: ({})
         signal changed(string key, var value)
-        Layout.fillWidth: true
-        spacing: 2
+        visible: list.length > 0
         Repeater {
             model: optionList.list
-            Rectangle {
+            SegItem {
                 id: option
                 required property var modelData
+                required property int index
                 readonly property var value: optionList.values[modelData.key]
-                // Colour: the picker for a colour of its own is open.
+                readonly property var choices: modelData.choices || []
+                readonly property bool compact: width < 600 || choices.length > 3
+                    || choices.some(c => String(c.label).length > 10)
                 property bool picking: false
-                Layout.fillWidth: true
-                implicitHeight: 52 + (picking ? picker.implicitHeight + 12 : 0)
-                radius: Theme.cornerM
-                color: Theme.alpha(Theme.ink, 0.04)
-                clip: true
-                ColourEdit {
-                    id: picker
-                    visible: option.picking
-                    x: 16
-                    y: 56
-                    width: parent.width - 32
-                    value: typeof option.value === "string" && option.value.startsWith("#") ? option.value : "#8e6bff"
-                    onEdited: v => optionList.changed(option.modelData.key, v)
-                }
-                RowLayout {
-                    height: 52
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.leftMargin: 16
-                    anchors.rightMargin: 10
-                    spacing: 12
-                    Label { Layout.fillWidth: true; elide: Text.ElideRight; text: option.modelData.label }
+                title: modelData.label
+                icon: ({ alignment: "format_align_left", date: "calendar_today", seconds: "timer",
+                    zones: "public", forecast: "partly_cloudy_day", look: "layers", tone: "palette",
+                    accent: "colorize", corners: "rounded_corner", size: "aspect_ratio",
+                    locked: "lock", outline: "border_outer", zone: "toolbar", mic: "mic", memory: "memory",
+                    cpu: "developer_board", heat: "thermostat", uptime: "schedule", artist: "artist",
+                    progress: "linear_scale", days: "date_range", text: "title", scroll: "swap_horiz",
+                    hide: "visibility_off", wheel: "mouse", click: "touch_app", artBack: "image",
+                    colour: "palette", length: "straighten", liquidGlass: "water_drop", glassTint: "opacity" })[modelData.key] || "tune"
+                hue: index % 4
+                lobes: [5, 8, 0, 4][index % 4]
+                clickable: modelData.type === "bool"
+                onClicked: optionList.changed(modelData.key, !value)
+                Row {
+                    Row {
+                        visible: option.modelData.type === "scale"
+                        spacing: 10
+                        ExpSlider {
+                            width: Math.max(100, Math.min(280, option.width - 210))
+                            height: 36
+                            label: option.title + " " + percent.text
+                            value: parent.visible ? (Number(option.value ?? 1) - 0.5) / 2 : 0
+                            onMoved: v => {
+                                const scale = (10 + Math.round(v * 40)) / 20
+                                if (scale !== option.value) optionList.changed(option.modelData.key, scale)
+                            }
+                        }
+                        Text {
+                            id: percent
+                            width: 52
+                            anchors.verticalCenter: parent.verticalCenter
+                            horizontalAlignment: Text.AlignRight
+                            color: Theme.ink
+                            text: parent.visible ? Math.round(Number(option.value ?? 1) * 100) + "%" : ""
+                        }
+                    }
                     Toggle {
-                        visible: option.modelData.type === "bool"
-                        checked: optionList.values[option.modelData.key] === true
-                        label: option.modelData.label
+                        visible: option.clickable
+                        checked: option.value === true
+                        label: option.title
                         onToggled: v => optionList.changed(option.modelData.key, v)
                     }
+                    Choice {
+                        visible: option.modelData.type === "choice" && !option.compact
+                        segmentWidth: 102
+                        value: option.value
+                        options: option.choices
+                        onPicked: v => optionList.changed(option.modelData.key, v)
+                    }
+                    Dropdown {
+                        visible: option.modelData.type === "choice" && option.compact
+                        width: Math.min(210, option.width * 0.42)
+                        value: option.value
+                        options: option.choices
+                        onPicked: v => optionList.changed(option.modelData.key, v)
+                    }
+                }
+                extra: ColumnLayout {
+                    Layout.fillWidth: true
+                    visible: option.modelData.type === "colour"
+                    spacing: 16
                     // Colours: the theme's, a few to pick, or one of its own.
-                    Row {
+                    Flow {
+                        Layout.fillWidth: true
                         visible: option.modelData.type === "colour"
-                        spacing: 6
+                        spacing: width < 390 ? 6 : 10
                         Repeater {
                             model: ["theme"].concat(page.swatches)
                             Pressable {
@@ -209,13 +252,11 @@ ColumnLayout {
                             MIcon { anchors.centerIn: parent; icon: option.picking ? "expand_less" : "colorize"; size: 16; color: ownSwatch.own ? Theme.ink : Theme.inkMuted }
                         }
                     }
-                    Choice {
-                        visible: option.modelData.type === "choice"
-                        segmentWidth: (option.modelData.choices || []).length > 3 ? 84
-                            : (option.modelData.choices || []).some(c => String(c.label).length > 9) ? 136 : 96
-                        value: optionList.values[option.modelData.key]
-                        options: option.modelData.choices || []
-                        onPicked: v => optionList.changed(option.modelData.key, v)
+                    ColourEdit {
+                        visible: option.picking
+                        Layout.fillWidth: true
+                        value: typeof option.value === "string" && option.value.startsWith("#") ? option.value : "#8e6bff"
+                        onEdited: v => optionList.changed(option.modelData.key, v)
                     }
                 }
             }
@@ -309,41 +350,47 @@ ColumnLayout {
 
             // The screen, with the real widgets where they are. Drag one to
             // move it, click it to edit it.
-            Rectangle {
+            ClippingRectangle {
                 id: map
                 readonly property real sw: page.screen ? page.screen.width : 1920
                 readonly property real sh: page.screen ? page.screen.height : 1080
                 readonly property real k: width / sw
                 Layout.fillWidth: true
                 implicitHeight: width * sh / sw
-                radius: Theme.cornerXL
+                radius: Theme.cornerL
                 color: Theme.surfaceContainerHighest
                 clip: true
 
-                Image {
+                Item {
                     id: mapPaper
                     anchors.fill: parent
-                    visible: Config.wallpaper.length > 0
-                    source: page.screen && Config.wallpaper.length > 0 ? "file://" + Config.wallpaperFor(page.screen) : ""
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    sourceSize.width: 1024
+                    enabled: false
+                    readonly property var viewport: {
+                        let f = page.parent
+                        while (f && f.contentY === undefined) f = f.parent
+                        return f
+                    }
+                    readonly property bool inView: visible && (!viewport || viewport.contentY < mapToItem(viewport.contentItem, 0, height).y)
+                    Image {
+                        anchors.fill: parent
+                        visible: scene.status !== Loader.Ready
+                        source: page.screen && Config.wallpaper.length > 0 ? "file://" + Config.wallpaperFor(page.screen) : ""
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        sourceSize.width: 1024
+                    }
+                    WallpaperScene {
+                        id: scene
+                        outputName: page.screen ? page.screen.name : ""
+                        limit: 12
+                        paused: !mapPaper.inView || Config.reduceMotion || Config.gameMode || (Config.livePauseOnBattery && Battery.onBattery)
+                    }
                 }
-                // The bar and the dock, where they are in this style.
-                Rectangle {
-                    width: parent.width
-                    height: Math.max(3, Style.barHeight * map.k)
-                    y: Style.barEdge === "top" ? 0 : parent.height - height
-                    color: Theme.alpha(Style.barColor, 0.95)
-                }
-                Rectangle {
-                    visible: Style.dock
-                    width: parent.width * 0.3
-                    height: Math.max(3, Style.dockHeight * map.k)
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: parent.height - height - 2
-                    radius: height / 3
-                    color: Theme.alpha(Theme.surfaceContainer, 0.9)
+                DesktopChrome {
+                    id: chrome
+                    anchors.fill: parent
+                    factor: map.k
+                    visible: !!page.screen && !Config.barHidden.includes(page.screen.name)
                 }
 
                 Repeater {
@@ -357,8 +404,8 @@ ColumnLayout {
                         readonly property bool chosen: !!page.sel && page.sel.mode === "desktop" && page.sel.id === key
                         readonly property real wantX: !entry ? 0 : (entry.x < 0 ? map.width - width + entry.x * map.k : entry.x * map.k)
                         readonly property real wantY: !entry ? 0 : (entry.y < 0 ? map.height - height + entry.y * map.k : entry.y * map.k)
-                        readonly property real homeX: Math.max(0, Math.min(map.width - width, wantX))
-                        readonly property real homeY: Math.max(0, Math.min(map.height - height, wantY))
+                        readonly property real homeX: Math.max(grab.drag.minimumX, Math.min(grab.drag.maximumX, wantX))
+                        readonly property real homeY: Math.max(grab.drag.minimumY, Math.min(grab.drag.maximumY, wantY))
                         visible: !!entry
                         x: homeX
                         y: homeY
@@ -382,7 +429,7 @@ ColumnLayout {
                                 kind: mini.entry ? mini.entry.kind : ""
                                 backdrop: mapPaper
                                 area: Qt.rect(mini.x, mini.y, mini.width, mini.height)
-                                live: mini.visible
+                                live: mini.visible && mapPaper.inView
                             }
                             WidgetView {
                                 id: cardView
@@ -392,8 +439,23 @@ ColumnLayout {
                                 height: item ? item.implicitHeight : 0
                                 kind: mini.entry ? mini.entry.kind : ""
                                 options: mini.opts
-                                live: mini.visible
+                                backdrop: mapPaper
+                                sampleArea: Qt.rect(mini.x + x * mini.k, mini.y + y * mini.k, width * mini.k, height * mini.k)
+                                live: mini.visible && mapPaper.inView
                             }
+                        }
+                        // Centre guides appear only as the dragged card crosses an axis.
+                        Rectangle {
+                            visible: grab.drag.active && Math.abs(mini.x + mini.width / 2 - map.width / 2) < 5
+                            x: map.width / 2 - mini.x; y: -mini.y
+                            width: 1; height: map.height
+                            color: Theme.primary
+                        }
+                        Rectangle {
+                            visible: grab.drag.active && Math.abs(mini.y + mini.height / 2 - map.height / 2) < 5
+                            x: -mini.x; y: map.height / 2 - mini.y
+                            width: map.width; height: 1
+                            color: Theme.primary
                         }
                         // Picked or under the pointer.
                         Rectangle {
@@ -401,7 +463,7 @@ ColumnLayout {
                             anchors.margins: -2
                             radius: Theme.cornerL
                             color: "transparent"
-                            visible: mini.chosen || grab.containsMouse || grab.drag.active
+                            visible: mini.chosen || (!mini.opts.locked && (grab.containsMouse || grab.drag.active))
                             border.width: mini.chosen || grab.drag.active ? 3 : 2
                             border.color: mini.chosen || grab.drag.active ? Theme.primary : Theme.alpha(Theme.primary, 0.6)
                         }
@@ -410,16 +472,17 @@ ColumnLayout {
                             anchors.fill: parent
                             hoverEnabled: true
                             acceptedButtons: Qt.LeftButton
-                            cursorShape: drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                            drag.target: mini
+                            cursorShape: mini.opts.locked ? Qt.PointingHandCursor : drag.active ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                            drag.target: mini.opts.locked ? null : mini
                             drag.threshold: 3
-                            drag.minimumX: 0
-                            drag.maximumX: map.width - mini.width
-                            drag.minimumY: 0
-                            drag.maximumY: map.height - mini.height
+                            drag.minimumX: 8 * map.k
+                            drag.maximumX: Math.max(drag.minimumX, map.width - mini.width - 8 * map.k)
+                            drag.minimumY: 8 * map.k + (chrome.visible && !Style.windows ? chrome.barHeight : 0)
+                            drag.maximumY: Math.max(drag.minimumY, map.height - mini.height - 8 * map.k
+                                - (!chrome.visible ? 0 : Style.windows ? chrome.barHeight : Style.dock ? chrome.dockHeight + 4 : 0))
                             onReleased: {
-                                if (!drag.active && Math.abs(mini.x - mini.homeX) + Math.abs(mini.y - mini.homeY) < 1) {
-                                    page.sel = { mode: "desktop", kind: mini.entry.kind, id: mini.key }
+                                if (mini.opts.locked || (!drag.active && Math.abs(mini.x - mini.homeX) + Math.abs(mini.y - mini.homeY) < 1)) {
+                                    page.pick({ mode: "desktop", kind: mini.entry.kind, id: mini.key })
                                     return
                                 }
                                 Widgets.moveDesktop(mini.key, mini.x / map.k, mini.y / map.k)
@@ -506,7 +569,7 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: visible ? editorColumn.implicitHeight + 40 : 0
         radius: Theme.cornerXXL
-        color: Theme.surfaceContainerHigh
+        color: Theme.surfaceContainer
 
         ColumnLayout {
             id: editorColumn
@@ -515,14 +578,17 @@ ColumnLayout {
             width: parent.width - 40
             spacing: 18
 
-            RowLayout {
+            GridLayout {
                 Layout.fillWidth: true
-                spacing: 20
+                columns: editor.width >= 660 ? 2 : 1
+                columnSpacing: 20
+                rowSpacing: 16
 
                 // The widget as it will look.
                 Backdrop {
-                    Layout.preferredWidth: 330
-                    Layout.preferredHeight: 230
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: editor.width * 0.42
+                    Layout.preferredHeight: 188
                     Live {
                         anchors.fill: parent
                         anchors.margins: 14
@@ -534,8 +600,9 @@ ColumnLayout {
 
                 ColumnLayout {
                     Layout.fillWidth: true
-                    Layout.alignment: Qt.AlignTop
-                    spacing: 10
+                    Layout.alignment: Qt.AlignVCenter
+                    Layout.preferredWidth: editor.width * 0.52
+                    spacing: 16
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 12
@@ -602,6 +669,7 @@ ColumnLayout {
                         }
                         Dropdown {
                             visible: !!page.selEntry && Quickshell.screens.length > 1
+                            enabled: !page.values.locked
                             width: 170
                             value: page.selEntry ? page.screenOf(page.selEntry) : ""
                             options: Quickshell.screens.map(s => ({ value: s.name, label: s.name }))
@@ -646,10 +714,10 @@ ColumnLayout {
                 visible: !!page.variantOption
                 Layout.fillWidth: true
                 spacing: 10
-                Label { text: Lang.t("Variant"); font.weight: Font.Bold; color: Theme.primary }
+                Label { Layout.leftMargin: 8; text: Lang.t("Variant"); font.weight: Font.Bold; color: Theme.primary }
                 GridLayout {
                     Layout.fillWidth: true
-                    columns: 4
+                    columns: Math.min(editor.width < 640 ? 2 : (page.variantOption?.choices.length > 4 ? 3 : 4), Math.max(1, page.variantOption ? page.variantOption.choices.length : 1))
                     columnSpacing: 10
                     rowSpacing: 10
                     Repeater {
@@ -686,6 +754,8 @@ ColumnLayout {
                                 }
                             }
                             Label {
+                                width: parent.width - 12
+                                horizontalAlignment: Text.AlignHCenter
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 anchors.bottom: parent.bottom
                                 anchors.bottomMargin: 10
@@ -698,28 +768,17 @@ ColumnLayout {
                 }
             }
 
-            ColumnLayout {
-                visible: page.otherOptions.length > 0
-                Layout.fillWidth: true
-                spacing: 10
-                Label { text: Lang.t("Options"); font.weight: Font.Bold; color: Theme.primary }
-                OptionList {
-                    list: page.otherOptions
-                    values: page.values
-                    onChanged: (key, value) => page.setValue(key, value)
-                }
+            OptionList {
+                title: Lang.t("Options")
+                list: page.otherOptions
+                values: page.values
+                onChanged: (key, value) => page.setValue(key, value)
             }
-
-            ColumnLayout {
-                visible: page.lookOptions.length > 0
-                Layout.fillWidth: true
-                spacing: 10
-                Label { text: Lang.t("Look"); font.weight: Font.Bold; color: Theme.primary }
-                OptionList {
-                    list: page.lookOptions
-                    values: page.values
-                    onChanged: (key, value) => page.setValue(key, value)
-                }
+            OptionList {
+                title: Lang.t("Look")
+                list: page.lookOptions
+                values: page.values
+                onChanged: (key, value) => page.setValue(key, value)
             }
         }
     }

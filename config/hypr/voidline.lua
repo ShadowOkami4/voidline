@@ -5,7 +5,7 @@
 
 -- Start the shell with the session.
 hl.on("hyprland.start", function()
-    hl.exec_cmd("sh ~/.config/quickshell/voidline/start.sh")
+    hl.exec_cmd([[sh "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/voidline/start.sh"]])
 end)
 
 -- If the shell ever stops while the screen is locked, a restarted shell may

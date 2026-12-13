@@ -59,7 +59,8 @@ fn fail(msg: &str) -> ! {
 
 fn ipc(args: &[&str]) -> ! {
     let status = Command::new("qs")
-        .args(["-c", "voidline", "ipc", "call", "shell"])
+        .arg("-p").arg(config_path().parent().unwrap().parent().unwrap().join("quickshell/voidline"))
+        .args(["ipc", "call", "shell"])
         .args(args)
         .status()
         .unwrap_or_else(|_| fail("could not run `qs` (is quickshell installed?)"));

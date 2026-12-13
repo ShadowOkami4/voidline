@@ -18,7 +18,7 @@ Row {
     spacing: 4
 
     Repeater {
-        model: Compositor.windows
+        model: Compositor.taskWindows
 
         Pressable {
             id: task

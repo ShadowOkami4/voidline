@@ -263,7 +263,36 @@ if [ -n "$mode" ] && command -v pacman >/dev/null; then
 fi
 "$@" 2>&1 | stdbuf -oL tr '\\r' '\\n'
 `
-    function install(p) {
+    // Keep selections independent of the current search and page lifetime.
+    property var selectedApps: []
+    property var installingApps: []
+    property bool batchActive: false
+    function sameApp(a, b) { return a.source === b.source && a.id === b.id }
+    function marked(p) { return selectedApps.some(a => sameApp(a, p)) }
+    function toggleApp(p) {
+        if (busy || batchActive || p.installed) return
+        selectedApps = marked(p) ? selectedApps.filter(a => !sameApp(a, p)) : selectedApps.concat([p])
+    }
+    function installSelected() {
+        if (busy || !selectedApps.length) return
+        const p = selectedApps[0]
+        const group = p.source === "flatpak" || (p.source === "pacman" && p.id !== "steam")
+            ? selectedApps.filter(a => a.source === p.source && (a.source !== "pacman" || a.id !== "steam"))
+            : [p]
+        install(p, group)
+    }
+    function install(p, batch) {
+        if (busy) return
+        const apps = batch || [p]
+        const ids = apps.map(a => a.id)
+        const valid = p.source === "flatpak" ? /^[A-Za-z0-9][A-Za-z0-9._-]*$/ : /^[a-z0-9@_+][a-z0-9@._+-]*$/
+        if (!ids.every(id => valid.test(id)) || (p.source === "aur" && !valid.test(p.base || p.id))) {
+            problem = Lang.t("Invalid package name.")
+            return
+        }
+        installingApps = apps
+        batchActive = !!batch
+        const label = apps.length === 1 ? p.name : Lang.t("%1 apps", apps.length)
         // Steam needs the multilib source and the 32-bit graphics driver
         // that matches the one in use. pacman.conf is backed up first; the
         // system is updated in the same go, as a new source requires.
@@ -283,8 +312,8 @@ for d in vulkan-radeon vulkan-intel nvidia-utils vulkan-nouveau; do
     pacman -Qq "$d" >/dev/null 2>&1 && drivers="$drivers lib32-$d"
 done
 pacman -Syu --noconfirm --needed steam $drivers`], "install", ["steam"])
-        else if (p.source === "pacman" && /^[a-z0-9@._+-]+$/.test(p.id))
-            start("install", p.name, ["pkexec", "pacman", "-S", "--noconfirm", "--needed", "--", p.id], "install", [p.id])
+        else if (p.source === "pacman")
+            start("install", label, ["pkexec", "pacman", "-S", "--noconfirm", "--needed", "--"].concat(ids), "install", ids)
         // From the AUR: through paru or yay when there is one (they ask for
         // the password the same way), otherwise built here by Voidline.
         else if (p.source === "aur" && /^[a-z0-9@._+-]+$/.test(p.id) && /^[a-z0-9@._+-]+$/.test(p.base || p.id)) {
@@ -326,10 +355,10 @@ echo "Installing $p"
 pkexec pacman -U --noconfirm $files
 `, "sh", p.id, p.base || p.id])
         }
-        else if (p.source === "flatpak" && /^[A-Za-z0-9._-]+$/.test(p.id))
-            start("install", p.name, ["sh", "-c", `
+        else if (p.source === "flatpak")
+            start("install", label, ["sh", "-c", `
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo &&
-flatpak install --user -y --noninteractive flathub "$1"`, "sh", p.id])
+flatpak install --user -y --noninteractive flathub "$@"`, "sh"].concat(ids))
     }
     // paru, the AUR helper most in use (AUR popularity), from its ready-built
     // package, so nothing has to be compiled. Voidline then installs and
@@ -393,6 +422,25 @@ true`, "sh", aurHelper, snap ? "snap" : "", Backup.script, Backup.updateNote], "
             root.seen = ""
             root.stage = ""
             root.percent = -1
+            if (kind === "install") {
+                const done = root.installingApps
+                root.installingApps = []
+                if (code === 0)
+                    root.selectedApps = root.selectedApps.filter(a => !done.some(b => root.sameApp(a, b)))
+                if (root.batchActive && code === 0 && root.selectedApps.length) {
+                    // Let the Process finish exiting before starting the next source.
+                    root.busy = root.selectedApps[0].name
+                    root.busyKind = "install"
+                    Qt.callLater(() => {
+                        root.busy = ""
+                        root.busyKind = ""
+                        root.batchActive = false
+                        root.installSelected()
+                    })
+                    return
+                }
+                root.batchActive = false
+            }
             if (code === 0 && kind !== "update")
                 Quickshell.execDetached(["notify-send", "-a", "Voidline", "-i", kind === "remove" ? "voidline-delete" : "voidline-download_done", root.lastDone, kind === "remove" ? Lang.t("Removed") : Lang.t("Installed. You find it in the launcher.")])
             probe.running = true
@@ -446,8 +494,8 @@ true`, "sh", aurHelper, snap ? "snap" : "", Backup.script, Backup.updateNote], "
         Config.updateToldOn = today
         Quickshell.execDetached(["sh", "-c", `
 answer=$(timeout 3h notify-send -a Voidline -i voidline-system_update_alt --action=open="$3" "$1" "$2")
-[ "$answer" = open ] && qs -c voidline ipc call shell settingsPage install
-true`, "sh", Lang.t("Updates are waiting"), Lang.t("%1 updates for your system.", updates), Lang.t("Show")])
+[ "$answer" = open ] && qs -p "$4" ipc call shell settingsPage install
+true`, "sh", Lang.t("Updates are waiting"), Lang.t("%1 updates for your system.", updates), Lang.t("Show"), Quickshell.shellDir])
     }
     function countUpdates() { if (!count.running) count.running = true }
     Process {

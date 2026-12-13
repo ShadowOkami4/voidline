@@ -42,7 +42,7 @@ Item {
             }
         }
         Toggle {
-            visible: Network.available
+            visible: Network.available && Network.hasWifi
             checked: Network.wifiEnabled
             label: "Wi-Fi"
             onToggled: v => Network.setWifi(v)
@@ -78,7 +78,7 @@ Item {
             Layout.fillWidth: true
             spacing: 8
             Toggle {
-                visible: Network.available
+                visible: Network.available && Network.hasWifi
                 checked: Network.wifiEnabled
                 label: "Wi-Fi"
                 onToggled: v => Network.setWifi(v)

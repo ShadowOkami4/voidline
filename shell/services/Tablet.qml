@@ -8,9 +8,8 @@ import qs.core
 // Drawing tablets through OpenTabletDriver (OTD), when it is installed.
 //
 // Which screen the pen works on is the compositor's job (WmConfig writes it
-// for Hyprland and Niri, for every tablet). OTD itself is then told to use
-// its whole area, so the two never map twice. OTD's own window stays the
-// place for areas and pen buttons.
+// for Hyprland and Niri, for every tablet). Changing the output must not overwrite custom
+// OTD display areas, tablet areas or button bindings.
 Singleton {
     id: root
 
@@ -39,8 +38,7 @@ Singleton {
     // ---- OTD's own settings file -----------------------------------------------------
     // Everything a normal user changes lives in one profile per tablet in
     // settings.json. Voidline edits a copy and hands it to the daemon
-    // ("otd loadsettings"), which applies it at once and saves it; with the
-    // daemon stopped the file is written directly.
+    // ("otd loadsettings"), then saves the accepted profile.
     readonly property string settingsPath: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/OpenTabletDriver/settings.json"
     property var settings: null
     FileView {
@@ -72,10 +70,10 @@ Singleton {
         if (busy) { applyLater.restart(); return }
         const text = pending
         pending = ""
-        run(`f="\${XDG_RUNTIME_DIR:-/tmp}/voidline-otd.json"
-printf '%s\\n' "$1" > "$f"
-timeout 10 otd loadsettings "$f" >/dev/null 2>&1 || { mkdir -p "\${2%/*}"; cp "$f" "$2"; }
-rm -f "$f"`, [text, settingsPath])
+        run(`f=$(mktemp "\${XDG_RUNTIME_DIR:-/tmp}/voidline-otd.XXXXXXXX.json") || exit 1
+trap 'rm -f "$f"' EXIT
+printf '%s\\n' "$1" > "$f" || exit 1
+timeout 10 otd loadsettings "$f" && timeout 10 otd save-defaults`, [text])
     }
 
     // Output: "artist" (pen with pressure), "absolute" (pen without pressure,
@@ -87,17 +85,15 @@ rm -f "$f"`, [text, settingsPath])
     }
     function setMode(name, kind) {
         const path = kind === "artist" ? artistMode : (kind === "relative" ? relativeMode : absoluteMode)
-        if (path.length === 0) return
+        if (path.length === 0) { problem = Lang.t("This output mode is unavailable in the running driver."); return }
         // Clicks are made differently in each mode: the buttons are written
         // again for the new one.
-        const pens = [], keys = []
+        const pens = []
         for (let i = 0; i < buttonCount(name); i++) pens.push(buttonKind(name, i))
-        for (let i = 0; i < keyCount(name); i++) keys.push(keyKind(name, i))
         const artist = kind === "artist"
         change(name, p => {
             p.OutputMode = { Path: path, Settings: [], Enable: true }
             pens.forEach((k, i) => { if (k !== "other") p.Bindings.PenButtons[i] = makeBinding(k, artist) })
-            keys.forEach((k, i) => { if (k !== "other") p.Bindings.AuxButtons[i] = artist && k.startsWith("mouse:") ? null : makeBinding(k, artist) })
         })
     }
 
@@ -283,7 +279,7 @@ true`]
     function run(script, args) {
         problem = ""
         busy = true
-        job.command = ["sh", "-c", script + "\ntimeout 10 otd save-defaults >/dev/null 2>&1; true", "sh"].concat(args || [])
+        job.command = ["sh", "-c", script, "sh"].concat(args || [])
         job.running = true
     }
     Process {
@@ -291,7 +287,10 @@ true`]
         stderr: StdioCollector { id: jobErrors }
         onExited: code => {
             root.busy = false
-            if (code !== 0) root.problem = jobErrors.text.trim().split("\n").pop() || Lang.t("That did not work.")
+            if (code !== 0) {
+                root.problem = jobErrors.text.trim().split("\n").pop() || Lang.t("That did not work.")
+                if (!root.pending) settingsFile.reload()
+            }
             root.refresh()
         }
     }
@@ -312,31 +311,12 @@ systemctl --user restart opentabletdriver.service && sleep 3 && systemctl --user
     // Pressure works with OTD's "Artist" mode on Linux.
     function setArtist(t, on) { setMode(t.name, on ? "artist" : "absolute") }
     function restartDaemon() { run("systemctl --user restart opentabletdriver.service && sleep 3") }
-    // OTD's whole display area: the compositor decides where the pen goes.
-    // OTD counts in the same logical pixels as the screens; the area is
-    // given as its size and its centre.
-    function useWholeArea() {
-        if (!running || tablets.length === 0) return
-        const ss = Quickshell.screens
-        if (ss.length === 0) return
-        const x0 = Math.min(...ss.map(s => s.x)), y0 = Math.min(...ss.map(s => s.y))
-        const x1 = Math.max(...ss.map(s => s.x + s.width)), y1 = Math.max(...ss.map(s => s.y + s.height))
-        const w = x1 - x0, h = y1 - y0
-        run('w=$1; h=$2; x=$3; y=$4; shift 4; for t in "$@"; do timeout 10 otd setdisplayarea "$t" "$w" "$h" "$x" "$y" || exit 1; done',
-            [String(w), String(h), String(x0 + w / 2), String(y0 + h / 2)].concat(tablets.map(t => t.name)))
-    }
     // The system's own tablet drivers grab the tablet before OTD does. Its
     // package keeps them from loading at boot; this frees the tablet now.
     function freeKernelDrivers() {
         const mods = kernelDrivers.split(/\s+/).filter(m => /^[a-z_]+$/.test(m))
         if (mods.length > 0) run('pkexec rmmod "$@" && sleep 1 && systemctl --user restart opentabletdriver.service', mods)
     }
-
-    // A different pen screen: OTD goes back to its whole area so the
-    // compositor's choice holds.
-    readonly property string screenChoice: Config.tabletScreen
-    onScreenChoiceChanged: if (Config.loaded && running) areaLater.restart()
-    Timer { id: areaLater; interval: 800; onTriggered: root.useWholeArea() }
 
     // Tablets come and go: look again when one is plugged in.
     Timer { interval: 1500; running: true; onTriggered: root.refresh() }

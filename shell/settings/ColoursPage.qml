@@ -246,6 +246,8 @@ ColumnLayout {
             Layout.fillWidth: true
             implicitHeight: 150
             orientation: ListView.Horizontal
+            SettingsWheel { view: carousel; horizontal: true }
+            SettingsWheel { view: carousel; horizontal: true; orientation: Qt.Horizontal }
             spacing: 8
             clip: true
             boundsBehavior: Flickable.StopAtBounds
@@ -348,6 +350,8 @@ ColumnLayout {
             Layout.fillWidth: true
             implicitHeight: 150
             orientation: ListView.Horizontal
+            SettingsWheel { view: liveCarousel; horizontal: true }
+            SettingsWheel { view: liveCarousel; horizontal: true; orientation: Qt.Horizontal }
             spacing: 8
             clip: true
             boundsBehavior: Flickable.StopAtBounds
@@ -552,7 +556,8 @@ ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 10
                 Repeater {
-                    model: ["#8E6BFF", "#4C8DFF", "#22B8A6", "#5FAE4B", "#E0A21B", "#F2743A", "#E5484D", "#E255A1"]
+                    model: ["#8E6BFF", "#4C8DFF", "#22B8A6", "#5FAE4B", "#E0A21B", "#F2743A", "#E5484D", "#E255A1",
+                            "#A69BD8", "#577C99", "#4AA9C5", "#839564", "#CA8E75", "#B66580"]
                     Item {
                         id: swatch
                         required property string modelData
@@ -580,6 +585,31 @@ ColumnLayout {
                         }
                     }
                 }
+            }
+        }
+        SegItem {
+            icon: "colorize"
+            title: Lang.t("Custom accent")
+            enabled: !page.fromWallpaper
+            opacity: enabled ? 1 : 0.55
+            Row {
+                spacing: 10
+                Rectangle {
+                    width: 130; height: 40; radius: 20
+                    color: Theme.surfaceContainerHighest
+                    TextInput {
+                        id: customAccent
+                        anchors.centerIn: parent
+                        color: validHex ? Theme.ink : Theme.error
+                        readonly property bool validHex: /^#[0-9a-f]{6}$/i.test(text)
+                        text: Config.accent
+                        selectByMouse: true
+                        maximumLength: 7
+                        onEditingFinished: if (validHex) Config.accent = text
+                    }
+                }
+                Rectangle { width: 40; height: 40; radius: 20; color: customAccent.validHex ? customAccent.text : Config.accent }
+                IconBtn { icon: "restart_alt"; label: Lang.t("Reset"); onClicked: { Config.accent = "#8E6BFF"; customAccent.text = Qt.binding(() => Config.accent) } }
             }
         }
     }
