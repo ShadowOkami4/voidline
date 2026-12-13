@@ -150,11 +150,13 @@ Scope {
                     }
 
                     ListView {
+                        id: appChoices
                         Layout.fillWidth: true
                         implicitHeight: Math.min(330, contentHeight)
                         clip: true
                         spacing: 4
                         boundsBehavior: Flickable.StopAtBounds
+                        SettingsWheel { view: appChoices }
                         model: win.shown
                         delegate: Pressable {
                             id: row

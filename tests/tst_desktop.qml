@@ -8,6 +8,42 @@ TestCase {
     when: windowShown
     width: 500; height: 500
     visible: true
+    Component {
+        id: cell
+        MouseArea {
+            width: 110; height: 112
+            hoverEnabled: true
+            onWheel: event => event.accepted = false
+        }
+    }
+    GridView {
+        id: apps
+        y: 310; width: 220; height: 150; clip: true
+        cellWidth: 110; cellHeight: 112
+        model: 100; delegate: cell
+        boundsBehavior: Flickable.StopAtBounds
+        SettingsWheel { id: appsWheel; view: apps }
+    }
+    ListView {
+        id: rows
+        x: 240; y: 310; width: 220; height: 150; clip: true
+        model: 100; delegate: cell
+        boundsBehavior: Flickable.StopAtBounds
+        SettingsWheel { view: rows }
+    }
+    function test_panelViews() {
+        verify(appsWheel.fullyVisible(apps.itemAtIndex(0)))
+        verify(!appsWheel.fullyVisible(apps.itemAtIndex(2)))
+        for (const panel of [apps, rows]) {
+            panel.positionViewAtBeginning()
+            mouseWheel(panel, 60, 75, 0, -120)
+            compare(panel.contentY - panel.originY, wheel.step)
+            for (let i=0; i<5; i++) mouseWheel(panel, 60, 75, 0, -120)
+            mouseWheel(panel, 60, 75, 0, 15)
+            wait(250)
+            compare(panel.contentY - panel.originY, wheel.step * (6 - 1/8))
+        }
+    }
     function test_windows() {
         const a = {id: 1, focused: true, minimized: true, mapped: false}
         const b = {id: 2, appId: "steamwebhelper", hidden: false, mapped: false}

@@ -79,6 +79,7 @@ PanelSurface {
             cellHeight: cellWidth
             model: root.shown
             boundsBehavior: Flickable.StopAtBounds
+            SettingsWheel { id: gridWheel; view: grid }
             highlightMoveDuration: Motion.effects
             highlight: Rectangle { radius: Theme.cornerL; color: Theme.secondaryContainer }
 
@@ -91,7 +92,7 @@ PanelSurface {
                 restRadius: Theme.cornerL
                 pressedRadius: Theme.cornerM
                 onClicked: root.take(modelData)
-                onHoveredChanged: if (hovered) grid.currentIndex = index
+                onHoveredChanged: if (hovered && gridWheel.fullyVisible(this)) grid.currentIndex = index
                 Text {
                     anchors.centerIn: parent
                     text: cell.modelData[0]

@@ -186,12 +186,14 @@ echo "$1@$(( $2 - \${ox:-0} )),$(( $3 - \${oy:-0} )),$4,$5"`]
                         opacity: win.at(2)
                     }
                     ListView {
+                        id: sourceList
                         Layout.fillWidth: true
                         visible: count > 0
                         implicitHeight: Math.min(contentHeight, 4 * 52 - 4)
                         clip: true
                         spacing: 4
                         boundsBehavior: Flickable.StopAtBounds
+                        SettingsWheel { view: sourceList }
                         model: win.windows
                         opacity: win.at(2.6)
                         delegate: Pressable {

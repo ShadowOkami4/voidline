@@ -417,6 +417,7 @@ true`]
             cellHeight: 112
             model: root.results
             boundsBehavior: Flickable.StopAtBounds
+            SettingsWheel { id: gridWheel; view: grid }
             highlightFollowsCurrentItem: true
             highlightMoveDuration: Motion.effects
             highlight: Rectangle {
@@ -437,7 +438,7 @@ true`]
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 // Right click pins an app to the front, or lets it go again.
                 onClicked: mouse => mouse.button === Qt.RightButton ? Apps.togglePin(modelData) : root.launch(modelData)
-                onHoveredChanged: if (hovered) { grid.currentIndex = index; root.pick = -1 }
+                onHoveredChanged: if (hovered && gridWheel.fullyVisible(this)) { grid.currentIndex = index; root.pick = -1 }
                 MIcon {
                     visible: Apps.isPinned(cell.modelData)
                     anchors.right: parent.right
@@ -552,6 +553,7 @@ true`]
             cellHeight: Math.round((cellWidth - 12) * 1.5) + 58
             model: root.tab === "games" ? root.gameResults : []
             boundsBehavior: Flickable.StopAtBounds
+            SettingsWheel { id: gamesWheel; view: games }
             currentIndex: 0
 
             delegate: Pressable {
@@ -575,7 +577,7 @@ true`]
                     else if (menu || root.gameMenu.length > 0) root.gameMenu = ""
                     else { Shell.close(); Games.start(modelData) }
                 }
-                onHoveredChanged: if (hovered) games.currentIndex = index
+                onHoveredChanged: if (hovered && gamesWheel.fullyVisible(this)) games.currentIndex = index
 
                 ClippingRectangle {
                     id: poster
