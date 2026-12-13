@@ -20,9 +20,11 @@ FloatingWindow {
     onVisibleChanged: if (!visible) Config.welcomed = true
 
     Flickable {
+        id: welcomeScroll
         anchors.fill: parent
         contentHeight: column.implicitHeight + 64
         boundsBehavior: Flickable.StopAtBounds
+        SettingsWheel { view: welcomeScroll }
 
         ColumnLayout {
             id: column

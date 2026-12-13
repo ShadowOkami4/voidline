@@ -30,6 +30,11 @@ MouseArea {
         event.accepted = move(-delta * step / 120)
     }
 
+    // Selecting a clipped delegate makes Qt scroll it into view under a stationary pointer.
+    function fullyVisible(item) {
+        return item.y >= view.contentY && item.y + item.height <= view.contentY + view.height
+    }
+
     function move(distance) {
         const span = horizontal ? view.contentWidth - view.width : view.contentHeight - view.height
         if (span <= 0) return false

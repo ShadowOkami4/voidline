@@ -530,12 +530,14 @@ true`]
         }
 
         ListView {
+            id: notificationsList
             Layout.fillWidth: true
             implicitHeight: Math.min(contentHeight, 280)
             visible: count > 0
             clip: true
             spacing: 6
             boundsBehavior: Flickable.StopAtBounds
+            SettingsWheel { view: notificationsList }
             model: KeyedModel { keys: root.noteRows.map(r => r.kind + ":" + r.n.id) }
             add: Transition {
                 ParallelAnimation {
@@ -637,12 +639,14 @@ true`]
             color: Theme.inkMuted
         }
         ListView {
+            id: historyList
             Layout.fillWidth: true
             implicitHeight: Math.min(contentHeight, 190)
             visible: count > 0
             clip: true
             spacing: 4
             boundsBehavior: Flickable.StopAtBounds
+            SettingsWheel { view: historyList }
             model: KeyedModel { keys: Notifs.earlier.map(e => e.key) }
             add: Transition { Fade { property: "opacity"; from: 0; to: 1 } }
             remove: Transition {

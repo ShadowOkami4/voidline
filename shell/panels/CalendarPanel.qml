@@ -532,6 +532,7 @@ PanelSurface {
                 clip: true
                 spacing: 4
                 boundsBehavior: Flickable.StopAtBounds
+                SettingsWheel { view: planList }
                 model: root.plans
                 opacity: root.shown(6.4)
                 delegate: Rectangle {

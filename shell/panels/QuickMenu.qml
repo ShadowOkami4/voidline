@@ -76,6 +76,7 @@ ColumnLayout {
         clip: true
         spacing: 4
         boundsBehavior: Flickable.StopAtBounds
+        SettingsWheel { view: list }
         model: !root.switchedOn ? [] : (root.wifiKind ? root.networks : Bt.mine.concat(Bt.nearby))
 
         delegate: Pressable {
