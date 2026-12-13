@@ -43,12 +43,14 @@ Item {
             Layout.fillWidth: true
             spacing: 0
             Label {
+                horizontalAlignment: Text.AlignLeft
                 Layout.fillWidth: true
                 elide: Text.ElideRight
                 text: root.dev ? root.dev.name : Lang.t("Phone")
                 font.weight: Font.Bold
             }
             Label {
+                horizontalAlignment: Text.AlignLeft
                 Layout.fillWidth: true
                 elide: Text.ElideRight
                 font.pixelSize: Theme.textLabelS
@@ -103,8 +105,8 @@ Item {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 0
-                Label { Layout.fillWidth: true; elide: Text.ElideRight; text: root.dev ? root.dev.name : Lang.t("Phone"); font.pixelSize: Theme.textTitle; font.weight: Font.Black }
-                Label { Layout.fillWidth: true; elide: Text.ElideRight; text: root.status; font.pixelSize: Theme.textLabelS; color: Theme.inkMuted }
+                Label { Layout.fillWidth: true; horizontalAlignment: Text.AlignLeft; elide: Text.ElideRight; text: root.dev ? root.dev.name : Lang.t("Phone"); font.pixelSize: Theme.textTitle; font.weight: Font.Black }
+                Label { Layout.fillWidth: true; horizontalAlignment: Text.AlignLeft; elide: Text.ElideRight; text: root.status; font.pixelSize: Theme.textLabelS; color: Theme.inkMuted }
             }
         }
         Rectangle {

@@ -9,7 +9,7 @@
 answer="${XDG_RUNTIME_DIR:-/tmp}/voidline-share-$$"
 rm -f "$answer"
 
-if ! qs -c voidline ipc call shell sharePick "$answer" "${XDPH_WINDOW_SHARING_LIST:--}" >/dev/null 2>&1; then
+if ! qs -p "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/voidline" ipc call shell sharePick "$answer" "${XDPH_WINDOW_SHARING_LIST:--}" >/dev/null 2>&1; then
     # The shell is not running: the portal's own picker still works.
     command -v hyprland-share-picker >/dev/null && exec hyprland-share-picker
     exit 1
@@ -20,5 +20,5 @@ i=0
 while [ ! -f "$answer" ] && [ "$i" -lt 1200 ]; do sleep 0.1; i=$((i + 1)); done
 if [ -s "$answer" ]; then cat "$answer"; rm -f "$answer"; exit 0; fi
 rm -f "$answer"
-qs -c voidline ipc call shell shareChoose "" >/dev/null 2>&1
+qs -p "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/voidline" ipc call shell shareChoose "" >/dev/null 2>&1
 exit 1

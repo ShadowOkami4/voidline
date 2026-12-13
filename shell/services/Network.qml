@@ -2,6 +2,7 @@ pragma Singleton
 
 import Quickshell
 import Quickshell.Io
+import Quickshell.Networking
 import QtQuick
 import qs.core
 
@@ -15,10 +16,11 @@ Singleton {
     property string type: ""        // "wifi" | "ethernet" | ""
     property string name: ""
     property bool wifiEnabled: false
+    readonly property bool hasWifi: Networking.devices.values.some(d => d.type === DeviceType.Wifi)
     readonly property bool connected: type.length > 0
     readonly property string icon: !available ? "language"
         : (type === "ethernet" ? "lan" : (type === "wifi" ? "wifi" : (wifiEnabled ? "wifi_find" : "wifi_off")))
-    readonly property string label: !available ? Lang.t("Network") : (connected ? name : (wifiEnabled ? Lang.t("Not connected") : Lang.t("Wi-Fi off")))
+    readonly property string label: !available ? Lang.t("Network") : (connected ? name : (wifiEnabled || !hasWifi ? Lang.t("Not connected") : Lang.t("Wi-Fi off")))
 
     function setWifi(on) {
         if (!available) return

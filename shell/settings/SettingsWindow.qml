@@ -1,5 +1,6 @@
 import Quickshell
 import QtQuick
+import QtQuick.Controls as QQC
 import QtQuick.Layouts
 import qs.core
 import qs.compositor
@@ -103,11 +104,19 @@ FloatingWindow {
 
             // Categories, grouped into sections
             Flickable {
+                id: categoriesView
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 contentHeight: list.implicitHeight
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
+                SettingsWheel { view: categoriesView }
+                QQC.ScrollBar.vertical: QQC.ScrollBar {
+                    policy: size < 1 ? QQC.ScrollBar.AlwaysOn : QQC.ScrollBar.AlwaysOff
+                    interactive: true
+                    width: 10
+                    z: 5
+                }
 
                 Column {
                     id: list
@@ -231,6 +240,13 @@ FloatingWindow {
                 anchors.fill: parent
                 contentHeight: detail.implicitHeight + 56
                 boundsBehavior: Flickable.StopAtBounds
+                SettingsWheel { view: flick }
+                QQC.ScrollBar.vertical: QQC.ScrollBar {
+                    policy: size < 1 ? QQC.ScrollBar.AlwaysOn : QQC.ScrollBar.AlwaysOff
+                    interactive: true
+                    width: 10
+                    z: 5
+                }
 
                 ColumnLayout {
                     id: detail

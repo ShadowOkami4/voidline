@@ -24,7 +24,16 @@ Row {
     readonly property bool tinted: Widgets.barLook === "tinted"
 
     spacing: Widgets.barGap
-    visible: kinds.length > 0
+    visible: kinds.length > 0 || Config.bellZone === zone
+    IconBtn {
+        visible: Config.bellZone === root.zone
+        anchors.verticalCenter: parent.verticalCenter
+        icon: Notifs.list.length ? "notifications_active" : "notifications"
+        size: root.chipHeight
+        selected: Notifs.list.length > 0
+        label: Lang.t("Notifications")
+        onClicked: Shell.toggle("quick", root.screen)
+    }
 
     // Small text as the status icons have it.
     component Small: Label {

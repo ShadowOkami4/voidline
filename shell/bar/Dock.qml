@@ -51,7 +51,7 @@ PanelWindow {
         width: row.implicitWidth + 20
         height: Style.dockHeight
         radius: Theme.cornerXL
-        color: Theme.alpha(Theme.surfaceContainer, 0.82)
+        color: Theme.alpha(Theme.surfaceContainer, Math.max(0, Math.min(100, Config.dockOpacity)) / 100)
         border.width: 1
         border.color: Theme.alpha(Theme.outlineVariant, 0.6)
         Behavior on width { Spring {} }
@@ -84,7 +84,7 @@ PanelWindow {
             }
 
             Rectangle {
-                visible: Compositor.windows.length > 0
+            visible: Compositor.taskWindows.length > 0
                 anchors.verticalCenter: parent.verticalCenter
                 width: 1
                 height: 32

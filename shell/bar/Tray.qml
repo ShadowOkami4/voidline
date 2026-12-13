@@ -29,7 +29,8 @@ Row {
             onWheel: wheel => modelData.scroll(wheel.angleDelta.y, false)
 
             onClicked: mouse => {
-                if (mouse.button === Qt.RightButton || modelData.onlyMenu) {
+                const menuFirst = Config.trayMenuFirst && modelData.hasMenu
+                if (mouse.button === (menuFirst ? Qt.LeftButton : Qt.RightButton) || modelData.onlyMenu) {
                     if (modelData.hasMenu) Shell.openTray(modelData, root.window.screen, item.mapToItem(null, item.width / 2, 0).x)
                 } else if (mouse.button === Qt.MiddleButton) {
                     modelData.secondaryActivate()

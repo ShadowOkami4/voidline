@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Voidline installer. Run as your normal user (never with sudo):
 #
-#   ./install.sh                 install the shell and hook it into your compositor(s)
+#   ./install.sh --setup         guided desktop setup
+#   ./install.sh --dry-run both  read-only plan for both sessions
 #   ./install.sh --install-deps  also install missing packages with pacman (asks for sudo)
 #   ./install.sh --sddm          install the Voidline login screen theme (asks for sudo)
-#   ./install.sh --plymouth      install the Voidline boot splash (asks for sudo)
+#   ./install.sh --plymouth      stage the splash theme, no boot activation
 #   ./install.sh --uninstall     remove Voidline and the lines it added
 #
 # It never replaces your compositor config. It copies one Voidline file next to
@@ -22,6 +23,29 @@ die()  { printf '\033[1;31mxx\033[0m %s\n' "$*" >&2; exit 1; }
 
 [[ $EUID -ne 0 ]] || die "Run this as your normal user, not with sudo."
 
+hypr_main=$config/hypr/hyprland.lua
+hypr_line='require("voidline")'
+niri_main=$config/niri/config.kdl
+niri_line='include "voidline.kdl"'
+
+state=${XDG_STATE_HOME:-$HOME/.local/state}/voidline/installer
+case ${1:-} in
+    --setup|--dry-run|--rollback|--help)
+        # shellcheck source=installer/desktop.sh
+        source "$here/installer/desktop.sh"
+        exit 0 ;;
+    --refresh|--uninstall)
+        if [[ -f $state/session || ( $1 == --uninstall && -d $state/history ) ]]; then
+            # shellcheck source=installer/desktop.sh
+            source "$here/installer/desktop.sh"
+            exit 0
+        fi ;;
+    '') if [[ -t 0 && ! -e $shell_dir ]]; then exec bash "$here/install.sh" --setup; fi
+        if [[ -f $state/session ]]; then exec bash "$here/install.sh" --refresh; fi ;;
+    --sddm|--plymouth|--install-deps) ;;
+    *) die "Unknown option. See --help." ;;
+esac
+
 required=(quickshell ttf-material-symbols-variable)
 recommended=(ghostty cups avahi inter-font papirus-icon-theme brightnessctl networkmanager bluez upower pipewire wireplumber
     libnotify grim slurp wl-clipboard cliphist wf-recorder swappy gammastep pacman-contrib wtype
@@ -29,11 +53,6 @@ recommended=(ghostty cups avahi inter-font papirus-icon-theme brightnessctl netw
 # Screen sharing and file dialogs for apps need the portal of the compositor in use.
 command -v Hyprland >/dev/null && recommended+=(xdg-desktop-portal-hyprland hyprsunset)
 command -v niri >/dev/null && recommended+=(xdg-desktop-portal-gnome)
-
-hypr_main=$config/hypr/hyprland.lua
-hypr_line='require("voidline")'
-niri_main=$config/niri/config.kdl
-niri_line='include "voidline.kdl"'
 
 missing() { local out=(); for p in "$@"; do pacman -Qq "$p" &>/dev/null || out+=("$p"); done; echo "${out[*]}"; }
 
@@ -75,7 +94,7 @@ if [[ ${1:-} == --uninstall ]]; then
     fi
     # The portal choice and dark luminous dialogs, only if Voidline wrote them.
     portals=$config/xdg-desktop-portal/hyprland-portals.conf
-    if head -n1 "$portals" 2>/dev/null | grep -q '^# Added by Voidline'; then
+    if [[ $(head -n1 "$portals" 2>/dev/null) == "# Added by Voidline"* ]]; then
         rm -f "$portals"
         systemctl --user try-restart xdg-desktop-portal.service >/dev/null 2>&1 || true
         say "Removed $portals"
@@ -86,16 +105,13 @@ if [[ ${1:-} == --uninstall ]]; then
         rm -f "$luminous"
         systemctl --user try-restart xdg-desktop-portal-luminous.service >/dev/null 2>&1 || true
     fi
-    for other in dunst mako swaync; do
-        [[ $(systemctl --user is-enabled "$other.service" 2>/dev/null) == masked ]] && systemctl --user unmask "$other.service" >/dev/null 2>&1 || true
-    done
     data=${XDG_DATA_HOME:-$HOME/.local/share}
     rm -f "$HOME/.local/bin/voidline-portal" "$data/xdg-desktop-portal/portals/voidline.portal" "$data/dbus-1/services/org.freedesktop.impl.portal.desktop.voidline.service"
     # The Files (Nautilus) right-click entries.
     rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/nautilus-python/extensions/voidline.py"
     for f in "$here"/assets/nautilus/scripts/*; do rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/nautilus/scripts/$(basename "$f")"; done
     [[ -f /etc/sddm.conf.d/voidline.conf ]] && warn "The login screen theme stays; remove it with: sudo rm -r /etc/sddm.conf.d/voidline.conf /usr/share/sddm/themes/voidline"
-    [[ -d /usr/share/plymouth/themes/voidline ]] && warn "The boot splash stays; pick another with: sudo plymouth-set-default-theme -R bgrt; sudo rm -r /etc/systemd/system/plymouth-quit.service.d/voidline.conf /usr/local/bin/voidline-splash-wait"
+    [[ -d /usr/share/plymouth/themes/voidline ]] && warn "Plymouth assets retained. Review docs/desktop.md before changing boot settings."
     say "Voidline removed. Your settings in $config/voidline and the wallpapers in ${XDG_DATA_HOME:-$HOME/.local/share}/voidline were kept."
     exit 0
 fi
@@ -103,30 +119,28 @@ fi
 if [[ ${1:-} == --plymouth ]]; then
     command -v plymouth-set-default-theme >/dev/null || die "Plymouth is not installed (sudo pacman -S plymouth)."
     say "Installing the boot splash (needs sudo)"
-    sudo rm -rf /usr/share/plymouth/themes/voidline
-    sudo cp -r "$here/plymouth/voidline" /usr/share/plymouth/themes/voidline
+    if [[ -e /usr/share/plymouth/themes/voidline ]]; then sudo mv /usr/share/plymouth/themes/voidline "/usr/share/plymouth/themes/voidline.bak-$stamp"; fi
+    sudo cp -R "$here/plymouth/voidline" /usr/share/plymouth/themes/voidline
     sudo rm -f /usr/share/plymouth/themes/voidline/*.py
-    # On a fast boot the splash would only flash: keep it at least 2 s.
-    sudo install -Dm755 "$here/plymouth/splash-wait" /usr/local/bin/voidline-splash-wait
-    sudo mkdir -p /etc/systemd/system/plymouth-quit.service.d
-    printf '[Service]\nExecStartPre=-/usr/local/bin/voidline-splash-wait 2\n' | sudo tee /etc/systemd/system/plymouth-quit.service.d/voidline.conf >/dev/null
-    sudo systemctl daemon-reload
-    # -R rebuilds the initramfs so the splash is there at the next boot.
-    sudo plymouth-set-default-theme -R voidline
-    if [[ -f /etc/mkinitcpio.conf ]] && ! cat /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d/*.conf 2>/dev/null | grep -Eq '^HOOKS=.*plymouth'; then
-        warn "Add 'plymouth' to HOOKS in /etc/mkinitcpio.conf (after udev or systemd), then run: sudo mkinitcpio -P"
-    fi
-    grep -qw splash /proc/cmdline || warn "Add 'quiet splash' to your kernel command line, or the splash stays hidden."
-    say "Done. You see it at the next boot."
+    # No extra delay or service override.
+    warn "Theme files staged only. Boot and initramfs changes need manual review. See docs/desktop.md."
+    say "Plymouth assets installed. Activation not verified."
     exit 0
 fi
 
 if [[ ${1:-} == --sddm ]]; then
     command -v sddm >/dev/null || die "SDDM is not installed."
     say "Installing the login screen theme (needs sudo)"
+    if diff -qr "$here/sddm/voidline" /usr/share/sddm/themes/voidline >/dev/null 2>&1 &&
+        printf '[Theme]\nCurrent=voidline\n' | cmp -s - /etc/sddm.conf.d/voidline.conf; then
+        say "Login theme already installed."
+        exit 0
+    fi
+    [[ ! -L /etc/sddm.conf.d/voidline.conf && ! -L /usr/share/sddm/themes/voidline ]] || die "Review existing SDDM symlinks."
     sudo mkdir -p /usr/share/sddm/themes /etc/sddm.conf.d
-    sudo rm -rf /usr/share/sddm/themes/voidline
-    sudo cp -r "$here/sddm/voidline" /usr/share/sddm/themes/voidline
+    if [[ -e /usr/share/sddm/themes/voidline ]]; then sudo mv /usr/share/sddm/themes/voidline "/usr/share/sddm/themes/voidline.bak-$stamp"; fi
+    if [[ -e /etc/sddm.conf.d/voidline.conf ]]; then sudo cp -a /etc/sddm.conf.d/voidline.conf "/etc/sddm.conf.d/voidline.conf.bak-$stamp"; fi
+    sudo cp -R "$here/sddm/voidline" /usr/share/sddm/themes/voidline
     # It draws its own background; no wallpaper is copied in.
     printf '[Theme]\nCurrent=voidline\n' | sudo tee /etc/sddm.conf.d/voidline.conf >/dev/null
     say "Done. You see it at the next login. Remove /etc/sddm.conf.d/voidline.conf to go back."
@@ -142,7 +156,7 @@ if [[ ${1:-} == --install-deps ]]; then
     if [[ -n "$need$want" ]]; then
         say "Installing: $need $want"
         # shellcheck disable=SC2086
-        sudo pacman -S --needed $need $want
+        sudo pacman -Syu --needed $need $want
     fi
 elif [[ -n $need ]]; then
     die "Missing required packages: $need  (re-run with --install-deps)"
@@ -151,14 +165,18 @@ elif [[ -n $want ]]; then
 fi
 
 # --- shell --------------------------------------------------------------------
+# Pause the file watcher only for the replacement. Older builds have no
+# watcher enabled and do not implement this IPC method.
+if [[ -n ${WAYLAND_DISPLAY:-} ]] && qs -p "$shell_dir" ipc call shell pauseReload >/dev/null 2>&1; then
+    trap 'qs -p "$shell_dir" ipc call shell resumeReload >/dev/null 2>&1 || true' EXIT
+fi
 if [[ -e $shell_dir ]]; then
     mv "$shell_dir" "$shell_dir.bak-$stamp"
     say "Existing shell moved to $shell_dir.bak-$stamp"
-    # Every update leaves one; the two newest are enough to go back.
-    for old in $(ls -d "$shell_dir".bak-* 2>/dev/null | sort | head -n -2); do rm -rf "$old"; done
+    # Retain backups until the user explicitly removes them.
 fi
 mkdir -p "$(dirname "$shell_dir")"
-cp -r "$here/shell" "$shell_dir"
+cp -R "$here/shell" "$shell_dir"
 # Settings > About updates Voidline from this folder when it is a git checkout.
 printf '%s\n' "$here" > "$shell_dir/source.txt"
 # Installed as a pacman package: build.txt names the package version, so
@@ -176,7 +194,7 @@ for shape in 16x9 16x10; do
 done
 # Live wallpapers (QML packages); yours in the same folder are left alone.
 mkdir -p "$papers/live"
-cp -r "$here"/assets/wallpapers/live/. "$papers/live/"
+cp -R "$here"/assets/wallpapers/live/. "$papers/live/"
 say "Wallpapers copied to $papers"
 
 # --- mouse pointer ------------------------------------------------------------
@@ -184,13 +202,13 @@ say "Wallpapers copied to $papers"
 pointer=${XDG_DATA_HOME:-$HOME/.local/share}/icons/Voidline
 rm -rf "$pointer"
 mkdir -p "$pointer"
-cp -r "$here"/assets/cursors/Voidline/. "$pointer/"
+cp -R "$here"/assets/cursors/Voidline/. "$pointer/"
 while read -r real aliases; do
     [[ -z $real || $real == \#* ]] && continue
     for a in $aliases; do ln -sf "$real" "$pointer/cursors/$a"; done
 done < "$here/assets/cursors/aliases.txt"
 # Icons live in the same theme folder, so "Voidline" is one theme for both.
-cp -r "$here"/assets/icons/Voidline/. "$pointer/"
+cp -R "$here"/assets/icons/Voidline/. "$pointer/"
 while read -r dir real aliases; do
     [[ -z $dir ]] && continue
     for a in $aliases; do ln -sf "$real" "$pointer/$dir/$a"; done
@@ -221,12 +239,12 @@ fi
 # --- launcher entry for Settings ------------------------------------------------
 apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
 mkdir -p "$apps"
-cat > "$apps/voidline-settings.desktop" <<'EOF'
+cat > "$apps/voidline-settings.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=Voidline Settings
 Comment=Appearance, style and wallpaper of the Voidline shell
-Exec=qs -c voidline ipc call shell settings
+Exec=qs -p "$shell_dir" ipc call shell settings
 Icon=voidline-settings
 Categories=Settings;
 EOF
@@ -265,14 +283,6 @@ if command -v Hyprland >/dev/null || command -v hyprland >/dev/null; then
         # Filled in by the shell from Voidline Settings.
         [[ -f $config/hypr/voidline-settings.lua ]] || echo "-- Generated by Voidline Settings." > "$config/hypr/voidline-settings.lua"
         hook "$hypr_main" "$hypr_line"
-        # Voidline shows the notifications. Another notification daemon that
-        # D-Bus can start on demand would take over when something notifies
-        # while the shell is still loading, so those are blocked for you.
-        for other in dunst mako swaync; do
-            if [[ -f /usr/lib/systemd/user/$other.service ]] && [[ $(systemctl --user is-enabled "$other.service" 2>/dev/null) != masked ]]; then
-                systemctl --user mask "$other.service" >/dev/null 2>&1 && say "$other is blocked so it cannot take Voidline's notifications"
-            fi
-        done
         # Screen sharing asks through Voidline's own dialog. The portal reads
         # this from xdph.conf; a picker you set there yourself is left alone.
         chmod +x "$shell_dir/share-picker.sh"
@@ -289,7 +299,7 @@ if command -v Hyprland >/dev/null || command -v hyprland >/dev/null; then
         # then on to luminous. A file Voidline wrote earlier is brought up to
         # date; one you wrote yourself is left alone.
         portals=$config/xdg-desktop-portal/hyprland-portals.conf
-        if [[ -f /usr/share/xdg-desktop-portal/portals/luminous.portal ]] && { [[ ! -f $portals ]] || head -n1 "$portals" | grep -q '^# Added by Voidline'; }; then
+        if [[ -f /usr/share/xdg-desktop-portal/portals/luminous.portal ]] && { [[ ! -f $portals ]] || [[ $(head -n1 "$portals") == "# Added by Voidline"* ]]; }; then
             impl=luminous; [[ -n $portal_bin ]] && impl=voidline
             mkdir -p "$(dirname "$portals")"
             printf '# Added by Voidline: remote control (RustDesk, KDE Connect) through %s.\n[preferred]\ndefault=hyprland;gtk\norg.freedesktop.impl.portal.ScreenCast=%s\norg.freedesktop.impl.portal.RemoteDesktop=%s\norg.freedesktop.impl.portal.Clipboard=%s\n' \
@@ -344,7 +354,7 @@ fi
 
 # A running shell picks up the new files with a restart (it no longer
 # reloads by itself while files are being replaced).
-if [[ -n ${WAYLAND_DISPLAY:-} ]] && pgrep -f "qs -c voidline" >/dev/null 2>&1; then
+if [[ -n ${WAYLAND_DISPLAY:-} ]] && qs -p "$shell_dir" ipc show >/dev/null 2>&1; then
     setsid sh "$shell_dir/start.sh" >/dev/null 2>&1 < /dev/null &
     say "Restarted the running shell"
 fi

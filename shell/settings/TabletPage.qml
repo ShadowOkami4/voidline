@@ -113,7 +113,11 @@ ColumnLayout {
                 width: 280
                 value: Config.tabletScreen
                 options: [{ value: "", label: Lang.t("All screens") }].concat(Quickshell.screens.map(s => ({ value: s.name, label: page.screenLabel(s) })))
-                onPicked: v => Config.tabletScreen = v
+                onPicked: v => {
+                    const output = Compositor.outputs.find(o => o.name === v)
+                    Config.tabletIdentity = output?.identity || ""
+                    Config.tabletScreen = v
+                }
             }
         }
         SegItem {
@@ -155,7 +159,9 @@ ColumnLayout {
                 hue: tab.index + 4
                 lobes: 4
                 title: Lang.t("Mode")
-                description: tab.mode === "artist" ? Lang.t("Pen with pressure and tilt, for drawing apps.")
+                description: tab.mode === "artist" && tab.modelData.mode && !Tablet.isArtist(tab.modelData) && !Tablet.busy
+                    ? Lang.t("The driver reports a different mode. Check the daemon and reload the tablet profile.")
+                    : tab.mode === "artist" ? Lang.t("Pen with pressure and tilt, for drawing apps.")
                     : (tab.mode === "relative" ? Lang.t("Moves the pointer like a touchpad, no pressure.")
                     : Lang.t("The pen works like a mouse: no pressure. Some games want this."))
                 Choice {
@@ -165,7 +171,7 @@ ColumnLayout {
                         { value: "artist", label: Lang.t("Drawing") },
                         { value: "absolute", label: Lang.t("Mouse") },
                         { value: "relative", label: Lang.t("Touchpad") }
-                    ].filter(o => o.value !== "relative" || Tablet.relativeMode.length > 0)
+                    ].filter(o => (o.value === "relative" ? Tablet.relativeMode : o.value === "artist" ? Tablet.artistMode : Tablet.absoluteMode).length > 0)
                     onPicked: v => Tablet.setMode(tab.name, v)
                 }
             }

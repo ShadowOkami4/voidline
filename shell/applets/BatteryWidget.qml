@@ -12,10 +12,10 @@ Item {
     // Its accent colour (option "accent"): the theme's or one of its own.
     readonly property var pal: Widgets.palette(options.accent)
     property var options: ({})
-    readonly property string look: ["bar", "big"].includes(options.style) ? options.style : "ring"
+    readonly property string look: ["bar", "big", "segments"].includes(options.style) ? options.style : "ring"
 
     implicitWidth: 280
-    implicitHeight: look === "ring" ? row.implicitHeight : (look === "bar" ? barLook.implicitHeight : bigLook.implicitHeight)
+    implicitHeight: look === "segments" ? segments.implicitHeight : look === "ring" ? row.implicitHeight : (look === "bar" ? barLook.implicitHeight : bigLook.implicitHeight)
     readonly property color tone: Battery.percent <= 15 && !Battery.charging ? Theme.error : (Battery.charging ? Theme.tertiary : root.pal.accent)
     readonly property string status: !Battery.available ? Lang.t("Runs on mains power")
         : Battery.charging ? (Battery.percent >= 100 ? Lang.t("Full") : (seconds > 0 ? Lang.t("Full in %1", span(seconds)) : Lang.t("charging")))
@@ -51,6 +51,7 @@ Item {
                 font.weight: Font.Black
             }
             Label {
+                horizontalAlignment: Text.AlignLeft
                 Layout.fillWidth: true
                 elide: Text.ElideRight
                 font.pixelSize: Theme.textLabel
@@ -58,6 +59,53 @@ Item {
                 text: !Battery.available ? Lang.t("Runs on mains power")
                     : Battery.charging ? (Battery.percent >= 100 ? Lang.t("Full") : (root.seconds > 0 ? Lang.t("Full in %1", root.span(root.seconds)) : Lang.t("charging")))
                     : (root.seconds > 0 ? Lang.t("%1 left", root.span(root.seconds)) : Lang.t("On battery"))
+            }
+        }
+    }
+
+    ColumnLayout {
+        id: segments
+        visible: root.look === "segments"
+        width: parent.width
+        spacing: 10
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            MIcon { icon: Battery.available ? Battery.icon : "power"; size: 26; color: root.tone }
+            Label {
+                visible: Battery.available
+                text: Battery.percent + "%"
+                font.weight: Font.Black
+                font.pixelSize: Theme.textHeadline
+            }
+            Label {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignRight
+                text: root.status
+                color: Theme.inkMuted
+                font.pixelSize: Theme.textLabel
+            }
+        }
+        RowLayout {
+            visible: Battery.available
+            Layout.fillWidth: true
+            spacing: 4
+            Repeater {
+                model: segments.visible ? 20 : 0
+                Rectangle {
+                    required property int index
+                    Layout.fillWidth: true
+                    implicitHeight: 30
+                    radius: width / 2
+                    color: Theme.alpha(root.tone, 0.18)
+                    Rectangle {
+                        anchors.bottom: parent.bottom
+                        width: parent.width
+                        height: parent.height * Math.max(0, Math.min(1, Battery.percent / 5 - index))
+                        radius: parent.radius
+                        color: root.tone
+                    }
+                }
             }
         }
     }
@@ -104,6 +152,7 @@ Item {
             Rectangle { implicitWidth: 6; implicitHeight: 20; radius: 3; color: Theme.alpha(Theme.ink, 0.35) }
         }
         Label {
+            horizontalAlignment: Text.AlignLeft
             Layout.fillWidth: true
             elide: Text.ElideRight
             text: root.status
@@ -119,6 +168,8 @@ Item {
         width: parent.width
         spacing: -4
         RowLayout {
+            LayoutMirroring.enabled: false
+            LayoutMirroring.childrenInherit: true
             spacing: 6
             Label {
                 text: Battery.available ? Battery.percent : "–"
@@ -137,6 +188,7 @@ Item {
             }
         }
         Label {
+            horizontalAlignment: Text.AlignLeft
             Layout.fillWidth: true
             elide: Text.ElideRight
             text: root.status

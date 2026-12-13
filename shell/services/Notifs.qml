@@ -13,6 +13,31 @@ Singleton {
     readonly property var list: server.trackedNotifications.values.slice().reverse()
     // Ids currently shown as popups.
     property var popupIds: []
+    property var expiryTimers: ({})
+    function cancelExpiry(id) {
+        const timer = expiryTimers[id]
+        if (!timer) return
+        delete expiryTimers[id]
+        timer.stop()
+        timer.destroy()
+    }
+    // Let tracking settle after a replacement before pruning the old IDs.
+    onListChanged: Qt.callLater(pruneClosed)
+    function pruneClosed() {
+        const ids = new Set(list.map(n => n.id))
+        let changed = false
+        for (const key of Object.keys(liveKeys)) {
+            if (ids.has(Number(key))) continue
+            delete liveKeys[key]
+            changed = true
+        }
+        if (changed) liveKeysChanged()
+        for (const key of Object.keys(expiryTimers))
+            if (!ids.has(Number(key))) cancelExpiry(key)
+        popupIds = popupIds.filter(id => ids.has(id))
+        held = held.filter(id => ids.has(id))
+        expiredWhileHeld = expiredWhileHeld.filter(id => ids.has(id))
+    }
     readonly property var popups: list.filter(n => popupIds.includes(n.id)).slice(0, Math.max(1, Config.notifMaxPopups))
 
     // Do not disturb with an end time switches itself off.
@@ -55,6 +80,7 @@ Singleton {
     }
     property var expiredWhileHeld: []
     function dismissPopup(id) {
+        cancelExpiry(id)
         if (held.includes(id)) { if (!expiredWhileHeld.includes(id)) expiredWhileHeld = expiredWhileHeld.concat([id]); return }
         popupIds = popupIds.filter(i => i !== id)
     }
@@ -171,21 +197,24 @@ Singleton {
             const again = n.lastGeneration === true
             root.remember(n, again)
             if (again) return
+            root.cancelExpiry(n.id)
+            root.popupIds = root.popupIds.filter(id => id !== n.id)
+            root.expiredWhileHeld = root.expiredWhileHeld.filter(id => id !== n.id)
             if (Config.doNotDisturb || Config.gameMode) return
             if (Config.notifMuted.includes(n.appName || "")) return
             root.popupIds = root.popupIds.concat([n.id])
             if (Config.notifKeepUrgent && n.urgency === NotificationUrgency.Critical) return
             const timeout = n.expireTimeout > 0 ? n.expireTimeout : Math.max(1, Config.notifTimeout) * 1000
-            expire.createObject(root, { nid: n.id, interval: timeout })
+            root.expiryTimers[n.id] = expire.createObject(root, { nid: n.id, interval: timeout })
         }
     }
 
     Component {
         id: expire
         Timer {
-            property int nid
+            property double nid
             running: true
-            onTriggered: { root.dismissPopup(nid); destroy() }
+            onTriggered: root.dismissPopup(nid)
         }
     }
 }

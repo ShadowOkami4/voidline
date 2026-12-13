@@ -585,6 +585,22 @@ ColumnLayout {
                     description: Lang.t("The window under the pointer gets keyboard focus.")
                     Toggle { checked: page.d.focusFollowsMouse; onToggled: v => page.d.focusFollowsMouse = v }
                 }
+                SegItem {
+                    visible: page.niri && page.d.focusFollowsMouse
+                    title: Lang.t("Limit scrolling on focus")
+                    description: Lang.t("Limit how far Niri may scroll to focus a window. Turn off to use your configuration.")
+                    icon: "swap_horiz"
+                    Toggle { checked: Config.niri.focusScroll >= 0; onToggled: v => Config.niri.focusScroll = v ? 33 : -1 }
+                }
+                SliderItem {
+                    visible: page.niri && page.d.focusFollowsMouse && Config.niri.focusScroll >= 0
+                    title: Lang.t("Maximum scroll distance")
+                    description: Lang.t("At 0% only fully visible windows receive focus.")
+                    icon: "straighten"
+                    suffix: "%"
+                    value: Math.max(0, Math.min(100, Config.niri.focusScroll))
+                    onChanged: v => Config.niri.focusScroll = v
+                }
             }
 
             }

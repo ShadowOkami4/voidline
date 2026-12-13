@@ -13,6 +13,7 @@ QtObject {
 
     readonly property var windows: Hyprland.toplevels.values.map(t => ({
         id: t.address,
+        mapped: mapping[String(t.address).replace(/^0x/, "")] ?? t.lastIpcObject?.mapped,
         appId: (t.wayland && t.wayland.appId) || (t.lastIpcObject && t.lastIpcObject.class) || "",
         title: t.title || "",
         // Hyprland keeps the last window "activated" on an empty workspace.
@@ -39,6 +40,12 @@ QtObject {
     function sel(id) { return "address:0x" + String(id).replace(/^0x/, "") }
     function dsp(lua) { Hyprland.dispatch(lua) }
 
+    function unusedWorkspace() {
+        // An existing workspace may be empty but visible on another output.
+        const existing = new Set(Hyprland.workspaces.values.map(w => w.id))
+        return workspaces.find(w => !w.active && !w.occupied && !existing.has(w.id))
+            ?? { id: workspaces.length + 1 }
+    }
     function focusWorkspace(ws) { dsp(`hl.dsp.focus({ workspace = ${ws.id} })`) }
     function focusWindow(id) { dsp(`hl.dsp.focus({ window = "${sel(id)}" })`) }
     function closeWindow(id) { dsp(`hl.dsp.window.close({ window = "${sel(id)}" })`) }
@@ -107,11 +114,38 @@ QtObject {
     }
 
     property bool sharing: false
+    // The toplevel can outlive an XWayland unmap. Use explicit mapped flags
+    // from the full snapshot, never infer visibility from title or size.
+    property var mapping: ({})
+    property Process taskSnapshot: Process {
+        command: ["hyprctl", "-j", "clients", "-a"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const flags = {}
+                    for (const c of JSON.parse(text))
+                        if (typeof c.mapped === "boolean") flags[String(c.address).replace(/^0x/, "")] = c.mapped
+                    root.mapping = flags
+                } catch (e) { root.mapping = ({}) }
+            }
+        }
+    }
+    // Reconcile XWayland helpers after a burst of map/unmap events.
+    property Timer syncTasks: Timer {
+        interval: 150
+        running: true
+        onTriggered: {
+            if (root.taskSnapshot.running) { restart(); return }
+            Hyprland.refreshToplevels()
+            root.taskSnapshot.running = true
+        }
+    }
     property Timer refreshLater: Timer { interval: 900; onTriggered: root.refreshOutputs() }
     // A screen was plugged in or pulled out.
     property Connections plug: Connections {
         target: Hyprland
         function onRawEvent(event) {
+            if (event.name === "openwindow" || event.name === "closewindow") root.syncTasks.restart()
             if (event.name.startsWith("monitoradded") || event.name.startsWith("monitorremoved")) { root.refreshLater.restart(); root.lookLater.restart() }
             else if (/^(moveworkspace|createworkspace|destroyworkspace|configreloaded)/.test(event.name)) root.lookLater.restart()
             // "screencast>>1,0": an app started (1) or stopped (0) capturing.
