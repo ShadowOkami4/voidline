@@ -18,10 +18,15 @@ echo "Kernel $(uname -r)"
 for unit in bluetooth NetworkManager; do state is-active "$unit"; state is-enabled "$unit"; done
 for unit in pipewire wireplumber pipewire-pulse opentabletdriver; do state --user is-active "$unit"; done
 count 'Kernel controllers' '/hci[0-9]+$' find /sys/class/bluetooth -maxdepth 1
-count 'BlueZ controllers' '^Controller ' bluetoothctl list
+btctl=bluetoothctl
+if ! command -v bluetoothctl >/dev/null && [[ -x $HOME/.local/lib/voidline/bluetoothctl ]]; then
+    echo 'Bluetooth pairing agent: user-local fallback (install bluez-utils for system updates)'
+    btctl="$HOME/.local/lib/voidline/bluetoothctl"
+fi
+count 'BlueZ controllers' '^Controller ' "$btctl" list
 count 'BlueZ D-Bus service' '^org.bluez ' busctl --system --no-pager list
-count 'Paired devices' '^Device ' bluetoothctl devices Paired
-count 'Connected devices' '^Device ' bluetoothctl devices Connected
+count 'Paired devices' 'Device [[:xdigit:]]{2}:' "$btctl" devices Paired
+count 'Connected devices' 'Device [[:xdigit:]]{2}:' "$btctl" devices Connected
 count 'Kernel radio/firmware warnings' 'Bluetooth|[Ff]irmware|btusb' journalctl -k -b -p warning --no-pager -q
 rfkill -n -o TYPE,SOFT,HARD 2>/dev/null | awk '$1=="bluetooth" || $1=="wlan" {print "rfkill",$1,$2,$3}'
 count 'ALSA cards' '^ *[0-9]+ ' cat /proc/asound/cards

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<!-- Showcase outro, 8 s at 1920x1200. window.seek(t) shows moment t; ?t=3 opens at 3 s.
+     The right half stays calm, so YouTube's end screen cards can sit there. -->
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="shapes.css">
+<link rel="stylesheet" href="scene.css">
+<style>
+  :root { --w: 1920px; --h: 1200px; --spring: cubic-bezier(.34, 1.56, .64, 1); --out: cubic-bezier(.2, .8, .2, 1); }
+  body::before { content: ""; position: absolute; inset: 0; z-index: 9; background: #000; pointer-events: none; animation: unblack .6s ease-out both; }
+  body::after { content: ""; position: absolute; inset: 0; z-index: 9; background: #000; pointer-events: none; opacity: 0; animation: black .6s 7.4s ease-in both; }
+  @keyframes unblack { to { opacity: 0; } }
+  @keyframes black { to { opacity: 1; } }
+  .field { animation: drift 8s linear both; }
+  .field i { animation: pop .7s calc(var(--d) * 1s) var(--spring) both; }
+  .ghost { left: 120px; bottom: -64px; font-size: 330px; }
+
+  .shot { position: absolute; right: -90px; top: 190px; width: 1060px; rotate: -4deg; animation: shot 1.2s .2s var(--out) both; }
+  .shot img { position: relative; width: 100%; filter: drop-shadow(0 50px 70px rgb(0 0 0 / .6)); }
+  .shot .eclipse { left: 50%; top: -17%; width: 40%; translate: -50% 0; rotate: 12deg; animation: spin 40s linear both; }
+  .shot .eclipse-glow { left: 50%; top: -21%; width: 48%; translate: -50% 0; }
+
+  .info { position: absolute; left: 140px; top: 50%; translate: 0 -50%; width: 860px; }
+  .info::before { content: ""; position: absolute; inset: -160px -200px; z-index: -1; background: radial-gradient(closest-side, rgb(8 7 12 / .92) 40%, transparent); }
+  .info > * { animation: up .7s calc(.35s + var(--i) * .14s) var(--out) both; }
+  .lockup { display: flex; align-items: center; gap: 26px; }
+  .lockup svg { width: 150px; height: 150px; overflow: visible; }
+  .word { font-size: 150px; }
+  .lead { margin: 34px 0 44px; font-size: 46px; font-weight: 500; color: var(--soft); line-height: 1.25; }
+  .lead strong { color: var(--ink); font-weight: 700; }
+  .row { display: flex; align-items: center; gap: 22px; margin-top: 18px; font-size: 38px; font-weight: 600; }
+  .row i { flex: none; width: 54px; height: 54px; background: var(--c); clip-path: var(--shape); }
+  .row code { font: 500 34px "Cascadia Code", "Consolas", monospace; padding: 10px 22px; border-radius: 18px; background: rgb(255 255 255 / .06); border: 1px solid rgb(255 255 255 / .1); color: #e6ddff; }
+
+  @keyframes drift { to { translate: -50px 0; } }
+  @keyframes pop { from { scale: 0; rotate: var(--r); opacity: 0; } }
+  @keyframes shot { from { translate: 160px 0; rotate: 2deg; opacity: 0; } }
+  @keyframes spin { to { rotate: calc(12deg + 1turn); } }
+  @keyframes up { from { translate: 0 36px; opacity: 0; } }
+</style>
+</head>
+<body>
+  <div class="bg"></div>
+  <div class="grid"></div>
+  <div class="field" id="field"></div>
+  <div class="ghost">VOIDLINE</div>
+
+  <div class="shot">
+    <div class="eclipse-glow"></div>
+    <div class="eclipse"></div>
+    <img src="laptop.webp" alt="">
+  </div>
+
+  <div class="info">
+    <div class="lockup" style="--i:0"><div id="logo"></div><div class="word">Voidline</div></div>
+    <p class="lead" style="--i:1"><strong>Free and open source.</strong><br>Try 0.4.0 on Hyprland or Niri.</p>
+    <div class="row" style="--i:2"><i style="--c:var(--lilac);--shape:var(--shape-cookie9)"></i>github.com/ShadowOkami4/voidline</div>
+    <div class="row" style="--i:3"><i style="--c:var(--teal);--shape:var(--shape-clover)"></i><code>./install.sh --install-deps</code></div>
+    <div class="row" style="--i:4"><i style="--c:var(--pink);--shape:var(--shape-sunny)"></i>shadowokami.com/Voidline</div>
+  </div>
+<script src="scene.js"></script>
+<script>
+  Scene.field(document.getElementById("field"), { w: 1920, h: 1200, pitch: 80, seed: 5, from: [1, .5], density: .7 });
+  Scene.ready(Scene.inlineLogo(document.getElementById("logo")));
+</script>
+</body>
+</html>

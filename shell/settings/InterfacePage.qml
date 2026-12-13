@@ -8,6 +8,12 @@ ColumnLayout {
     id: page
     spacing: 24
 
+    readonly property var zones: [
+        {value: "", label: Lang.t("Style default")}, {value: "left", label: Lang.t("Left")},
+        {value: "center", label: Lang.t("Centre")}, {value: "right", label: Lang.t("Right")},
+        {value: "off", label: Lang.t("Off")}
+    ]
+
     // ---- Preview: the bar at the chosen size, font and options ----------------------
     // Sizes are worked out from the choice, so the preview changes before the
     // shell restarts with it.
@@ -277,6 +283,93 @@ ColumnLayout {
             onChanged: v => Config.dockOpacity = v
         }
         SegItem {
+            icon: "schedule"
+            title: Lang.t("Clock position")
+            Dropdown {
+                width: 180
+                value: Config.clockZone
+                options: page.zones
+                onPicked: v => Config.clockZone = v
+            }
+        }
+        SegItem {
+            icon: "workspaces"
+            title: Lang.t("Workspace position")
+            Dropdown {
+                width: 180
+                value: Config.workspaceZone
+                options: page.zones
+                onPicked: v => Config.workspaceZone = v
+            }
+        }
+        SegItem {
+            icon: "calendar_today"
+            title: Lang.t("Clock layout")
+            Dropdown {
+                width: 180
+                value: Config.barClockLayout
+                options: [{value: "", label: Lang.t("Style default")}, {value: "split", label: Lang.t("Split")},
+                    {value: "stacked", label: Lang.t("Stacked")}, {value: "inline", label: Lang.t("Inline")}]
+                onPicked: v => Config.barClockLayout = v
+            }
+        }
+        SegItem {
+            icon: "swap_horiz"
+            title: Lang.t("Clock before workspaces")
+            description: Lang.t("Applies when both share a position.")
+            Toggle { checked: Config.clockFirst; onToggled: v => Config.clockFirst = v }
+        }
+        SegItem {
+            icon: "tag"
+            title: Lang.t("Number unnamed active workspaces")
+            Toggle { checked: Config.workspaceNumbers; onToggled: v => Config.workspaceNumbers = v }
+        }
+        SliderItem {
+            icon: "space_bar"
+            title: Lang.t("Clock and workspace spacing")
+            from: 0
+            to: 32
+            suffix: " px"
+            value: Config.barPairGap
+            onChanged: v => Config.barPairGap = v
+        }
+        SliderItem {
+            icon: "space_bar"
+            title: Lang.t("Workspace dot spacing")
+            from: 12
+            to: 28
+            suffix: " px"
+            value: Config.workspaceStep
+            onChanged: v => Config.workspaceStep = v
+        }
+        SegItem {
+            icon: "blur_on"
+            title: Lang.t("Blur behind the bar")
+            description: Lang.t("Requires compositor blur support and a translucent background.")
+            Toggle { checked: Config.barBlur; onToggled: v => Config.barBlur = v }
+        }
+        SegItem {
+            visible: Style.dock
+            icon: "blur_on"
+            title: Lang.t("Blur behind the dock")
+            description: Lang.t("Requires compositor blur support and a translucent background.")
+            Toggle { checked: Config.dockBlur; onToggled: v => Config.dockBlur = v }
+        }
+        SegItem {
+            icon: "restart_alt"
+            title: Lang.t("Reset bar layout and dock appearance")
+            IconBtn {
+                icon: "restart_alt"
+                label: Lang.t("Reset")
+                onClicked: {
+                    Config.clockZone = ""; Config.workspaceZone = ""; Config.barClockLayout = ""
+                    Config.clockFirst = true; Config.barPairGap = 12; Config.workspaceStep = 14
+                    Config.workspaceNumbers = false; Config.barBlur = true
+                    Config.dockBlur = false; Config.dockOpacity = 82
+                }
+            }
+        }
+        SegItem {
             icon: "cancel_presentation"
             hue: 1
             lobes: 0
@@ -285,7 +378,7 @@ ColumnLayout {
             Toggle { checked: Config.windowButtons; onToggled: v => Config.windowButtons = v }
         }
         SegItem {
-            visible: Config.windowButtons && !Style.windows
+            visible: Config.windowButtons && Compositor.supported
             icon: "palette"
             title: Lang.t("Window button colours")
             Row {

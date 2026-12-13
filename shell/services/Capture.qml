@@ -40,7 +40,9 @@ if [ "$2" = edit ] && command -v swappy >/dev/null; then
 fi
 command -v wl-copy >/dev/null && wl-copy --type image/png < "$file"
 identity=$(stat -c '%d:%i:%z' -- "$file") || exit 1
-answer=$(timeout 2m notify-send -a Voidline -i "$file" --action="delete=$3" "$4" "$file")
+# The popup can expire while its action remains in Notification Center.
+# notify-send --action waits until the action is invoked or dismissed.
+answer=$(notify-send -a Voidline -i "$file" --action="delete=$3" "$4" "$file")
 if [ "$answer" = delete ]; then
     if [ ! -L "$file" ] && [ "$(stat -c '%d:%i:%z' -- "$file" 2>/dev/null)" = "$identity" ] && rm -- "$file"; then
         notify-send -a Voidline "$5"
@@ -68,20 +70,30 @@ fi
     // Click any pixel: its colour is copied as #RRGGBB.
     function pickColour() {
         Shell.close()
-        Quickshell.execDetached(["sh", "-c", `sleep 0.3
-if command -v hyprpicker >/dev/null; then
-    # One capture before its own lens appears. Cancel never changes the clipboard.
-    hex=$(hyprpicker --no-fancy --format=hex --scale=6) || exit 0
-    printf '%s' "$hex" | grep -Eq '^#[[:xdigit:]]{6}$' || exit 0
-    printf '%s' "$hex" | wl-copy || exit 1
-    notify-send -a Voidline -i voidline-colorize "Colour copied" "$hex"
-    exit 0
-fi
-p=$(slurp -p 2>/dev/null) || exit 0
-hex=$(grim -g "$p" -t ppm - | tail -c 3 | od -An -tx1 | tr -d ' \\n' | tr a-f A-F)
-[ -n "$hex" ] || exit 1
-command -v wl-copy >/dev/null && printf '#%s' "$hex" | wl-copy
-notify-send -a Voidline -i voidline-colorize "Colour copied" "#$hex"`])
+        if (!picker.running) picker.running = true
+    }
+    Process {
+        id: picker
+        command: ["sh", "-c", `
+sleep 0.35
+command -v wl-copy >/dev/null || exit 1
+hex=$(python3 "$1")
+case $? in
+    0) [ -n "$hex" ] || exit 0 ;;
+    2|127)
+        # A minimal installation can still pick one pixel.
+        p=$(slurp -p 2>/dev/null) || exit 0
+        hex=$(grim -g "$p" -s 1 -t ppm - | tail -c 3 | od -An -tx1 | tr -d ' \n' | tr a-f A-F)
+        hex="#$hex"
+        printf '%s' "$hex" | grep -Eq '^#[[:xdigit:]]{6}$' || exit 1
+        printf '%s' "$hex" | wl-copy || exit 1 ;;
+    *) exit 1 ;;
+esac
+notify-send -a Voidline -i voidline-colorize "$2" "$hex"`, "sh",
+            Quickshell.shellDir + "/colour-picker.py", Lang.t("Colour copied")]
+        onExited: code => {
+            if (code !== 0) Quickshell.execDetached(["notify-send", "-a", "Voidline", Lang.t("Could not pick a colour. Check grim and wl-clipboard.")])
+        }
     }
 
     function toggleRecording() {

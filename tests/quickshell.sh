@@ -35,13 +35,17 @@ ShellRoot {
     property string result: "ok"
     Component.onCompleted: {
         for (const f of ["Entry", "settings/WmPage", "settings/SettingsWindow", "settings/ColoursPage",
-            "settings/InterfacePage", "settings/NetworkPage", "settings/BluetoothPage", "settings/SoundPage", "settings/TabletPage",
-            "settings/AboutPage", "compositor/HyprlandBackend", "compositor/NiriBackend", "bar/Tray", "panels/Switcher"]) {
+            "settings/AppsLookPage", "settings/DateTimePage", "settings/InterfacePage", "settings/NetworkPage", "settings/BluetoothPage", "settings/SoundPage", "settings/TabletPage",
+            "settings/AboutPage", "compositor/HyprlandBackend", "compositor/NiriBackend", "bar/Bar", "bar/Tray", "panels/AuthDialog", "panels/WorkspaceMenu", "panels/Switcher"]) {
             const c = Qt.createComponent(Qt.resolvedUrl(f+".qml"))
             if (c.status !== Component.Ready) result += f + " " + c.errorString()
         }
     }
-    IpcHandler { target: "test"; function ping(): string { return result } }
+    IpcHandler {
+        target: "test"
+        function ping(): string { return result }
+        function scale(): string { return Quickshell.env("VOIDLINE_UI_SCALE") || "" }
+    }
 }
 QML
 for f in "$root" "$dir"; do
@@ -54,5 +58,15 @@ for f in "$root" "$dir"; do
     if [[ ! -s $tmp/result ]]; then tail -20 "$f/qs.log"; exit 1; fi
 done
 grep -qx ok "$tmp/result"
+# Start the real wrapper over a running instance, as a scale change does.
+mkdir -p "$XDG_CONFIG_HOME/voidline"
+printf '{\n    "uiScale": 1.25\n}\n' > "$XDG_CONFIG_HOME/voidline/config.json"
+sh "$dir/start.sh" >"$tmp/start.log" 2>&1 &
+for _ in {1..70}; do
+    if qs -p "$dir" ipc call test scale 2>/dev/null | grep -qx 1.25; then break; fi
+    sleep .1
+done
+qs -p "$dir" ipc call test scale | grep -qx 1.25 || { tail "$tmp/start.log"; exit 1; }
+qs -p "$dir" ipc call test ping | grep -qx ok
 qs -p "$dir" kill
 qs -p "$root" ipc call test ping | grep -x other

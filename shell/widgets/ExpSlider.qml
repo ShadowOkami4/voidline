@@ -59,6 +59,7 @@ Item {
     }
 
     Rectangle {
+        id: inactive
         x: root.pos + root.handleW + root.gap
         width: Math.max(0, parent.width - x)
         height: parent.height
@@ -71,12 +72,15 @@ Item {
     // Place the icon entirely on one side of the handle, even at zero.
     MIcon {
         visible: root.icon.length > 0
-        readonly property bool onFill: active.width >= 40
-        x: onFill ? 12 : root.pos + root.handleW + root.gap + 8
+        readonly property bool onFill: active.width >= 40 || active.width > inactive.width
+        readonly property Item track: onFill ? active : inactive
+        width: size
+        height: size
+        x: track.x + Math.min(onFill ? 12 : 8, Math.max(0, (track.width - width) / 2))
         anchors.verticalCenter: parent.verticalCenter
         icon: root.icon
-        size: 20
-        color: onFill ? Theme.inkOnPrimary : Theme.inkOnSecondaryContainer
+        size: Math.max(1, Math.min(20, Math.floor(track.width), root.height))
+        color: Theme.symbolInk(track.color)
     }
 
     Rectangle {

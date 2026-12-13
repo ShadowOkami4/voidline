@@ -225,7 +225,7 @@ ColumnLayout {
             lobes: 9
             title: Lang.t("Workspaces on the taskbar")
             description: Lang.t("The dots for your workspaces next to the buttons.")
-            Toggle { checked: Config.winWorkspaces; label: Lang.t("Workspaces on the taskbar"); onToggled: v => Config.winWorkspaces = v }
+            Toggle { checked: Style.workspaceZone !== "off"; label: Lang.t("Workspaces on the taskbar"); onToggled: v => { Config.workspaceZone = ""; Config.winWorkspaces = v } }
         }
     }
 

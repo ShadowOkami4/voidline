@@ -13,33 +13,132 @@ import qs.core
 Singleton {
     id: root
 
-    readonly property var adapter: Bluetooth.defaultAdapter
+    readonly property var adapters: Bluetooth.adapters.values
+    property string selected: ""
+    readonly property var adapter: adapters.find(a => a.adapterId === selected)
+        || Bluetooth.defaultAdapter || adapters[0] || null
     readonly property bool available: !!adapter
     readonly property bool on: !!adapter && adapter.enabled
     // True from the click until the adapter reports back.
     property bool switching: false
     property string issue: ""
+    property string agentIssue: ""
+    property bool agentReady: false
+    property string scanIssue: ""
+    readonly property string message: issue || (on ? agentIssue || scanIssue : "")
+    Component.onCompleted: if (!adapter) diagnose()
     function diagnose() { if (!diagnosis.running) { diagnosis.device = adapter; diagnosis.running = true } }
     Process {
         id: diagnosis
         property var device: null
         command: ["sh", "-c", `
-if rfkill -n -o TYPE,HARD 2>/dev/null | grep -Eq '^bluetooth +blocked'; then echo blocked
-elif ! systemctl is-active --quiet bluetooth.service; then echo service
-elif ! ls -d /sys/class/bluetooth/hci* >/dev/null 2>&1; then echo missing
-else echo power; fi`]
+if ! ls -d /sys/class/bluetooth/hci* >/dev/null 2>&1; then echo missing
+elif ! systemctl is-active --quiet bluetooth.service || ! busctl --system --no-pager list | grep -q '^org[.]bluez '; then echo service
+elif rfkill -n -o DEVICE,TYPE,HARD | awk -v id="$1" '$2=="bluetooth" && (id=="" || $1==id) && $3=="blocked" {found=1} END {exit !found}'; then echo blocked
+else echo power; fi`, "sh", device?.adapterId || ""]
         stdout: StdioCollector {
             onStreamFinished: {
-                if (diagnosis.device !== root.adapter) return
+                if (diagnosis.device !== root.adapter) { if (!root.adapter) Qt.callLater(root.diagnose); return }
                 if (root.on) { root.issue = ""; return }
                 root.issue = text.trim() === "blocked" ? Lang.t("Bluetooth is hardware blocked. Check the radio switch.")
-                    : text.trim() === "service" ? Lang.t("BlueZ is inactive. Check bluetooth.service.")
+                    : text.trim() === "service" ? Lang.t("BlueZ unavailable. Start bluetooth.service and check D-Bus.")
                     : text.trim() === "missing" ? Lang.t("No controller detected. Check the adapter and firmware.")
                     : Lang.t("Bluetooth did not respond. Check rfkill and BlueZ.")
             }
         }
     }
-    onAdapterChanged: { powerOn.stop(); switching = false; issue = ""; if (!adapter) diagnose() }
+    onAdapterChanged: {
+        powerOn.stop()
+        powerOffCheck.stop()
+        switching = false
+        clearOperation()
+        issue = ""
+        if (!adapter) diagnose()
+        Qt.callLater(syncScan)
+    }
+    Timer { interval: 8000; repeat: true; running: !root.adapter; onTriggered: root.diagnose() }
+
+    property bool menuOpen: false
+    property bool pageOpen: false
+    readonly property bool wantsScan: on && (menuOpen || pageOpen)
+    property var scanningAdapter: null
+    onWantsScanChanged: Qt.callLater(syncScan)
+    function syncScan() {
+        if (scanningAdapter && (scanningAdapter !== adapter || !wantsScan)) {
+            if (scanningAdapter.enabled) scanningAdapter.discovering = false
+            scanningAdapter = null
+        }
+        scanIssue = ""
+        scanCheck.stop()
+        if (!wantsScan || !adapter) return
+        scanningAdapter = adapter
+        adapter.discovering = true
+        scanCheck.restart()
+    }
+    Timer {
+        id: scanCheck
+        interval: 5000
+        onTriggered: if (root.wantsScan && !root.adapter?.discovering)
+            root.scanIssue = Lang.t("Scan failed. Reopen Bluetooth settings to retry.")
+    }
+
+    property var pendingDevice: null
+    property string operation: ""
+    function clearOperation() {
+        deadline.stop()
+        pairSettled.stop()
+        pendingDevice = null
+        operation = ""
+    }
+    function perform(d, action) {
+        if (!on || !d) return
+        if (pendingDevice) { issue = Lang.t("Wait for the current Bluetooth operation to finish."); return }
+        if (action === "pair" && !agentReady) {
+            if (!agentIssue) agentIssue = Lang.t("Waiting for the pairing agent. Try again shortly.")
+            if (!agent.running) again.restart()
+            return
+        }
+        issue = ""
+        operation = action
+        pendingDevice = d
+        deadline.restart()
+        if (action === "pair") d.pair()
+        else if (action === "connect") d.connect()
+        else d.disconnect()
+    }
+    readonly property bool succeeded: !!pendingDevice && (operation === "pair"
+        ? pendingDevice.paired || pendingDevice.bonded
+        : operation === "connect" ? pendingDevice.connected : !pendingDevice.connected)
+    onSucceededChanged: if (succeeded) Qt.callLater(checkResult)
+    function checkResult() { if (succeeded) { issue = ""; clearOperation() } }
+    Connections {
+        target: root.pendingDevice
+        ignoreUnknownSignals: true
+        function onPairingChanged() {
+            if (root.operation === "pair" && !root.pendingDevice?.pairing) pairSettled.restart()
+        }
+    }
+    Timer {
+        id: pairSettled
+        interval: 1200
+        onTriggered: if (root.operation === "pair" && !root.succeeded && !root.pendingDevice?.pairing) {
+            root.issue = Lang.t("Pairing failed. Put the device in pairing mode and retry.")
+            root.clearOperation()
+        }
+    }
+    Timer {
+        id: deadline
+        interval: root.operation === "pair" ? 45000 : 15000
+        onTriggered: {
+            if (!root.succeeded) {
+                if (root.operation === "pair" && root.pendingDevice?.pairing) root.pendingDevice.cancelPair()
+                root.issue = root.operation === "pair" ? Lang.t("Pairing failed. Put the device in pairing mode and retry.")
+                    : root.operation === "connect" ? Lang.t("Connection failed. Disconnect the device from other hosts and retry.")
+                    : Lang.t("Disconnect failed. Check the device and retry.")
+            }
+            root.clearOperation()
+        }
+    }
 
     readonly property var all: adapter ? adapter.devices.values : []
     readonly property var mine: all.filter(d => d.paired || d.bonded || d.connected)
@@ -51,11 +150,17 @@ else echo power; fi`]
     function setOn(v) {
         issue = ""
         if (!adapter) { diagnose(); return }
-        if (!v) { powerOn.stop(); switching = false; adapter.enabled = false; return }
+        if (!v) { powerOn.stop(); switching = false; adapter.enabled = false; powerOffCheck.restart(); return }
+        powerOffCheck.stop()
         switching = true
         Quickshell.execDetached(["rfkill", "unblock", "bluetooth"])
         powerOn.tries = 0
         powerOn.restart()
+    }
+    Timer {
+        id: powerOffCheck
+        interval: 4000
+        onTriggered: if (root.on) root.issue = Lang.t("Bluetooth did not turn off. Check BlueZ.")
     }
     // The unblock takes a moment to reach BlueZ; try a few times.
     Timer {
@@ -70,7 +175,10 @@ else echo power; fi`]
             else { root.switching = false; root.diagnose() }
         }
     }
-    onOnChanged: if (on) { powerOn.stop(); switching = false; issue = "" }
+    onOnChanged: {
+        if (on) { powerOn.stop(); switching = false; issue = "" }
+        else { clearOperation(); agentIssue = ""; ask = null }
+    }
 
     // ---- pairing questions ------------------------------------------------------------
     // Some devices want a number compared or a code typed before they pair.
@@ -113,6 +221,11 @@ else echo power; fi`]
     function hear(data) {
         // Drop colours and cursor movement; keep the tail, questions are short.
         heard = (heard + data).replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "").replace(/\r/g, "\n").slice(-600)
+        if (!agentReady && heard.includes("Default agent request successful")) {
+            agentReady = true
+            agentIssue = ""
+            agentCheck.stop()
+        }
         if (/Request canceled|Agent unregistered/.test(heard)) { ask = null; heard = ""; return }
         // bluetoothctl repeats the question when it echoes the answer.
         if (Date.now() - answered < 1500) { heard = ""; return }
@@ -127,17 +240,33 @@ else echo power; fi`]
         heard = ""
     }
 
+    Timer {
+        id: agentCheck
+        interval: 8000
+        onTriggered: if (root.on && !root.agentReady && agent.running) agent.running = false
+    }
     Process {
         id: agent
-        command: ["bluetoothctl", "--agent", "KeyboardDisplay"]
+        command: ["sh", "-c", `
+ctl=$(command -v bluetoothctl) || ctl="$HOME/.local/lib/voidline/bluetoothctl"
+[ -x "$ctl" ] || exit 127
+exec "$ctl" --agent KeyboardDisplay`]
         running: root.on
         stdinEnabled: true
-        onStarted: write("default-agent\n")
+        onStarted: { agentCheck.restart(); root.heard = ""; write("default-agent\n") }
         stdout: SplitParser { splitMarker: ""; onRead: data => root.hear(data) }
-        onExited: { root.ask = null; if (root.on) again.restart() }
+        onExited: code => {
+            agentCheck.stop()
+            root.agentReady = false
+            root.ask = null
+            if (!root.on) return
+            root.agentIssue = code === 127 ? Lang.t("Pairing needs bluetoothctl. Install bluez-utils.")
+                : Lang.t("Bluetooth pairing agent stopped. Retrying…")
+            again.restart()
+        }
     }
     // bluetoothctl ends when the Bluetooth service restarts; start it again.
-    Timer { id: again; interval: 5000; onTriggered: if (root.on) agent.running = true }
+    Timer { id: again; interval: 5000; onTriggered: if (root.on && !agent.running) agent.running = true }
 
     function glyph(d) {
         const i = d.icon || ""

@@ -14,11 +14,12 @@ Item {
     property string outputName: ""
     readonly property var list: Compositor.name === "niri" && Compositor.backend && outputName
         ? Compositor.backend.workspacesFor(outputName) : Compositor.workspaces
-    readonly property int current: Math.max(0, list.findIndex(w => w.active))
+    readonly property int current: list.findIndex(w => w.active)
     // A named workspace shows its name while it is the active one.
-    readonly property string name: list[current] ? Config.workspaceName(list[current].index) : ""
+    readonly property string name: list[current] ? (Config.workspaceName(list[current].index) || list[current].nativeName || (Config.workspaceNumbers ? String(list[current].index) : "")) : ""
     readonly property real pill: name.length > 0 ? caption.implicitWidth + 16 : 26
-    readonly property int step: 14
+    readonly property int step: Math.max(12, Math.min(28, Config.workspaceStep))
+    onStepChanged: place()
     implicitWidth: Math.max(0, list.length - 1) * step + pill + 16
     implicitHeight: 28
 
@@ -27,7 +28,7 @@ Item {
     property real head: 0
     property real tail: 26
     function place() {
-        const left = current * step
+        const left = Math.max(0, current) * step
         way = left >= head ? 1 : -1
         head = left
         tail = left + pill
@@ -47,7 +48,7 @@ Item {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.RightButton
-        onClicked: Shell.openWorkspace(root.list[root.current], root.QsWindow.window ? root.QsWindow.window.screen : null)
+        onClicked: if (root.current >= 0) Shell.openWorkspace(root.list[root.current], root.QsWindow.window ? root.QsWindow.window.screen : null)
         onWheel: wheel => {
             const next = root.list[root.current + (wheel.angleDelta.y < 0 ? 1 : -1)]
             if (next) Compositor.focusWorkspace(next)
@@ -62,10 +63,10 @@ Item {
             required property int index
             readonly property bool active: index === root.current
             Accessible.role: Accessible.PageTab
-            Accessible.name: Lang.t("Workspace %1", Config.workspaceName(modelData.index) || modelData.name || String(index + 1)) + (modelData.occupied ? "" : ", " + Lang.t("empty"))
+            Accessible.name: Lang.t("Workspace %1", Config.workspaceName(modelData.index) || modelData.nativeName || modelData.name || String(index + 1)) + (modelData.occupied ? "" : ", " + Lang.t("empty"))
             Accessible.selected: active
             Accessible.onPressAction: Compositor.focusWorkspace(modelData)
-            x: 8 + index * root.step + (index > root.current ? root.pill - 8 : 0)
+            x: 8 + index * root.step + (root.current >= 0 && index > root.current ? root.pill - 8 : 0)
             anchors.verticalCenter: parent.verticalCenter
             width: 8
             height: 8
@@ -102,6 +103,7 @@ Item {
 
     Rectangle {
         id: runner
+        visible: root.current >= 0
         x: 8 + Math.min(root.head, root.tail - 8)
         width: Math.max(8, root.tail - root.head)
         height: root.name.length > 0 ? 18 : 8

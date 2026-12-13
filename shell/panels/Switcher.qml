@@ -47,13 +47,12 @@ PanelSurface {
         return -1
     }
     function live(record) {
-        return record && Compositor.taskWindows.find(w => w.id === record.id)
+        return record && Compositor.task(record.id)
     }
     function send(record, ws) {
         const win = live(record)
         if (!win || !ws || win.workspace === ws.id) return
         Compositor.moveToWorkspace(win.id, ws)
-        list = list.map(w => w.id === win.id ? Object.assign({}, w, { workspace: ws.id, minimized: false }) : w)
     }
 
     // Frozen while open so the order does not jump around.
@@ -66,12 +65,10 @@ PanelSurface {
         return q.length === 0 ? list : list.filter(w => (w.title || "").toLowerCase().includes(q) || (w.appId || "").toLowerCase().includes(q))
     }
     onQueryChanged: index = 0
-    function closeAt(i) {
-        const win = live(shown[i])
+    function closeTask(record) {
+        const win = live(record)
         if (!win) return
         Compositor.closeWindow(win.id)
-        list = list.filter(w => w.id !== win.id)
-        index = Math.max(0, Math.min(index, shown.length - 1))
     }
     function appName(w) {
         const app = Apps.forAppId(w.appId)
@@ -80,7 +77,7 @@ PanelSurface {
     onOpenChanged: {
         if (!open) return
         const wins = Compositor.taskWindows
-        list = wins.filter(w => w.focused && !w.minimized).concat(wins.filter(w => !w.focused && !w.minimized), wins.filter(w => w.minimized))
+        list = Tasks.opening(wins)
         query = ""
         index = list.length > 1 ? 1 : 0
         naming = 0
@@ -88,25 +85,18 @@ PanelSurface {
         keys.forceActiveFocus()
     }
     // Keep the opening order but drop closed or unmapped windows.
-    onDraggingChanged: if (!dragging && open) Qt.callLater(taskUpdates.refresh)
     Connections {
-        id: taskUpdates
         target: Compositor
-        function onTaskWindowsChanged() { refresh() }
-        function refresh() {
+        function onTaskWindowsChanged() {
             if (!root.open) return
-            const wins = Compositor.taskWindows
-            const selected = root.shown[root.index]
+            const selected = root.shown[root.index]?.id
             const previous = root.index
-            // Rebuilding a Repeater cancels the active DragHandler. Defer
-            // metadata updates while every dragged-list ID is still live.
-            if (root.dragging) {
-                if (root.list.every(w => wins.some(v => v.id === w.id))) return
+            root.list = Tasks.reconcile(root.list, Compositor.taskWindows)
+            root.index = Tasks.selection(root.shown, selected, previous)
+            if (root.dragging && !root.shown.some(w => w.id === root.dragging.id)) {
+                root.dropOn = -1
                 root.dragging = null
             }
-            root.list = Tasks.reconcile(root.list, wins)
-            const next = root.shown.findIndex(w => w.id === selected?.id)
-            root.index = next >= 0 ? next : Math.max(0, Math.min(previous, root.shown.length - 1))
         }
     }
     // Pressing the shortcut again while open moves on.
@@ -116,8 +106,8 @@ PanelSurface {
     }
 
     function step(by) { if (shown.length > 0) index = (index + by + shown.length) % shown.length }
-    function pick() {
-        const win = live(shown[index])
+    function pick(record = shown[index]) {
+        const win = live(record)
         Shell.close()
         if (!win) return
         if (win.minimized) Compositor.restore(win.id)
@@ -138,7 +128,7 @@ PanelSurface {
             // A number sends the highlighted window to that workspace.
             else if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9 && root.spaces[event.key - Qt.Key_1])
                 root.send(root.shown[root.index], root.spaces[event.key - Qt.Key_1])
-            else if (event.key === Qt.Key_Delete) root.closeAt(root.index)
+            else if (event.key === Qt.Key_Delete) root.closeTask(root.shown[root.index])
             else if (event.key === Qt.Key_Backspace) root.query = root.query.slice(0, -1)
             // Letters search.
             else if (event.text.length === 1 && /[A-Za-zÀ-ÖØ-öø-ÿ ._-]/.test(event.text) && !(event.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)))
@@ -284,10 +274,12 @@ PanelSurface {
             spacing: 12
 
             Repeater {
-                model: root.shown
+                // Keep surviving delegates and their DragHandlers across metadata changes.
+                model: KeyedModel { keys: root.shown.map(w => String(w.id)) }
                 Pressable {
                     id: tile
-                    required property var modelData
+                    required property string key
+                    readonly property var modelData: root.shown.find(w => String(w.id) === key) ?? ({})
                     required property int index
                     readonly property bool current: root.index === index
                     width: root.tileW
@@ -301,8 +293,8 @@ PanelSurface {
                     Behavior on color { Tint {} }
                     Behavior on scale { Spring {} }
                     onHoveredChanged: if (hovered) root.index = index
-                    onClicked: { root.index = index; root.pick() }
-                    opacity: root.dragging === modelData ? 0.4 : 1
+                    onClicked: root.pick(tile.modelData)
+                    opacity: root.dragging && root.dragging.id === modelData.id ? 0.4 : 1
 
                     // Drag the window onto a workspace at the top to move it there.
                     DragHandler {
@@ -388,7 +380,7 @@ PanelSurface {
                         size: 30
                         color: Theme.alpha(Theme.surfaceContainerLow, 0.9)
                         label: Lang.t("Close %1", tile.modelData.title || tile.modelData.appId)
-                        onClicked: root.closeAt(tile.index)
+                        onClicked: root.closeTask(tile.modelData)
                     }
                     // App badge on the picture's edge, then the title and the app.
                     Item {

@@ -20,9 +20,9 @@ ColumnLayout {
     readonly property bool searching: btOn && !!adapter && adapter.discovering
 
     // Search for new devices only while this page is open.
-    Component.onCompleted: { if (btOn) adapter.discovering = true; else if (!adapter) Bt.diagnose() }
-    Component.onDestruction: if (adapter && adapter.discovering) adapter.discovering = false
-    onBtOnChanged: if (btOn) adapter.discovering = true
+    Component.onCompleted: { Bt.pageOpen = visible; if (!adapter) Bt.diagnose() }
+    onVisibleChanged: Bt.pageOpen = visible
+    Component.onDestruction: Bt.pageOpen = false
 
     // The device whose "Forget" was clicked once; a second click forgets it.
     property var forgetting: null
@@ -41,8 +41,8 @@ ColumnLayout {
         lobes: 8
         active: page.btOn
         busy: page.searching || Bt.switching
-        title: !page.adapter ? Lang.t("No Bluetooth adapter found") : "Bluetooth"
-        subtitle: Bt.issue || (!page.adapter ? Lang.t("No Bluetooth adapter found")
+        title: "Bluetooth"
+        subtitle: Bt.message || (!page.adapter ? Lang.t("No Bluetooth adapter found")
             : Bt.switching ? Lang.t("Switching on…")
             : !page.btOn ? Lang.t("Off. Switch it on to use headphones, mice, keyboards and controllers.")
             : Bt.connected.length === 1 ? Lang.t("On  ·  connected to %1", Bt.connected[0].name)
@@ -52,6 +52,20 @@ ColumnLayout {
             visible: !!page.adapter
             checked: page.btOn
             onToggled: v => Bt.setOn(v)
+        }
+    }
+
+    SegGroup {
+        visible: Bt.adapters.length > 1
+        SegItem {
+            icon: "bluetooth"
+            title: Lang.t("Bluetooth controller")
+            Dropdown {
+                width: 240
+                value: Bt.adapter?.adapterId || ""
+                options: Bt.adapters.map(a => ({value: a.adapterId, label: a.name + " · " + a.adapterId}))
+                onPicked: v => Bt.selected = v
+            }
         }
     }
 
@@ -195,7 +209,7 @@ ColumnLayout {
                                 opacity: enabledInput ? 1 : 0.6
                                 color: card.on ? Theme.alpha(Theme.inkOnSecondaryContainer, 0.12) : Theme.primary
                                 tint: card.on ? Theme.inkOnSecondaryContainer : Theme.inkOnPrimary
-                                onClicked: card.on ? card.modelData.disconnect() : card.modelData.connect()
+                                onClicked: Bt.perform(card.modelData, card.on ? "disconnect" : "connect")
                                 Label {
                                     anchors.centerIn: parent
                                     text: card.on ? Lang.t("Disconnect") : Lang.t("Connect")
@@ -273,14 +287,14 @@ ColumnLayout {
                 title: modelData.name
                 description: modelData.pairing ? Lang.t("Pairing… Confirm on the device if it asks.") : ""
                 clickable: !modelData.pairing
-                onClicked: modelData.pair()
+                onClicked: Bt.perform(modelData, "pair")
                 Pressable {
                     width: 96
                     height: 40
                     color: near.modelData.pairing ? Theme.surfaceContainerHighest : Theme.primary
                     tint: near.modelData.pairing ? Theme.ink : Theme.inkOnPrimary
                     enabledInput: !near.modelData.pairing
-                    onClicked: near.modelData.pair()
+                    onClicked: Bt.perform(near.modelData, "pair")
                     Label {
                         anchors.centerIn: parent
                         text: near.modelData.pairing ? "…" : Lang.t("Pair")

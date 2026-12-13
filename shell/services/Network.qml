@@ -16,14 +16,15 @@ Singleton {
     property string type: ""        // "wifi" | "ethernet" | ""
     property string name: ""
     property bool wifiEnabled: false
-    readonly property bool hasWifi: Networking.devices.values.some(d => d.type === DeviceType.Wifi)
+    readonly property bool hasWifi: available && Networking.devices.values.some(d => d.type === DeviceType.Wifi)
+    onHasWifiChanged: debounce.restart()
     readonly property bool connected: type.length > 0
     readonly property string icon: !available ? "language"
-        : (type === "ethernet" ? "lan" : (type === "wifi" ? "wifi" : (wifiEnabled ? "wifi_find" : "wifi_off")))
+        : (!hasWifi || type === "ethernet" ? "lan" : (type === "wifi" ? "wifi" : (wifiEnabled ? "wifi_find" : "wifi_off")))
     readonly property string label: !available ? Lang.t("Network") : (connected ? name : (wifiEnabled || !hasWifi ? Lang.t("Not connected") : Lang.t("Wi-Fi off")))
 
     function setWifi(on) {
-        if (!available) return
+        if (!hasWifi) return
         wifiEnabled = on
         Quickshell.execDetached(["nmcli", "radio", "wifi", on ? "on" : "off"])
     }
@@ -55,7 +56,10 @@ Singleton {
         id: monitor
         command: ["nmcli", "monitor"]
         stdout: SplitParser { onRead: debounce.restart() }
+        onExited: debounce.restart()
     }
 
+    // nmcli monitor exits with NetworkManager. Probe only while disconnected.
+    Timer { interval: 5000; repeat: true; running: !root.available; onTriggered: root.refresh() }
     Timer { id: debounce; interval: 400; onTriggered: root.refresh() }
 }

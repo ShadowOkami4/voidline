@@ -42,6 +42,7 @@ Scope {
         color: "transparent"
         WlrLayershell.namespace: "voidline-frame"
         mask: Region { item: strip }
+        BackgroundEffect.blurRegion: Region { x: strip.x; y: strip.y; width: Config.barBlur ? strip.width : 0; height: strip.height }
 
         Rectangle {
             id: strip

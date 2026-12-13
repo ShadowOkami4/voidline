@@ -377,13 +377,13 @@ Item {
         id: terminal
         Rectangle {
             id: term
-            readonly property color text: "#D9D4E6"
-            readonly property color dim: "#7D7690"
+            readonly property color text: root.clear ? Theme.ink : "#D9D4E6"
+            readonly property color dim: root.clear ? Theme.inkMuted : "#7D7690"
             readonly property color accent: root.pal.accent
             readonly property int cells: 30
             implicitHeight: lines.implicitHeight + 32
             radius: Theme.cornerM
-            color: root.clear ? Theme.alpha("#0C0B10", 0.35) : "#0C0B10"
+            color: root.clear ? "transparent" : "#0C0B10"
             border.width: 1
             border.color: Theme.alpha(root.pal.accent, 0.35)
 
