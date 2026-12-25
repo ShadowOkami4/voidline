@@ -1,0 +1,36 @@
+# The Voidline logo for the installer's screens. Made by assets/logo/make_logo.py
+# --terminal: change it there, not here. One character a pixel, two pixel rows to
+# a line of text. The lines starting with = give each character's colour: in 24
+# bits, in 256 colours and in the Linux console's eight.
+= 0 189;169;255 147 5
+= 1 177;153;255 141 5
+= 2 165;137;255 141 5
+= 3 153;121;255 105 5
+= 4 141;106;254 99 5
+= 5 126;94;241 99 5
+= 6 112;81;228 62 5
+= 7 98;69;215 62 5
+= o 230;221;255 189 7
+= m 94;211;220 80 6
+               11
+             11111
+        00111111222
+        01111112222223ooooo
+       1111112222223333ooooom
+      11111222222333333   mmm
+     1111122    3333334    mm
+     111222       33444   omo
+     12222         4444  ooo
+     22222   o     4444 ooo
+    o22223         445 ooo
+   oo22333      m    oooo
+  ooo23333         oooo
+ oo  333334      ooooo
+ooo  333444   oooooo 66
+oo   33444 ooooooo 6666
+ooo   ooooooooo  666666
+ ooooooooooo   66666677
+   ooooo   5556666667
+           56666667
+              6677
+

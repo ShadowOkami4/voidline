@@ -11,6 +11,7 @@ in front of and behind it, and a small four-lobed moon.
                                  voidline-logo-mono.svg (one colour, for small sizes)
 """
 import math
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).parent
@@ -124,7 +125,129 @@ tile = layer("tile", "Tile", f'    <rect x="0" y="0" width="1024" height="1024" 
 # On the tile the mark is a bit smaller so the orbit keeps clear of the edge.
 icon_mark = mark().replace('  <g id="orbit-back"', '  <g id="mark" inkscape:groupmode="layer" inkscape:label="Mark" transform="translate(512 512) scale(.86) translate(-512 -512)">\n  <g id="orbit-back"', 1) + "  </g>\n"
 
-if __name__ == "__main__":
+def terminal_art(cols=48, ss=6):
+    """The mark for the installer's terminal screens, worked out from the same shapes
+    (no picture needed): one character per pixel, two pixel rows to a line of text.
+    Each pixel takes the shape that covers most of it; the orbit and the cut it makes
+    are kept at least a pixel or two wide so they do not break up at this size."""
+    def rgb(h):
+        return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
+
+    def in_cookie(x, y, lobes, amp, r, cx=C, cy=C, rot=0):
+        dx, dy = x - cx, y - cy
+        rr = r * (1 + amp * math.cos(lobes * (math.atan2(dy, dx) - math.radians(rot)))) / (1 + amp)
+        return dx * dx + dy * dy <= rr * rr
+
+    ct, st = math.cos(math.radians(-TILT)), math.sin(math.radians(-TILT))
+    mx, my = on_orbit(6)
+    x0, x1, y0, y1 = 55, 1000, 170, 855
+    scale = (x1 - x0) / cols
+    ow = max(ORBIT_W, 1.7 * scale)
+    gw = max(GAP_W, ow + 1.6 * scale)
+
+    def shape(x, y):
+        dx, dy = x - C, y - C
+        lx, ly = dx * ct - dy * st, dx * st + dy * ct     # in the orbit's own frame
+        f = (lx / ORX) ** 2 + (ly / ORY) ** 2 - 1
+        d = abs(f) / math.hypot(2 * lx / ORX ** 2, 2 * ly / ORY ** 2)
+        if in_cookie(x, y, 4, .14, 48, mx, my, 20):
+            return "m"
+        if ly >= 0 and d <= ow / 2:
+            return "o"
+        if in_cookie(x, y, LOBES, AMP, PLANET_R) and not (ly >= 0 and d <= gw / 2):
+            return " " if in_cookie(x, y, LOBES, AMP + .01, CORE_R) else "p"
+        if d <= ow / 2 and dx * dx + dy * dy > HIDE_R ** 2:
+            return "o"
+        return " "
+
+    def shade(x, y):
+        """Where a point falls in the planet's gradient, 0 to 1."""
+        u, v = (x - C + PLANET_R) / (2 * PLANET_R), (y - C + PLANET_R) / (2 * PLANET_R)
+        return max(0, min(1, ((u - .2) * .6 + v) / 1.36))
+
+    rows = math.ceil((y1 - y0) / scale)
+    px = []
+    for j in range(rows):
+        line = ""
+        for i in range(cols):
+            seen, shades = {}, []
+            for sj in range(ss):
+                for si in range(ss):
+                    x, y = x0 + (i + (si + .5) / ss) * scale, y0 + (j + (sj + .5) / ss) * scale
+                    k = shape(x, y)
+                    seen[k] = seen.get(k, 0) + 1
+                    if k == "p":
+                        shades.append(shade(x, y))
+            part = lambda k: seen.get(k, 0) / ss ** 2
+            if part("m") >= .3:
+                line += "m"
+            elif part("o") >= .3:
+                line += "o"
+            elif part("p") >= .5:
+                line += str(min(7, int(sum(shades) / len(shades) * 8)))
+            else:
+                line += " "
+        px.append(list(line))
+    # Planet pixels left on their own where the orbit cuts past read as dirt.
+    for _ in range(2):
+        for j in range(rows):
+            for i in range(cols):
+                if px[j][i].isdigit():
+                    near = sum(1 for dj, di in ((-1, 0), (1, 0), (0, -1), (0, 1))
+                               if 0 <= j + dj < rows and 0 <= i + di < cols and px[j + dj][i + di].isdigit())
+                    if near < 2:
+                        px[j][i] = " "
+    # The two sparkles, drawn by hand: at this size a cross (or a dot) and a dot read best.
+    at = lambda x, y: (int((y - y0) / scale), int((x - x0) / scale))
+    j, i = at(C - 40, C - 40)
+    for dj, di in ((0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)) if cols >= 40 else ((0, 0),):
+        px[j + dj][i + di] = "o"
+    j, i = at(C + 52, C + 24)
+    px[j][i] = "m"
+    px = ["".join(r).rstrip() for r in px]
+    while not px[0]:
+        px.pop(0)
+    while not px[-1]:
+        px.pop()
+    if len(px) % 2:
+        px.append("")
+    left = min(len(r) - len(r.lstrip()) for r in px if r)
+    px = [r[left:] for r in px]
+
+    def lerp(a, b, t):
+        return tuple(round(a[n] + (b[n] - a[n]) * t) for n in range(3))
+
+    def xterm(c):
+        """The nearest of the 256 colours: the 6x6x6 cube or the grey ramp."""
+        lv = [0, 95, 135, 175, 215, 255]
+        q = [min(range(6), key=lambda n: abs(lv[n] - v)) for v in c]
+        cube = (16 + 36 * q[0] + 6 * q[1] + q[2], tuple(lv[n] for n in q))
+        g = min(23, max(0, round((sum(c) / 3 - 8) / 10)))
+        grey = (232 + g, (8 + 10 * g,) * 3)
+        dist = lambda o: sum((o[1][n] - c[n]) ** 2 for n in range(3))
+        return min(cube, grey, key=dist)[0]
+
+    light, accent, deep = rgb(PAL["light"]), rgb(PAL["accent"]), rgb(PAL["deep"])
+    colours = []
+    for k in range(8):
+        t = (k + .5) / 8
+        colours.append((str(k), lerp(light, accent, t / .55) if t < .55 else lerp(accent, deep, (t - .55) / .45), 5))
+    colours += [("o", rgb(PAL["orbit"]), 7), ("m", rgb(PAL["moon"]), 6)]
+    head = ["# The Voidline logo for the installer's screens. Made by assets/logo/make_logo.py",
+            "# --terminal: change it there, not here. One character a pixel, two pixel rows to",
+            "# a line of text. The lines starting with = give each character's colour: in 24",
+            "# bits, in 256 colours and in the Linux console's eight."]
+    head += [f"= {k} {';'.join(map(str, c))} {xterm(c)} {c8}" for k, c, c8 in colours]
+    return "\n".join(head + px) + "\n"
+
+
+if __name__ == "__main__" and sys.argv[1:] == ["--terminal"]:
+    # Only the installer's copy: python make_logo.py --terminal
+    # Two sizes: the small one for 80 columns and short screens.
+    (HERE.parent.parent / "installer" / "logo.txt").write_text(terminal_art(), encoding="utf-8")
+    (HERE.parent.parent / "installer" / "logo-small.txt").write_text(terminal_art(30), encoding="utf-8")
+    print("ok")
+elif __name__ == "__main__":
     (HERE / "voidline-logo.svg").write_text(svg(mark(), "Voidline logo"), encoding="utf-8")
     (HERE / "voidline-icon.svg").write_text(svg(tile + icon_mark, "Voidline app icon"), encoding="utf-8")
     (HERE / "voidline-logo-mono.svg").write_text(svg(mark(mono="#FFFFFF"), "Voidline logo, one colour"), encoding="utf-8")

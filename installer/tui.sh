@@ -20,15 +20,15 @@ tui_start() {
         rgb() { printf '\e[38;2;%s;%s;%sm' "$1" "$2" "$3"; }
         C_V=$(rgb 142 107 255) C_L=$(rgb 195 177 255) C_P=$(rgb 232 160 191) C_T=$(rgb 94 211 220)
         C_G=$(rgb 242 196 109) C_W=$(rgb 238 234 246) C_D=$(rgb 138 130 153) C_R=$(rgb 255 128 150)
-        C_SEL=$'\e[48;2;44;34;70m'
+        C_SEL=$'\e[48;2;44;34;70m' TUI_DEPTH=24
     elif [[ $TERM == linux ]]; then
         # The Linux console: eight colours.
         C_V=$'\e[35m' C_L=$'\e[1;35m' C_P=$'\e[1;35m' C_T=$'\e[36m' C_G=$'\e[33m' C_W=$'\e[1;37m' C_D=$'\e[37m' C_R=$'\e[1;31m'
-        C_SEL=$'\e[45m'
+        C_SEL=$'\e[45m' TUI_DEPTH=8
     else
         C_V=$'\e[38;5;141m' C_L=$'\e[38;5;183m' C_P=$'\e[38;5;218m' C_T=$'\e[38;5;116m'
         C_G=$'\e[38;5;222m' C_W=$'\e[38;5;255m' C_D=$'\e[38;5;246m' C_R=$'\e[38;5;210m'
-        C_SEL=$'\e[48;5;54m'
+        C_SEL=$'\e[48;5;54m' TUI_DEPTH=256
     fi
     C_B=$'\e[1m' C_N=$'\e[0m'
     # Widths and the spinner count characters, not bytes.
@@ -114,15 +114,53 @@ tui_key() {
 
 tui_quit() { tui_stop; printf 'Cancelled before any changes.\n'; exit 1; }
 
+# A logo file (installer/logo*.txt): a character a pixel, two pixel rows to a
+# line, drawn with half blocks in the top pixel's colour on the bottom one's.
+# Sets LOGO (the lines, with their colours) and LOGO_W (columns).
+tui_logo() { # file
+    local l k rgb c256 c8 px=() r i t b code last out
+    local -A fg=() bg=()
+    while IFS= read -r l; do
+        case $l in
+            '#'*) ;;
+            '= '*)
+                read -r _ k rgb c256 c8 <<< "$l"
+                case $TUI_DEPTH in
+                    24) fg[$k]="38;2;$rgb" bg[$k]="48;2;$rgb" ;;
+                    256) fg[$k]="38;5;$c256" bg[$k]="48;5;$c256" ;;
+                    *) fg[$k]="3$c8" bg[$k]="4$c8" ;;
+                esac ;;
+            *) px+=("$l") ;;
+        esac
+    done < "$1"
+    LOGO=() LOGO_W=0
+    for l in "${px[@]}"; do (( ${#l} <= LOGO_W )) || LOGO_W=${#l}; done
+    for (( r = 0; r < ${#px[@]}; r += 2 )); do
+        out= last=
+        for (( i = 0; i < LOGO_W; i++ )); do
+            t=${px[r]:i:1} b=${px[r+1]:i:1}
+            t=${t:- } b=${b:- }
+            if [[ $t == ' ' && $b == ' ' ]]; then code=0 l=' '
+            elif [[ $b == ' ' ]]; then code="0;${fg[$t]}" l='▀'
+            elif [[ $t == ' ' ]]; then code="0;${fg[$b]}" l='▄'
+            elif [[ ${fg[$t]} == "${fg[$b]}" ]]; then code="0;${fg[$t]}" l='█'
+            else code="0;${fg[$t]};${bg[$b]}" l='▀'
+            fi
+            [[ $code == "$last" ]] || out+=$'\e['"${code}m"
+            last=$code out+=$l
+        done
+        LOGO+=("$out"$'\e[0m')
+    done
+}
+
 # The first screen: the logo, what was found, Enter to begin.
 tui_welcome() { # fact lines...
-    local logo=() l i facts=("$@")
-    while IFS= read -r l; do [[ $l == \#* ]] || logo+=("$l"); done < "$here/installer/logo.txt"
+    local l i facts=("$@") wide big small bw sw
+    tui_logo "$here/installer/logo.txt"; big=("${LOGO[@]}") bw=$LOGO_W
+    tui_logo "$here/installer/logo-small.txt"; small=("${LOGO[@]}") sw=$LOGO_W
     while :; do
         tui_size
         FB=
-        local top=$(( (TUI_ROWS - ${#logo[@]} - 4) / 2 )); (( top > 0 )) || top=0
-        for (( i = 0; i < top; i++ )); do fb_blank; done
         local text=(
             ""
             "${C_W}${C_B}V O I D L I N E${C_N}"
@@ -134,18 +172,46 @@ tui_welcome() { # fact lines...
         )
         for l in "${facts[@]}"; do text+=("${C_D}$l${C_N}"); done
         text+=("" "${C_G}enter${C_N} ${C_D}begin${C_N}   ${C_G}q${C_N} ${C_D}quit${C_N}")
-        local colours=("$C_L" "$C_L" "$C_L" "$C_V" "$C_V" "$C_V" "$C_V" "$C_V" "$C_P" "$C_P" "$C_P" "$C_P" "$C_V" "$C_V")
-        if (( TUI_COLS >= 80 )); then
-            local n=$(( ${#logo[@]} > ${#text[@]} ? ${#logo[@]} : ${#text[@]} ))
+        # The text beside the big logo, or beside the small one; on a screen too
+        # narrow for that the small one above the text, or no logo at all.
+        local tw=0 plain
+        for l in "${text[@]}"; do
+            plain=$(sed 's/\x1b\[[0-9;]*m//g' <<< "$l")
+            (( ${#plain} <= tw )) || tw=${#plain}
+        done
+        local pad n art=() aw=0
+        if (( TUI_COLS >= bw + 6 + tw + 8 && TUI_ROWS >= ${#big[@]} + 4 )); then
+            wide=yes art=("${big[@]}") aw=$bw
+        elif (( TUI_COLS >= sw + 6 + tw + 4 && TUI_ROWS >= ${#small[@]} + 2 )); then
+            wide=yes art=("${small[@]}") aw=$sw
+        else
+            wide=no
+            (( TUI_COLS < sw || TUI_ROWS < ${#small[@]} + ${#text[@]} )) || art=("${small[@]}") aw=$sw
+        fi
+        if [[ $wide == yes ]]; then
+            pad=$(( (TUI_COLS - aw - 6 - tw) / 2 ))
+            n=$(( ${#art[@]} > ${#text[@]} ? ${#art[@]} : ${#text[@]} ))
+        else
+            pad=$(( (TUI_COLS - aw) / 2 ))
+            n=$(( ${#art[@]} + ${#text[@]} ))
+        fi
+        local top=$(( (TUI_ROWS - n) / 2 )) left blank
+        (( top > 0 )) || top=0
+        printf -v left '%*s' "$pad" ''
+        printf -v blank '%*s' "$aw" ''
+        for (( i = 0; i < top; i++ )); do fb_blank; done
+        if [[ $wide == yes ]]; then
+            # The text starts a little below the logo's top, so it sits in the middle.
+            local off=$(( (${#art[@]} - ${#text[@]}) / 2 ))
+            for (( i = 0; i < off; i++ )); do text=("" "${text[@]}"); done
             for (( i = 0; i < n; i++ )); do
-                local art=${logo[i]:-}
-                # 38 columns of art, then the text (printf would count bytes).
-                while (( ${#art} < 38 )); do art+=' '; done
-                FB+="${TUI_PAD}${colours[i]:-$C_V}${art}${C_N}    ${text[i]:-}"$'\e[K\n'
+                FB+="${left}${art[i]:-$blank}      ${text[i]:-}"$'\e[K\n'
             done
         else
-            for (( i = 0; i < ${#logo[@]}; i++ )); do fb_line "${colours[i]:-$C_V}${logo[i]}${C_N}"; done
-            for l in "${text[@]}"; do fb_line "$l"; done
+            local tleft
+            printf -v tleft '%*s' "$(( (TUI_COLS - tw) / 2 ))" ''
+            for l in "${art[@]}"; do FB+="${left}${l}"$'\e[K\n'; done
+            for l in "${text[@]}"; do FB+="${tleft}${l}"$'\e[K\n'; done
         fi
         fb_flush
         tui_key

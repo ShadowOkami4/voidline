@@ -3,7 +3,8 @@
 ## Unreleased
 
 - **Installer in its own screens**: `./install.sh` opens a terminal UI with
-  the Voidline logo: pick the desktop, turn parts on or off in groups, check
+  the Voidline logo in colour (drawn from the logo's own shapes, in a big
+  and a small size, also in the Linux console's eight colours): pick the desktop, turn parts on or off in groups, check
   the plan, then watch each step with its log. Without a terminal, or with
   `VOIDLINE_PLAIN=1`, it asks line by line as before.
 - **More to choose**: power profiles (tuned-ppd), firmware updates (fwupd),

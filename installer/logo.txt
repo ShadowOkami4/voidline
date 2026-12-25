@@ -1,15 +1,48 @@
-# The Voidline logo in half blocks (38 columns), made from assets/logo/voidline-logo-mono.png.
-            ▄▄   ▄▄███▄
-          ▄█████████████▄▄
-         ▄████████████████████████▄▄
-       ▄███████████▀██████████    ███▄
-     ▄████████▀      ▀▀███████    ▄█▀
-     ███████▀▀  ▄       ██████▄ ▄██▀
-      ██████▄  ▀█▀      ▀███▀▀▄██▀
-   ▄████████▀            ▀▀▄██▀
- ▄█▀▀███████▄▄         ▄▄█▀▀▄▄▀
-▄█▀  ▀████████    ▄▄██▀▀█▄████
-██     ▀▀▀▀▄▄▄▄██▀▀▀▄▄████████
- ▀▀██████▀▀▀▀▀▄▄▄████████████
-          ▀█████████████▀▀
-            ▀▀   ▀▀███▀
+# The Voidline logo for the installer's screens. Made by assets/logo/make_logo.py
+# --terminal: change it there, not here. One character a pixel, two pixel rows to
+# a line of text. The lines starting with = give each character's colour: in 24
+# bits, in 256 colours and in the Linux console's eight.
+= 0 189;169;255 147 5
+= 1 177;153;255 141 5
+= 2 165;137;255 141 5
+= 3 153;121;255 105 5
+= 4 141;106;254 99 5
+= 5 126;94;241 99 5
+= 6 112;81;228 62 5
+= 7 98;69;215 62 5
+= o 230;221;255 189 7
+= m 94;211;220 80 6
+                      11111
+              0000  11111111
+             0001111111111222
+            000111111111222222
+            0111111111122222222233 ooooo
+           111111111122222222223333oooooooo
+           1111111122222222223333333ooooooomm
+          11111111222222222333333333     mmmm
+        111111112222222 223333333334     mmmmm
+       11111112222       33333333344      mmmm
+      11111112222          333334444      mm
+      11111222222            34444444    ooo
+      1112222222             44444444   ooo
+      112222222     o        44444444  ooo
+       22222222    ooo       44444455 ooo
+      o22222223     o         44455 oooo
+     oo22222333               4455 oooo
+    ooo22223333         m     55 ooooo
+   ooo 22333333                ooooo
+  ooo 233333333              ooooo
+ ooo  3333333334           oooooo
+ooo   33333333444        oooooo  666
+oo    33333344444     ooooooo  66666
+oo     3334444444  ooooooo   6666666
+oo       44444  oooooooo   566666666
+ooo         ooooooooo   556666666666
+ ooooooooooooooooo   555566666666677
+  oooooooooooo    55555666666666677
+              5555555666666666677
+             55555556666666666
+             555556666666666
+                     6666677
+                      66777
+
