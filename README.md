@@ -83,6 +83,7 @@ in a minute (Settings > Widgets):
 <p align="center">
   <img src="docs/images/render-desk.webp" alt="A 3D desk with a monitor, a PC tower, a keyboard and a mouse; the monitor shows Voidline with widgets" width="100%">
 </p>
+<p align="center"><sub>Mouse model: <a href="https://sketchfab.com/3d-models/logitech-g502-x-lightspeed-cda7107cc1444b4788d747f0361f7d40">Logitech G502 X by EREMA_GEP</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, recoloured.</sub></p>
 
 | Dashboard | Minimal |
 | --- | --- |
