@@ -40,6 +40,11 @@ and designed in Material 3 Expressive.
   compositor events and [voidlined](docs/backend.md), a small Rust service
   that replaces a dozen helper programs with one socket (about 8 MB).
 
+> [!WARNING]
+> Voidline is tested extensively on **Hyprland**, where it is used every day.
+> **Niri** support is newer and much less tested: expect bugs there, and
+> please [report them](https://github.com/ShadowOkami4/voidline/issues/new/choose).
+
 0.4 is a full rewrite and replaces 0.3.0dev. The old shell stays available
 under the tag [`v0.3.0dev`](https://github.com/ShadowOkami4/voidline/tree/v0.3.0dev).
 
