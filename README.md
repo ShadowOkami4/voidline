@@ -53,12 +53,27 @@ under the tag [`v0.3.0dev`](https://github.com/ShadowOkami4/voidline/tree/v0.3.0
 <img src="docs/readme/parts/head-look.png" alt="Three desktops in one" width="100%">
 
 <p align="center">
-  <img src="assets/preview/voidline-0.4.0.png" alt="Voidline on a laptop" width="100%">
+  <img src="docs/images/desktop-widgets.webp" alt="The Voidline desktop with the clock, system load and media widgets over a Wallpaper Engine background" width="100%">
 </p>
 
 | Voidline | Windows | macOS |
 | --- | --- | --- |
 | ![Voidline style](assets/screenshots/style-voidline.webp) | ![Windows style](assets/screenshots/style-windows.webp) | ![macOS style](assets/screenshots/style-macos.webp) |
+
+<p align="center">
+  <img src="docs/images/launcher.webp" alt="The launcher: search, apps and games tabs, the power buttons" width="54%">
+  <img src="docs/images/quick-settings.webp" alt="Quick settings: connections, toggles, volume and brightness of the screen in focus, screenshot and record" width="45%">
+</p>
+<p align="center">
+  <img src="docs/images/wallpaper-picker.webp" alt="The wallpaper picker (Super + W): pictures, live and Wallpaper Engine backgrounds in one row, the screens to apply to and the colours from the picture" width="100%">
+</p>
+<p align="center">
+  <img src="docs/images/game-screen.webp" alt="The game screen (Super + G): the game in focus with its art, Play and the start profile, the recently played library below" width="100%">
+</p>
+<p align="center">
+  <img src="docs/images/lock-screen.webp" alt="The lock screen with the clock, world clocks and the media widget" width="100%">
+</p>
+<p align="center"><sub>Captured on the developer's desktop (2560 × 1440, scale 0.75) with Voidline 0.4.2.</sub></p>
 
 <br>
 
@@ -149,7 +164,19 @@ minimises it, clicking a minimised window restores it, middle click closes it.
 
 Open **Voidline Settings** from the launcher or the gear in quick settings.
 
-![Voidline Settings](assets/screenshots/settings.webp)
+![Voidline Settings: the home page with suggestions and all areas](assets/screenshots/settings.webp)
+
+<p align="center">
+  <img src="docs/images/settings-colours.webp" alt="Wallpaper and colours: the wallpaper's preview, screens, colour scheme and the wallpaper's own settings" width="49%">
+  <img src="docs/images/settings-desktop.webp" alt="Styles: a live preview of the desktop, the style, size and bar colour" width="49%">
+</p>
+<p align="center">
+  <img src="docs/images/settings-widgets.webp" alt="Widgets: a live map of the screens to place widgets on, and each widget's options" width="49%">
+  <img src="docs/images/settings-power.webp" alt="Power and lock: the PC's draw, power mode, what happens when left alone" width="49%">
+</p>
+<p align="center">
+  <img src="docs/images/settings-about.webp" alt="About: version, this computer, updates" width="49%">
+</p>
 
 | Section | Pages |
 | --- | --- |
