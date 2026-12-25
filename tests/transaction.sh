@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-export tmp HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/config" XDG_DATA_HOME="$tmp/data" XDG_STATE_HOME="$tmp/state" XDG_CACHE_HOME="$tmp/cache" XDG_RUNTIME_DIR="$tmp/run"
+export VOIDLINE_NO_BUILD=1 tmp HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/config" XDG_DATA_HOME="$tmp/data" XDG_STATE_HOME="$tmp/state" XDG_CACHE_HOME="$tmp/cache" XDG_RUNTIME_DIR="$tmp/run"
 unset DISPLAY WAYLAND_DISPLAY NIRI_SOCKET HYPRLAND_INSTANCE_SIGNATURE
 mkdir -p "$HOME" "$tmp/bin" "$tmp/src" "$tmp/run"
 chmod 700 "$tmp/run"
@@ -15,7 +15,7 @@ cat > "$tmp/bin/sudo" <<'STUB'
 #!/usr/bin/env bash
 case "$1 $2" in
     "pacman -Syu") [[ -e $tmp/allow ]] || exit 42; touch "$tmp/installed" ;;
-    "systemctl enable") echo "$3" >> "$tmp/units" ;;
+    "systemctl enable") echo "${@: -1}" >> "$tmp/units" ;;
     *) exit 99 ;;
 esac
 STUB

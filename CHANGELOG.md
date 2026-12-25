@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- **Installer in its own screens**: `./install.sh` opens a terminal UI with
+  the Voidline logo: pick the desktop, turn parts on or off in groups, check
+  the plan, then watch each step with its log. Without a terminal, or with
+  `VOIDLINE_PLAIN=1`, it asks line by line as before.
+- **More to choose**: power profiles (tuned-ppd), firmware updates (fwupd),
+  system snapshots (Timeshift with cronie), wtype, Gamescope, zsh with its
+  plugins and fastfetch, zsh as login shell, and turning on multilib for
+  Steam.
+- **The installer does the system steps**: services start right away
+  (NetworkManager, Bluetooth, printing, power profiles), the login screen is
+  enabled for the next boot, and a systemd-networkd/iwd setup can switch to
+  NetworkManager at the end. sudo asks once.
+- **The guided setup builds the extras too**: voidlined, voidlinectl,
+  rl-wallpaper-engine and the screen-sharing picker, which before came only
+  with a plain `./install.sh` run.
+
 ## 0.4.2 „Starlight“
 
 The first release with a name.
