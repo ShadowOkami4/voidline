@@ -161,7 +161,7 @@ item sound "$grp_basic" 1 "pipewire pipewire-audio pipewire-alsa pipewire-pulse 
     "Sound (PipeWire)" "PipeWire and WirePlumber: volume per app, devices and profiles, the music visualiser."
 item fonts "$grp_basic" 1 "inter-font noto-fonts noto-fonts-emoji papirus-icon-theme" "" "Fonts and icons" "Inter, Noto with emoji, and the Papirus icons for apps."
 item drives "$grp_basic" 1 "udisks2 gvfs" "" "Drives and trash" "Finds and mounts USB drives and other disks; the desktop trash."
-item apps "$grp_basic" 1 "nautilus firefox" "" "Files and web browser" "Nautilus with Voidline's right-click entries, and Firefox."
+item apps "$grp_basic" 1 "thunar tumbler ffmpegthumbnailer firefox" "" "Files and web browser" "Thunar in Voidline's colours with its right-click entries, as the default file manager, and Firefox."
 item capture "$grp_basic" 1 "wl-clipboard cliphist grim slurp wf-recorder swappy wtype python-gobject python-cairo gtk4-layer-shell" "" \
     "Clipboard, screenshots and recording" "Clipboard history, screenshots and editing, the colour picker, screen recording, and wtype to type emoji and snippets."
 item power "$grp_basic" 1 "gnome-keyring upower brightnessctl" "" "Keyring, battery and brightness" "Saved passwords for apps, the battery in the bar, and screen brightness."
@@ -259,14 +259,19 @@ make_plan() {
     builds=()
     for p in daemon helper rlwe; do on "$p" && builds+=("$p"); done
     existing=(); new=(); unavailable=(); later=()
-    local -A seen=()
+    # What is installed and what the repositories have, asked once each: a
+    # pacman call per package reads the databases again every time.
+    local -A seen=() have=() repo=()
+    local n
+    while IFS= read -r n; do have[$n]=1; done < <(pacman -Qq 2>/dev/null)
+    while IFS= read -r n; do repo[$n]=1; done < <(pacman -Slq 2>/dev/null)
     for p in "${packages[@]}"; do
         [[ ! -v seen[$p] ]] || continue
         seen[$p]=1
         # rustup brings its own cargo; the rust package would conflict with it.
         [[ $p == rust ]] && command -v cargo >/dev/null && continue
-        if pacman -Qq "$p" &>/dev/null; then existing+=("$p")
-        elif pacman -Si "$p" &>/dev/null; then new+=("$p")
+        if [[ -v have[$p] ]]; then existing+=("$p")
+        elif [[ -v repo[$p] ]]; then new+=("$p")
         elif [[ $multilib == yes && ( $p == steam* || $p == lib32-* ) ]]; then new+=("$p"); later+=("$p")
         else unavailable+=("$p"); fi
     done
@@ -317,6 +322,7 @@ if [[ $ui == tui ]]; then
                 if tui_checklist "What to install" "Chosen for a full desktop. Space turns a part on or off, a turns its whole group." "step 2 of 3"; then page=4
                 else page=1; fi ;;
             4)
+                tui_wait "Working out the plan" "Checking which packages are new and how much there is to download."
                 make_plan
                 review=("h|Desktop" "t|${sessions[*]}, first login: $preferred. Terminal Ghostty; sign-in dialogs and notifications by Voidline.")
                 if (( ${#unavailable[@]} )); then

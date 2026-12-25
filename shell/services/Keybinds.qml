@@ -19,6 +19,11 @@ Singleton {
         // is let go with nothing pressed in between (Hyprland only).
         { id: "launcherTap", icon: "apps", label: Lang.t("Open the launcher by tapping Super"), combo: "SUPER+Super_L", ipc: ["toggle", "launcher"], release: true, hyprOnly: true },
         { id: "terminal", icon: "terminal", label: Lang.t("Open the terminal"), combo: "SUPER+T", ipc: ["terminal"] },
+        // The file manager chosen in Default apps (xdg-open on a folder). It
+        // takes the key over from hyprland.lua, whose example config binds
+        // Super+E to one fixed program.
+        { id: "files", icon: "folder", label: Lang.t("Open the file manager"), combo: "SUPER+E", ipc: [], takeOver: true,
+          hypr: 'hl.dsp.exec_cmd(' + JSON.stringify('xdg-open "$HOME"') + ')', niri: 'spawn-sh ' + JSON.stringify('xdg-open "$HOME"') },
         { id: "quick", icon: "tune", label: Lang.t("Open quick settings"), combo: "SUPER+A", ipc: ["toggle", "quick"] },
         { id: "walls", icon: "wallpaper", label: Lang.t("Choose a wallpaper"), combo: "SUPER+W", ipc: ["toggle", "walls"] },
         { id: "games", icon: "sports_esports", label: Lang.t("Open the games"), combo: "SUPER+G", ipc: ["toggle", "games"] },
@@ -199,6 +204,7 @@ Singleton {
             if (used.has(chord(c))) continue
             used.add(chord(c))
             const what = a.hypr ?? `hl.dsp.exec_cmd(${luaCall(a.ipc.join(" "))})`
+            if (a.takeOver) out += `hl.unbind("${c.split("+").join(" + ")}")\n`
             out += `hl.bind("${c.split("+").join(" + ")}", ${what}${a.release ? ", { release = true }" : ""})\n`
         }
         return out

@@ -15,6 +15,12 @@
   (NetworkManager, Bluetooth, printing, power profiles), the login screen is
   enabled for the next boot, and a systemd-networkd/iwd setup can switch to
   NetworkManager at the end. sudo asks once.
+- **Thunar instead of Nautilus**: the installer sets up Thunar in Voidline's
+  colours and makes it the file manager when none is chosen. **Super+E** now
+  opens the file manager chosen in Default apps; it replaces the bind of
+  Hyprland's example config, which started one fixed program.
+- **Faster plan**: the installer asks pacman once for all packages instead
+  of once per package, so the step before the review no longer stalls.
 - **The guided setup builds the extras too**: voidlined, voidlinectl,
   rl-wallpaper-engine and the screen-sharing picker, which before came only
   with a plain `./install.sh` run.

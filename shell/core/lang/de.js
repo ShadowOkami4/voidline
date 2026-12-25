@@ -486,6 +486,7 @@ var words = {
 "%1 changes:": "%1 Änderungen:",
 "Installed version: %1": "Installierte Version: %1",
 "Open the terminal": "Terminal öffnen",
+"Open the file manager": "Dateimanager öffnen",
 "tap alone": "allein antippen",
 "Open the launcher by tapping Super": "Launcher durch kurzes Antippen von Super öffnen",
 "Screenshot part of the screen (without Print key)": "Bildschirmfoto eines Bereichs (ohne Druck-Taste)",

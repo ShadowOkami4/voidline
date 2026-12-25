@@ -21,7 +21,14 @@ esac
 STUB
 cat > "$tmp/bin/pacman" <<'STUB'
 #!/usr/bin/env bash
-[[ $1 != -Qq || -e $tmp/installed ]]
+# Every word of desktop.sh stands in for the repositories (and, once
+# "installed", for the local database) when the whole list is asked for.
+words() { grep -oE '[a-z0-9][a-z0-9.+_-]+' "$tmp/src/installer/desktop.sh" | sort -u; }
+case "$*" in
+    -Slq) words ;;
+    -Qq) [[ ! -e $tmp/installed ]] || words ;;
+    *) [[ $1 != -Qq || -e $tmp/installed ]] ;;
+esac
 STUB
 cat > "$tmp/bin/systemctl" <<'STUB'
 #!/usr/bin/env bash

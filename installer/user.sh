@@ -182,6 +182,14 @@ apply_user() {
 /misc-show-delete-action bool true
 EOF
     fi
+    # Thunar opens folders (and Super+E) when no file manager is chosen yet,
+    # or the chosen one is gone. Settings > Default apps changes it.
+    if command -v thunar >/dev/null && command -v xdg-mime >/dev/null; then
+        local fm; fm=$(xdg-mime query default inode/directory 2>/dev/null || :)
+        if [[ -z $fm || ! ( -e /usr/share/applications/$fm || -e ${XDG_DATA_HOME:-$HOME/.local/share}/applications/$fm ) ]]; then
+            xdg-mime default thunar.desktop inode/directory || :
+        fi
+    fi
     # fastfetch in Voidline's look, unless there is a config of your own.
     if [[ ! -e $config/fastfetch/config.jsonc && ! -e $config/fastfetch/config.json ]]; then
         publish "$here/config/fastfetch" "$config/fastfetch"

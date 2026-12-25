@@ -173,6 +173,14 @@ tui_logo() { # file
     done
 }
 
+# A page with a title and a line, for a wait without a key to press.
+tui_wait() { # title text
+    tui_size
+    tui_header "$1" "$2"
+    fb_line "${C_D}${S_SPIN[0]} one moment${C_N}"
+    fb_flush
+}
+
 # The first screen: the logo, what was found, Enter to begin.
 tui_welcome() { # fact lines...
     local l i facts=("$@") wide big small bw sw

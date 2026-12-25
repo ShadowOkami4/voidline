@@ -177,6 +177,7 @@ Something not working? See [docs/troubleshooting.md](docs/troubleshooting.md).
 | Super + A | Quick settings |
 | Super + W | Wallpaper picker |
 | Super + G | Game screen |
+| Super + E | File manager (the one chosen in Default apps) |
 | Super + N | Minimise the focused window |
 | Super + Shift + N | Restore the last minimised window |
 | Super + Alt + S | Next style |
