@@ -53,7 +53,7 @@ under the tag [`v0.3.0dev`](https://github.com/ShadowOkami4/voidline/tree/v0.3.0
 <img src="docs/readme/parts/head-look.png" alt="Three desktops in one" width="100%">
 
 <p align="center">
-  <img src="docs/images/desktop-widgets.webp" alt="The Voidline desktop with the clock, system load and media widgets over a Wallpaper Engine background" width="100%">
+  <img src="docs/images/desktop-widgets.webp" alt="The Voidline desktop with the clock, system load and music widgets over the Voidline Tiles wallpaper" width="100%">
 </p>
 
 | Voidline | Windows | macOS |
@@ -72,6 +72,38 @@ under the tag [`v0.3.0dev`](https://github.com/ShadowOkami4/voidline/tree/v0.3.0
 </p>
 <p align="center">
   <img src="docs/images/lock-screen.webp" alt="The lock screen with the clock, world clocks and the media widget" width="100%">
+</p>
+
+### Make it yours
+
+Widgets go anywhere on any screen, each with variants of its own, a card,
+frosted glass or no background, and colours of its own. Four layouts made
+in a minute (Settings > Widgets):
+
+<p align="center">
+  <img src="docs/images/render-desk.webp" alt="A 3D desk with a monitor, a PC tower, a keyboard and a mouse; the monitor shows Voidline with widgets" width="100%">
+</p>
+
+| Dashboard | Minimal |
+| --- | --- |
+| ![A dashboard layout: big clock, weather, the month, system load, drives, agenda and music](docs/images/widgets-dashboard.webp) | ![A minimal layout: clock, weather and music in the middle, no cards](docs/images/widgets-minimal.webp) |
+| **Glass** | **Own colours** |
+| ![A frosted glass layout: analog clock, system load, album cover and round tiles](docs/images/widgets-glass.webp) | ![A layout with own colours: pink clock, gold weather, lilac week, teal system rings](docs/images/widgets-colour.webp) |
+
+Most of them fit in the bar too, in every style; a click opens their card
+right at them, a right click their options:
+
+<p align="center">
+  <img src="docs/images/bar-media.webp" alt="Music in the bar with its card" width="24%">
+  <img src="docs/images/bar-weather.webp" alt="Weather in the bar with its card" width="24%">
+  <img src="docs/images/bar-system.webp" alt="System load in the bar with its card" width="24%">
+  <img src="docs/images/bar-storage.webp" alt="Storage in the bar with its card" width="24%">
+</p>
+<p align="center">
+  <img src="docs/images/bar-calendar.webp" alt="Agenda in the bar with its card" width="24%">
+  <img src="docs/images/bar-timer.webp" alt="Timer in the bar with its card" width="24%">
+  <img src="docs/images/bar-power.webp" alt="Power mode in the bar with its card" width="24%">
+  <img src="docs/images/bar-phone.webp" alt="Phone in the bar with its card" width="24%">
 </p>
 <p align="center"><sub>Captured on the developer's desktop (2560 × 1440, scale 0.75) with Voidline 0.4.2.</sub></p>
 
@@ -172,7 +204,7 @@ Open **Voidline Settings** from the launcher or the gear in quick settings.
 </p>
 <p align="center">
   <img src="docs/images/settings-widgets.webp" alt="Widgets: a live map of the screens to place widgets on, and each widget's options" width="49%">
-  <img src="docs/images/settings-power.webp" alt="Power and lock: the PC's draw, power mode, what happens when left alone" width="49%">
+  <img src="docs/images/settings-games.webp" alt="Games: the library, start profiles and the art of each game" width="49%">
 </p>
 <p align="center">
   <img src="docs/images/settings-about.webp" alt="About: version, this computer, updates" width="49%">
