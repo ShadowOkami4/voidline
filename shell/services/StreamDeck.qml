@@ -65,9 +65,10 @@ true`]
     }
 
     // Plugged in or out: look again.
+    Connections { target: Backend; function onUdev(subsystem, action) { if (subsystem === "usb") settle.restart() } }
     Process {
-        running: true
-        command: ["sh", "-c", "exec udevadm monitor --udev --subsystem-match=usb 2>/dev/null"]
+        running: !Backend.connected
+        command: Shell.solo("udev-usb", ["sh", "-c", "exec udevadm monitor --udev --subsystem-match=usb 2>/dev/null"])
         stdout: SplitParser { onRead: line => { if (/ (add|remove) /.test(line)) settle.restart() } }
     }
     Timer { id: settle; interval: 1500; onTriggered: root.refresh() }

@@ -28,7 +28,7 @@ Singleton {
     // Lang.t("%1 of %2", a, b)   with values put in
     // Lang.t("Windows##wm")      the part after ## tells two meanings of one
     //                            English word apart and is never shown
-    function t(text, a, b) {
+    function t(text, a, b, c, d) {
         let s = table ? table[text] : undefined
         if (s === undefined) {
             const cut = text.indexOf("##")
@@ -36,6 +36,8 @@ Singleton {
         }
         if (a !== undefined) s = s.replace("%1", a)
         if (b !== undefined) s = s.replace("%2", b)
+        if (c !== undefined) s = s.replace("%3", c)
+        if (d !== undefined) s = s.replace("%4", d)
         return s
     }
 

@@ -1,4 +1,3 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-<defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#B29DFF"/><stop offset="1" stop-color="#9A80FF"/></linearGradient></defs>
-<rect fill="#6A4FD8" x="14" y="13" width="36" height="7" rx="3.5"/><rect fill="#6A4FD8" x="26" y="8" width="12" height="7" rx="3"/><path fill="url(#f)" d="M17 23 H47 L44.6 51 a6 6 0 0 1 -6 5.5 H25.4 a6 6 0 0 1 -6 -5.5 Z"/><path fill="none" stroke="#F4EFFF" stroke-width="2.6" stroke-linecap="round" d="M26.5 31 L27.5 48 M32 31 V48 M37.5 31 L36.5 48"/>
+<rect fill="#765AC6" x="13" y="12" width="38" height="7" rx="3.5"/><rect fill="#765AC6" x="26" y="7" width="12" height="7" rx="3.5"/><path fill="#BEA1FF" d="M16.5 22 H47.5 L45 51 a6.5 6.5 0 0 1 -6.5 6 H25.5 a6.5 6.5 0 0 1 -6.5 -6 Z"/><path fill="none" stroke="#49349A" stroke-width="2.8" stroke-linecap="round" d="M26.5 30 L27.3 48 M32 30 V48 M37.5 30 L36.7 48"/>
 </svg>

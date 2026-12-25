@@ -1,5 +1,6 @@
 #!/bin/sh
-# Files > right-click > Scripts > Copy path
+# Files > right-click > Scripts > Copy path (Thunar passes the files as arguments)
 paths=$(printf '%s' "$NAUTILUS_SCRIPT_SELECTED_FILE_PATHS" | sed '/^$/d')
+[ -n "$paths" ] || [ $# -eq 0 ] || paths=$(printf '%s\n' "$@")
 [ -n "$paths" ] || paths=$PWD
 printf '%s' "$paths" | wl-copy && notify-send -a Voidline "Path copied" "$paths"

@@ -4,12 +4,17 @@ import Quickshell.Widgets
 import QtQuick
 import QtQuick.Window
 import qs.core
+import qs.m3 as M3
 import qs.widgets
 
+// The apps' tray icons. In the Windows style they wait behind an arrow
+// (as Windows keeps them): a click on it lays them out beside it.
 Row {
     id: root
 
     required property var window
+    property bool fold: Style.windows
+    property bool open: false
     spacing: 2
     visible: SystemTray.items.values.length > 0
 
@@ -19,6 +24,8 @@ Row {
         Pressable {
             id: item
             required property var modelData
+            visible: !root.fold || root.open
+            tint: M3.Md.barPal.ink
             width: 28
             height: 28
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
@@ -48,6 +55,25 @@ Row {
                 scale: 1 / k
                 source: item.modelData.icon
             }
+        }
+    }
+
+    Pressable {
+        visible: root.fold
+        anchors.verticalCenter: parent.verticalCenter
+        width: 28
+        height: 28
+        tint: M3.Md.barPal.ink
+        selected: root.open
+        label: root.open ? Lang.t("Hide tray icons") : Lang.t("Show tray icons")
+        onClicked: root.open = !root.open
+        MIcon {
+            anchors.centerIn: parent
+            icon: "keyboard_arrow_up"
+            size: 20
+            color: M3.Md.barPal.inkVar
+            rotation: root.open ? 180 : 0
+            Behavior on rotation { Spring {} }
         }
     }
 }

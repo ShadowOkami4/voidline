@@ -44,6 +44,12 @@ Item {
     implicitHeight: 44
     implicitWidth: 240
 
+    // On glass (Theme.glassContext): a see-through track.
+    property Item glassContext: null
+    function findGlass() { glassContext = Theme.glassContext(this) }
+    onParentChanged: findGlass()
+    readonly property bool glass: !!glassContext && glassContext.widgetGlass.length > 0
+
     readonly property real handleW: area.pressed ? 2 : 4
     readonly property real gap: 6
     readonly property real pos: Math.max(0, Math.min(1, value)) * (width - handleW)
@@ -66,7 +72,9 @@ Item {
         radius: Theme.cornerL
         topLeftRadius: Theme.cornerXS
         bottomLeftRadius: Theme.cornerXS
-        color: Theme.secondaryContainer
+        color: root.glass ? Theme.alpha(Theme.ink, 0.1) : Theme.secondaryContainer
+        border.width: root.glass ? 1 : 0
+        border.color: Theme.alpha("#ffffff", 0.12)
     }
 
     // Place the icon entirely on one side of the handle, even at zero.
@@ -128,6 +136,7 @@ Item {
     // Inside something that scrolls (a settings page).
     property bool inScroller: false
     Component.onCompleted: {
+        findGlass()
         for (let p = parent; p; p = p.parent)
             if (p.contentY !== undefined && p.flickableDirection !== undefined) { inScroller = true; break }
     }

@@ -3,7 +3,9 @@ import Quickshell.Wayland
 import Quickshell.Services.Pam
 import QtQuick
 import QtQuick.Layouts
+import qs.applets
 import qs.core
+import qs.m3 as M3
 import qs.services
 import qs.widgets
 
@@ -111,6 +113,7 @@ Scope {
         Item {
             id: view
             readonly property var screenRef: parent ? parent.screenRef : null
+            readonly property int colAlign: Widgets.lockLayout === "left" ? Qt.AlignLeft : (Widgets.lockLayout === "right" ? Qt.AlignRight : Qt.AlignHCenter)
             SystemClock { id: clock; precision: SystemClock.Minutes }
 
             // Locking: the picture settles, then clock, lock and password
@@ -126,213 +129,340 @@ Scope {
                 function onWrongChanged() { if (root.wrong) shake.restart() }
             }
 
-            Image {
+            // The wallpaper, playing here: a video or live wallpaper runs in
+            // this surface (the desktop's copy rests while locked); a
+            // Wallpaper Engine scene is another program's window under the
+            // lock, so its renderer hands over frames (about 25 a second)
+            // that are shown here, over the scene's picture.
+            Item {
+                id: wall
                 anchors.fill: parent
                 opacity: view.at(0)
                 scale: 1.12 - 0.12 * view.at(0) + (root.leaving ? 0.06 : 0)
                 Behavior on scale { enabled: root.leaving; Spring { duration: Motion.spatialSlow } }
-                source: Config.wallpaper.length > 0 && view.screenRef ? "file://" + Config.wallpaperFor(view.screenRef) : ""
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                sourceSize.width: width
-                sourceSize.height: height
+                readonly property string name: view.screenRef ? view.screenRef.name : ""
+                readonly property bool frames: EngineRenderer.meant(name) && EngineRenderer.shows(name) && EngineRenderer.framesOn
+                property bool ready: false
+                onFramesChanged: { EngineGlass.setCopy(name, frames ? 2 : 0, "lock"); if (!frames) ready = false; else settle.restart() }
+                Timer { id: settle; interval: 500; onTriggered: wall.ready = wall.frames }
+                Component.onCompleted: { EngineGlass.setCopy(name, frames ? 2 : 0, "lock"); if (frames) settle.restart() }
+                Component.onDestruction: EngineGlass.setCopy(name, 0, "lock")
+
+                WallpaperView {
+                    readonly property var place: Config.fitFor(wall.name)
+                    anchors.fill: parent
+                    still: Config.wallpaper.length > 0 && view.screenRef ? Config.wallpaperFor(view.screenRef) : ""
+                    video: view.screenRef ? Config.videoFor(view.screenRef) : ""
+                    fit: place.fit
+                    align: place.align
+                    visible: liveScene.status !== Loader.Ready
+                }
+                Image {
+                    id: sceneFrame
+                    anchors.fill: parent
+                    property int tick: 0
+                    // The previous frame stays while the next one loads.
+                    // Asked for first: the renderer needs a moment to write the first one.
+                    visible: wall.ready && (status === Image.Ready || (status === Image.Loading && implicitWidth > 0))
+                    source: wall.ready ? "file://" + EngineRenderer.framePath(wall.name) + "?" + tick : ""
+                    fillMode: Image.PreserveAspectCrop
+                    cache: false
+                    asynchronous: true
+                    retainWhileLoading: true
+                    // As often as asked; 0 = every frame the screen draws.
+                    Timer { interval: Math.max(4, Math.round(1000 / Math.max(1, Config.lockFps))); running: wall.ready && Config.lockFps > 0; repeat: true; onTriggered: sceneFrame.tick += 1 }
+                    FrameAnimation { running: wall.ready && Config.lockFps === 0; onTriggered: sceneFrame.tick += 1 }
+                }
+                WallpaperScene { id: liveScene; outputName: wall.name; paused: false }
             }
+            // A soft shade over the wallpaper, darker towards the bottom.
             Rectangle {
                 anchors.fill: parent
-                color: Theme.alpha(Theme.surface, 0.72)
                 opacity: root.leaving ? 0 : view.at(0)
                 Behavior on opacity { enabled: root.leaving; Fade { duration: Motion.effectsSlow } }
+                gradient: Gradient {
+                    GradientStop { position: 0; color: M3.Md.alpha(M3.Md.scrim, 0.2) }
+                    GradientStop { position: 0.55; color: M3.Md.alpha(M3.Md.scrim, 0.35) }
+                    GradientStop { position: 1; color: M3.Md.alpha(M3.Md.scrim, 0.7) }
+                }
             }
 
             // Clicking anywhere brings the keyboard back to the password field.
             MouseArea { anchors.fill: parent; onClicked: secret.forceActiveFocus() }
 
-            ColumnLayout {
-                anchors.centerIn: parent
-                width: 420
-                spacing: 0
+            // ---- top left: the mark, and whether the wallpaper plays ----
+            Row {
+                x: view.edge; y: 36 - (1 - view.at(1)) * 20
+                spacing: 12
+                opacity: root.leaving ? 0 : view.at(1)
+                LogoMark { size: 36; anchors.verticalCenter: parent.verticalCenter }
+                Rectangle {
+                    readonly property bool moving: wall.frames || liveScene.status === Loader.Ready || (view.screenRef ? Config.videoFor(view.screenRef) : "").length > 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: lb.implicitWidth + 24; height: 36; radius: 18
+                    color: M3.Md.alpha(M3.Md.surfaceContainerHigh, 0.8)
+                    Row {
+                        id: lb
+                        anchors.centerIn: parent
+                        spacing: 8
+                        M3.Icon { anchors.verticalCenter: parent.verticalCenter; name: parent.parent.moving ? "motion_photos_on" : "image"; size: 18; filled: true; color: M3.Md.primary }
+                        M3.Txt { anchors.verticalCenter: parent.verticalCenter; role: "labelLarge"
+                            text: parent.parent.moving ? Lang.t("Wallpaper keeps playing") : Lang.t("Still picture") }
+                    }
+                }
+            }
+            // ---- top right: what is on, as quiet icons ----
+            Row {
+                anchors.right: parent.right; anchors.rightMargin: view.edge
+                y: 36 - (1 - view.at(1)) * 20
+                spacing: 8
+                opacity: root.leaving ? 0 : view.at(1)
+                Repeater {
+                    model: [
+                        { on: Network.available, icon: Network.icon },
+                        { on: Bt.on, icon: Bt.connected.length > 0 ? "bluetooth_connected" : "bluetooth" },
+                        { on: Audio.available, icon: Audio.icon },
+                        { on: Battery.available, icon: Battery.charging ? "battery_charging_full" : "battery_full", text: Battery.percent + "%" }
+                    ].filter(x => x.on)
+                    Rectangle {
+                        required property var modelData
+                        width: modelData.text ? bt.implicitWidth + 44 : 36; height: 36; radius: 18
+                        color: M3.Md.alpha(M3.Md.surfaceContainerHigh, 0.8)
+                        M3.Icon { x: parent.modelData.text ? 10 : (parent.width - width) / 2; anchors.verticalCenter: parent.verticalCenter
+                            name: parent.modelData.icon; size: 18; filled: true; color: M3.Md.surfaceInk }
+                        M3.Txt { id: bt; visible: !!parent.modelData.text; x: 32; anchors.verticalCenter: parent.verticalCenter
+                            role: "labelLarge"; text: parent.modelData.text || "" }
+                    }
+                }
+                Rectangle {
+                    visible: KeyLayout.several
+                    width: 52; height: 36; radius: 18
+                    color: M3.Md.alpha(M3.Md.surfaceContainerHigh, 0.8)
+                    M3.Txt { anchors.centerIn: parent; role: "labelLarge"; emphasized: true; text: KeyLayout.current }
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { KeyLayout.next(); secret.forceActiveFocus() } }
+                }
+            }
+
+            // ---- the clock, the lock, the password ----
+            Column {
+                id: mid
+                // Where the column sits: the middle, or to one side.
+                readonly property real inset: Math.max(view.edge * 2, view.width * 0.08)
+                readonly property real clockScale: ({ large: 1.15, medium: 0.85, small: 0.6 })[Widgets.lockClock] ?? 1.15
+                x: Widgets.lockLayout === "left" ? inset : (Widgets.lockLayout === "right" ? view.width - width - inset : (view.width - width) / 2)
+                Behavior on x { Spring {} }
+                // under the top widgets; without the big clock, in the middle
+                y: Math.max(view.edge + (topZone.visible ? topZone.implicitHeight + 36 : 60),
+                            Widgets.lockClock === "off" ? (view.height - height) / 2 - 40 : view.height * 0.125)
+                width: Math.min(560, parent.width - 32)
+                spacing: 36
                 opacity: root.leaving ? 0 : 1
                 scale: root.leaving ? 1.1 : 1
                 Behavior on opacity { Fade {} }
                 Behavior on scale { Spring {} }
 
-                Label {
-                    Layout.alignment: Qt.AlignHCenter
-                    opacity: view.at(1)
-                    scale: 0.82 + 0.18 * view.at(1)
-                    transform: Translate { y: (view.at(1) - 1) * 50 }
-                    text: Qt.formatDateTime(clock.date, Config.clock24h ? "HH:mm" : "h:mm")
-                    font.pixelSize: 150
-                    font.weight: Font.Black
-                    font.letterSpacing: -6
-                    color: Theme.ink
-                }
-                Label {
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.topMargin: -10
-                    opacity: view.at(2.2)
-                    transform: Translate { y: (view.at(2.2) - 1) * 24 }
-                    text: Lang.date(clock.date, Lang.t("dddd, d MMMM"))
-                    font.pixelSize: 22
-                    font.weight: Font.DemiBold
-                    color: Theme.primary
-                }
-
                 Item {
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.topMargin: 56
-                    implicitWidth: 76
-                    implicitHeight: 76
-                    opacity: view.at(3.4)
-                    scale: 0.3 + 0.7 * view.at(3.4)
-                    rotation: (view.at(3.4) - 1) * 120
-                    Blob {
-                        anchors.fill: parent
-                        lobes: 8
-                        fill: root.wrong ? Theme.errorContainer : Theme.primaryContainer
-                        rotation: root.busy ? 45 : 0
-                        Behavior on rotation { Spring { duration: Motion.spatialSlow; easing.bezierCurve: Motion.spatialSlowCurve } }
-                    }
-                    MIcon {
-                        anchors.centerIn: parent
-                        icon: root.leaving ? "lock_open" : (root.busy ? "hourglass_top" : "lock")
-                        filled: true
-                        size: 34
-                        color: root.wrong ? Theme.inkOnErrorContainer : Theme.inkOnPrimaryContainer
+                    visible: Widgets.lockClock !== "off"
+                    anchors.horizontalCenter: Widgets.lockLayout === "center" ? parent.horizontalCenter : undefined
+                    anchors.right: Widgets.lockLayout === "right" ? parent.right : undefined
+                    width: clockFace.implicitWidth * mid.clockScale
+                    height: clockFace.implicitHeight * mid.clockScale
+                    opacity: view.at(1.5)
+                    transform: Translate { y: (view.at(1.5) - 1) * 50 }
+                    ClockWidget {
+                        id: clockFace
+                        transformOrigin: Item.TopLeft
+                        scale: mid.clockScale * (0.82 + 0.18 * view.at(1.5))
+                        options: ({ style: "stacked", zones: false })
+                        backdrop: wall
                     }
                 }
-                Label {
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.topMargin: 14
-                    opacity: view.at(4.2)
-                    text: Quickshell.env("USER") || ""
-                    font.pixelSize: 20
-                    font.weight: Font.Bold
-                }
+                Item { visible: Widgets.lockClock !== "off"; width: 1; height: 10 }
 
-                Rectangle {
-                    Layout.fillWidth: true
-                    Layout.topMargin: 22
-                    implicitHeight: 58
-                    radius: secret.activeFocus ? Theme.cornerL : height / 2
-                    color: Theme.surfaceContainerHigh
-                    border.width: 2
-                    border.color: root.wrong ? Theme.error : (secret.activeFocus ? Theme.primary : "transparent")
-                    Behavior on radius { Spring {} }
-                    Behavior on border.color { Tint {} }
-                    opacity: view.at(5)
-                    // Rises into place; a wrong password shakes it.
-                    transform: Translate { id: nudge; y: (1 - view.at(5)) * 36 }
-                    SequentialAnimation {
-                        id: shake
-                        NumberAnimation { target: nudge; property: "x"; to: -14; duration: 50 }
-                        NumberAnimation { target: nudge; property: "x"; to: 12; duration: 70 }
-                        NumberAnimation { target: nudge; property: "x"; to: -8; duration: 70 }
-                        NumberAnimation { target: nudge; property: "x"; to: 5; duration: 60 }
-                        NumberAnimation { target: nudge; property: "x"; to: 0; duration: 60 }
-                    }
-
-                    TextInput {
-                        id: secret
-                        anchors.fill: parent
-                        anchors.leftMargin: 24
-                        anchors.rightMargin: 60
-                        verticalAlignment: TextInput.AlignVCenter
-                        focus: true
-                        enabled: !root.busy
-                        echoMode: TextInput.Password
-                        color: Theme.ink
-                        selectionColor: Theme.primaryContainer
-                        font.family: Theme.font
-                        font.pixelSize: Theme.textTitle
-                        clip: true
-                        Component.onCompleted: forceActiveFocus()
-                        onEnabledChanged: if (enabled) forceActiveFocus()
-                        onTextEdited: root.wrong = false
-                        function go() { const t = text; text = ""; root.submit(t) }
-                        Keys.onReturnPressed: go()
-                        Keys.onEnterPressed: go()
-                        // Escape clears the field; in the preview it also closes it.
-                        Keys.onEscapePressed: { text = ""; if (Shell.previewLock && !Shell.locked) Shell.previewLock = false }
-                        Label {
-                            visible: secret.text.length === 0
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: root.busy ? Lang.t("Checking…") : Lang.t("Password")
-                            color: Theme.inkMuted
+                Row {
+                    id: entry
+                    anchors.horizontalCenter: Widgets.lockLayout === "center" ? parent.horizontalCenter : undefined
+                    anchors.right: Widgets.lockLayout === "right" ? parent.right : undefined
+                    spacing: 16
+                    // the lock: a cookie; it turns while the password is checked
+                    Item {
+                        width: 72; height: 72
+                        anchors.verticalCenter: parent.verticalCenter
+                        opacity: view.at(3)
+                        scale: 0.3 + 0.7 * view.at(3)
+                        rotation: (view.at(3) - 1) * 120
+                        Blob {
+                            id: cookie
+                            anchors.fill: parent
+                            lobes: 9
+                            fill: root.wrong ? M3.Md.errorContainer : M3.Md.primaryContainer
+                            RotationAnimation on rotation { running: root.busy; loops: Animation.Infinite; from: cookie.rotation; to: cookie.rotation + 360; duration: 2400 }
+                        }
+                        M3.Icon {
+                            anchors.centerIn: parent
+                            name: root.leaving ? "lock_open" : "lock"
+                            filled: true
+                            size: 32
+                            color: root.wrong ? M3.Md.errorContainerInk : M3.Md.primaryContainerInk
                         }
                     }
-                    IconBtn {
-                        anchors.right: parent.right
-                        anchors.rightMargin: 8
-                        anchors.verticalCenter: parent.verticalCenter
-                        icon: "arrow_forward"
-                        size: 42
-                        selected: secret.text.length > 0
-                        onClicked: secret.go()
+                    Rectangle {
+                        width: Math.min(460, mid.width - 88); height: 72; radius: 36
+                        color: M3.Md.alpha(M3.Md.surfaceContainerHighest, 0.9)
+                        border.width: 2
+                        border.color: root.wrong ? M3.Md.error : (secret.activeFocus ? M3.Md.primary : "transparent")
+                        Behavior on border.color { Tint {} }
+                        opacity: view.at(4)
+                        // Rises into place; a wrong password shakes it.
+                        transform: Translate { id: nudge; y: (1 - view.at(4)) * 36 }
+                        SequentialAnimation {
+                            id: shake
+                            NumberAnimation { target: nudge; property: "x"; to: -14; duration: 50 }
+                            NumberAnimation { target: nudge; property: "x"; to: 12; duration: 70 }
+                            NumberAnimation { target: nudge; property: "x"; to: -8; duration: 70 }
+                            NumberAnimation { target: nudge; property: "x"; to: 5; duration: 60 }
+                            NumberAnimation { target: nudge; property: "x"; to: 0; duration: 60 }
+                        }
+
+                        TextInput {
+                            id: secret
+                            anchors.fill: parent
+                            anchors.leftMargin: 28
+                            anchors.rightMargin: 72
+                            verticalAlignment: TextInput.AlignVCenter
+                            focus: true
+                            enabled: !root.busy
+                            echoMode: TextInput.Password
+                            passwordCharacter: "●"
+                            color: M3.Md.surfaceInk
+                            selectionColor: M3.Md.primaryContainer
+                            font.family: M3.Md.font
+                            font.pixelSize: 18
+                            font.letterSpacing: 4
+                            clip: true
+                            Component.onCompleted: forceActiveFocus()
+                            onEnabledChanged: if (enabled) forceActiveFocus()
+                            onTextEdited: root.wrong = false
+                            function go() { const t = text; text = ""; root.submit(t) }
+                            Keys.onReturnPressed: go()
+                            Keys.onEnterPressed: go()
+                            // Escape clears the field; in the preview it also closes it.
+                            Keys.onEscapePressed: { text = ""; if (Shell.previewLock && !Shell.locked) Shell.previewLock = false }
+                            M3.Txt {
+                                visible: secret.text.length === 0
+                                anchors.verticalCenter: parent.verticalCenter
+                                role: "bodyLarge"
+                                text: root.busy ? Lang.t("Checking…") : Lang.t("Password")
+                                color: M3.Md.surfaceVariantInk
+                            }
+                        }
+                        M3.Interactive {
+                            anchors.right: parent.right; anchors.rightMargin: 8
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 56; height: 56
+                            restRadius: M3.Md.cornerL; pressedRadius: 12
+                            color: secret.text.length > 0 ? M3.Md.primary : M3.Md.surfaceContainerHigh
+                            ink: secret.text.length > 0 ? M3.Md.primaryInk : M3.Md.surfaceVariantInk
+                            onClicked: { secret.go(); secret.forceActiveFocus() }
+                            M3.Icon { anchors.centerIn: parent; name: "arrow_forward"; size: 26
+                                color: secret.text.length > 0 ? M3.Md.primaryInk : M3.Md.surfaceVariantInk }
+                        }
                     }
                 }
-                Label {
-                    Layout.fillWidth: true
-                    Layout.topMargin: 12
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.Wrap
-                    text: root.caps && !root.busy ? Lang.t("Caps lock is on") : root.note
-                    opacity: text.length > 0 ? 1 : 0
-                    Behavior on opacity { Fade {} }
-                    font.weight: Font.DemiBold
-                    color: root.wrong ? Theme.error : Theme.inkMuted
+
+                // status: caps lock or what the check said, then counts only
+                Row {
+                    id: statusAnchor
+                    anchors.horizontalCenter: Widgets.lockLayout === "center" ? parent.horizontalCenter : undefined
+                    anchors.right: Widgets.lockLayout === "right" ? parent.right : undefined
+                    spacing: 8
+                    opacity: root.leaving ? 0 : view.at(5)
+                    readonly property string said: root.caps && !root.busy ? Lang.t("Caps lock is on") : root.note
+                    Rectangle {
+                        visible: statusAnchor.said.length > 0
+                        width: Math.min(mid.width, sn.implicitWidth + 28); height: 36; radius: 18
+                        color: root.wrong ? M3.Md.errorContainer : M3.Md.alpha(M3.Md.surfaceContainerHigh, 0.8)
+                        Row {
+                            id: sn
+                            anchors.centerIn: parent
+                            spacing: 8
+                            M3.Icon { anchors.verticalCenter: parent.verticalCenter; name: root.wrong ? "error" : "keyboard_capslock"; size: 18; filled: true
+                                color: root.wrong ? M3.Md.errorContainerInk : M3.Md.primary }
+                            M3.Txt { anchors.verticalCenter: parent.verticalCenter; role: "labelLarge"; text: statusAnchor.said
+                                color: root.wrong ? M3.Md.errorContainerInk : M3.Md.surfaceInk }
+                        }
+                    }
+                    Rectangle {
+                        visible: Widgets.lockStatus && Notifs.list.length > 0 && statusAnchor.said.length === 0
+                        width: nr.implicitWidth + 28; height: 36; radius: 18
+                        color: M3.Md.alpha(M3.Md.surfaceContainerHigh, 0.8)
+                        Row {
+                            id: nr
+                            anchors.centerIn: parent
+                            spacing: 8
+                            M3.Icon { anchors.verticalCenter: parent.verticalCenter; name: "notifications"; size: 18; filled: true; color: M3.Md.primary }
+                            M3.Txt { anchors.verticalCenter: parent.verticalCenter; role: "labelLarge"
+                                text: (Notifs.list.length === 1 ? Lang.t("1 notification") : Lang.t("%1 notifications", Notifs.list.length)) + " · " + Lang.t("content hidden") }
+                        }
+                    }
                 }
             }
 
-            // Battery and what is playing, bottom centre.
+            // bottom middle: what the keys do
+            M3.Txt {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 40
+                visible: !view.bottomUsed
+                role: "labelLarge"; color: "#ffffff"
+                opacity: root.leaving ? 0 : 0.7 * view.at(6)
+                text: Lang.t("Enter unlocks · Esc clears the field")
+            }
+            readonly property bool bottomUsed: Widgets.lockIn("bottom").length > 0 || (!view.sides && (Widgets.lockIn("left").length > 0 || Widgets.lockIn("right").length > 0))
+
+            // ---- widgets: four zones around the password field --------------------------
+            // Narrow screens have no room beside it: those cards go to the
+            // bottom.
+            readonly property bool sides: width >= 1200
+            readonly property real edge: 40
+            LockWidgets {
+                id: topZone
+                zone: "top"
+                backdrop: wall
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: view.edge - (1 - view.at(6)) * 24
+                maxExtent: view.width - 2 * view.edge
+                opacity: root.leaving ? 0 : view.at(6)
+            }
+            // left and right sit in the bottom corners
+            LockWidgets {
+                zone: "left"
+                vertical: true
+                visible: view.sides && ids.length > 0
+                backdrop: wall
+                x: view.edge + 20 - (1 - view.at(6)) * 30
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 60
+                maxExtent: view.height * 0.55
+                opacity: root.leaving ? 0 : view.at(6)
+            }
+            LockWidgets {
+                zone: "right"
+                vertical: true
+                visible: view.sides && ids.length > 0
+                backdrop: wall
+                x: view.width - width - view.edge - 20 + (1 - view.at(6)) * 30
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 60
+                maxExtent: view.height * 0.55
+                opacity: root.leaving ? 0 : view.at(6)
+            }
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: 40 - (1 - view.at(6)) * 30
+                anchors.bottomMargin: view.edge - (1 - view.at(6)) * 30
+                spacing: 14
                 opacity: root.leaving ? 0 : view.at(6)
-                spacing: 18
-                Row {
-                    visible: Battery.available
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 6
-                    MIcon { anchors.verticalCenter: parent.verticalCenter; icon: Battery.charging ? "battery_charging_full" : "battery_full"; size: 20; color: Theme.inkMuted }
-                    Label { anchors.verticalCenter: parent.verticalCenter; text: Battery.percent + "%"; color: Theme.inkMuted; font.weight: Font.DemiBold }
-                }
-                // How many notifications wait; what they say stays hidden.
-                Row {
-                    visible: Notifs.list.length > 0
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 6
-                    MIcon { anchors.verticalCenter: parent.verticalCenter; icon: "notifications"; filled: true; size: 20; color: Theme.inkMuted }
-                    Label { anchors.verticalCenter: parent.verticalCenter; text: Notifs.list.length; color: Theme.inkMuted; font.weight: Font.DemiBold }
-                }
-                // What is playing, with the three buttons you want without unlocking.
-                Rectangle {
-                    visible: Media.available
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: tune.implicitWidth + 20
-                    height: 52
-                    radius: height / 2
-                    color: Theme.alpha(Theme.surfaceContainerHigh, 0.9)
-                    Row {
-                        id: tune
-                        anchors.centerIn: parent
-                        spacing: 4
-                        IconBtn { anchors.verticalCenter: parent.verticalCenter; icon: "skip_previous"; size: 38; onClicked: { Media.previous(); secret.forceActiveFocus() } }
-                        IconBtn { anchors.verticalCenter: parent.verticalCenter; icon: Media.playing ? "pause" : "play_arrow"; size: 40; selected: true; onClicked: { Media.toggle(); secret.forceActiveFocus() } }
-                        IconBtn { anchors.verticalCenter: parent.verticalCenter; icon: "skip_next"; size: 38; onClicked: { Media.next(); secret.forceActiveFocus() } }
-                        Label {
-                            anchors.verticalCenter: parent.verticalCenter
-                            leftPadding: 8
-                            rightPadding: 10
-                            width: Math.min(implicitWidth, 380)
-                            elide: Text.ElideRight
-                            text: Media.title + (Media.artist ? "  ·  " + Media.artist : "")
-                            color: Theme.ink
-                            font.weight: Font.DemiBold
-                        }
-                    }
-                }
+                LockWidgets { zone: "left"; visible: !view.sides && ids.length > 0; backdrop: wall; maxExtent: (view.width - 2 * view.edge) / 3 }
+                LockWidgets { zone: "bottom"; backdrop: wall; maxExtent: view.width - 2 * view.edge }
+                LockWidgets { zone: "right"; visible: !view.sides && ids.length > 0; backdrop: wall; maxExtent: (view.width - 2 * view.edge) / 3 }
             }
         }
     }

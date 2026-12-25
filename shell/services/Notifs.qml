@@ -200,8 +200,12 @@ Singleton {
             root.cancelExpiry(n.id)
             root.popupIds = root.popupIds.filter(id => id !== n.id)
             root.expiredWhileHeld = root.expiredWhileHeld.filter(id => id !== n.id)
-            if (Config.doNotDisturb || Config.gameMode) return
+            if (Config.doNotDisturb || (GamingMode.active && Config.quietInGames)) return
             if (Config.notifMuted.includes(n.appName || "")) return
+            // A short sound, unless the app plays its own or asks for silence.
+            const hints = n.hints || {}
+            if (!hints["suppress-sound"] && !hints["sound-file"] && !hints["sound-name"])
+                Audio.chime(n.urgency === NotificationUrgency.Critical ? "dialog-warning" : "message-new-instant")
             root.popupIds = root.popupIds.concat([n.id])
             if (Config.notifKeepUrgent && n.urgency === NotificationUrgency.Critical) return
             const timeout = n.expireTimeout > 0 ? n.expireTimeout : Math.max(1, Config.notifTimeout) * 1000

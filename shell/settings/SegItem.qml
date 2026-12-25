@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.core
 import qs.widgets
+import qs.m3 as M3
 
 // One entry of a SegGroup: shaped colour icon, title, description, a trailing
 // control, and optional full-width content underneath (`extra`).
@@ -29,8 +30,8 @@ Rectangle {
     readonly property var siblings: parent ? parent.visibleChildren.filter(c => c.height > 0) : []
     readonly property bool first: siblings.length > 0 && siblings[0] === root
     readonly property bool last: siblings.length > 0 && siblings[siblings.length - 1] === root
-    readonly property int outer: Theme.cornerXL
-    readonly property int inner: area.pressed ? Theme.cornerL : Theme.cornerXS
+    readonly property int outer: M3.Md.cornerL
+    readonly property int inner: area.pressed ? M3.Md.cornerM : M3.Md.cornerXS
 
     // A screen reader hears the row's title and description as the
     // context of the switch or button in it; a clickable row is a button.
@@ -46,8 +47,8 @@ Rectangle {
     Keys.onReturnPressed: event => { if (clickable) root.clicked(); event.accepted = clickable }
 
     Layout.fillWidth: true
-    implicitHeight: layout.implicitHeight + 28
-    color: Theme.surfaceContainerHigh
+    implicitHeight: Math.max(description.length > 0 ? 72 : 56, layout.implicitHeight + 24)
+    color: M3.Md.surfaceContainer
     topLeftRadius: first ? outer : inner
     topRightRadius: first ? outer : inner
     bottomLeftRadius: last ? outer : inner
@@ -63,8 +64,8 @@ Rectangle {
         topRightRadius: parent.topRightRadius
         bottomLeftRadius: parent.bottomLeftRadius
         bottomRightRadius: parent.bottomRightRadius
-        color: Theme.ink
-        opacity: !area.enabled ? 0 : (area.pressed ? 0.12 : (area.containsMouse || root.activeFocus ? 0.06 : 0))
+        color: M3.Md.surfaceInk
+        opacity: !area.enabled ? 0 : (area.pressed ? M3.Md.pressOpacity : (area.containsMouse || root.activeFocus ? M3.Md.hoverOpacity : 0))
         Behavior on opacity { Fade {} }
     }
 
@@ -79,9 +80,11 @@ Rectangle {
 
     ColumnLayout {
         id: layout
-        x: 18
-        y: 14
-        width: parent.width - 36
+        x: 16
+        // A binding, not an anchor: a released anchor leaves y at its last
+        // value, which drew rows with content below on top of the page.
+        y: below.showing ? 12 : Math.round((parent.height - height) / 2)
+        width: parent.width - 32
         spacing: 0
 
         RowLayout {
@@ -99,38 +102,39 @@ Rectangle {
 
             Item {
                 visible: root.icon.length > 0
-                implicitWidth: 42
-                implicitHeight: 42
+                implicitWidth: 40
+                implicitHeight: 40
                 Blob {
                     anchors.fill: parent
                     lobes: root.lobes
-                    fill: Theme.hueContainer(root.hue)
+                    fill: M3.Md.accent(root.hue)
                 }
-                MIcon {
+                M3.Icon {
                     anchors.centerIn: parent
-                    icon: root.icon
+                    name: root.icon
                     size: 22
                     filled: true
-                    color: Theme.hueInk(root.hue)
+                    color: M3.Md.accentInk(root.hue)
                 }
             }
 
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 1
-                Label {
+                M3.Txt {
                     Layout.fillWidth: true
+                    role: "bodyLarge"
                     text: root.title
-                    font.pixelSize: Theme.textTitle
-                    font.weight: Font.DemiBold
                 }
-                Label {
+                M3.Txt {
                     Layout.fillWidth: true
                     visible: text.length > 0
+                    role: "bodyMedium"
                     text: root.description
                     wrapMode: Text.Wrap
-                    font.pixelSize: Theme.textLabel + 1
-                    color: Theme.inkMuted
+                    lineHeightMode: Text.ProportionalHeight
+                    lineHeight: 1
+                    color: M3.Md.surfaceVariantInk
                 }
             }
 

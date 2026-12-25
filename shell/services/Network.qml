@@ -28,7 +28,17 @@ Singleton {
         wifiEnabled = on
         Quickshell.execDetached(["nmcli", "radio", "wifi", on ? "on" : "off"])
     }
-    function refresh() { query.running = true }
+    function refresh() { if (Backend.connected) take(Backend.network); else query.running = true }
+    // From voidlined, when it is there (NetworkManager over D-Bus).
+    function take(n) {
+        if (!n) return
+        available = n.available === true
+        wifiEnabled = n.wifiEnabled === true
+        type = n.type || ""
+        name = n.name || ""
+    }
+    Connections { target: Backend; function onNetworkChanged() { root.take(Backend.network) } }
+    Component.onCompleted: take(Backend.network)
 
     Process {
         id: query
@@ -47,6 +57,7 @@ Singleton {
             }
         }
         onExited: code => {
+            if (Backend.connected) { root.take(Backend.network); return }
             root.available = code === 0
             if (code === 0) monitor.running = true
         }
@@ -54,12 +65,17 @@ Singleton {
 
     Process {
         id: monitor
-        command: ["nmcli", "monitor"]
+        running: false
+        onRunningChanged: if (running && Backend.connected) running = false
+        command: Shell.solo("nmcli", ["nmcli", "monitor"])
         stdout: SplitParser { onRead: debounce.restart() }
         onExited: debounce.restart()
     }
 
     // nmcli monitor exits with NetworkManager. Probe only while disconnected.
-    Timer { interval: 5000; repeat: true; running: !root.available; onTriggered: root.refresh() }
+    Timer { interval: 5000; repeat: true; running: !root.available && !Backend.connected; onTriggered: root.refresh() }
+    // voidlined gone again: back to nmcli.
+    property bool viaBackend: Backend.connected
+    onViaBackendChanged: { if (viaBackend) monitor.running = false; else refresh() }
     Timer { id: debounce; interval: 400; onTriggered: root.refresh() }
 }

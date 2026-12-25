@@ -1,187 +1,76 @@
 import Quickshell
 import QtQuick
-import QtQuick.Layouts
 import qs.core
+import qs.m3 as M3
 import qs.services
 import qs.widgets
 
-// The next events from the calendar, today included.
-// Variants (options.style): "list", "sheet" (today's date as a calendar
-// sheet next to the list) and "next" (only the next event, large).
+// Agenda: the day as a large number with its name ("today"), then the next
+// events as rows; "list" shows only the rows. From the Events service (your
+// own events and the calendars you added); an empty stretch says so.
 Item {
-    id: root
-    // Its accent colour (option "accent"): the theme's or one of its own.
-    readonly property var pal: Widgets.palette(options.accent)
+    id: w
     property var options: ({})
-    readonly property string look: ["sheet", "next"].includes(options.style) ? options.style : "list"
-
-    implicitWidth: look === "sheet" ? 360 : 300
-    implicitHeight: look === "list" ? column.implicitHeight : (look === "sheet" ? sheet.implicitHeight : nextLook.implicitHeight)
-
-    SystemClock { id: clock; precision: SystemClock.Minutes }
-    readonly property date today: new Date(clock.date.getFullYear(), clock.date.getMonth(), clock.date.getDate())
-    // [{ date, e, inDays }], at most six.
-    readonly property var upcoming: {
+    property bool live: true
+    readonly property string variant: options.style === "list" ? "list" : "today"
+    readonly property var pal: Widgets.palette(options.accent)
+    SystemClock { id: clock; precision: SystemClock.Minutes; enabled: w.live }
+    readonly property date now: clock.date
+    readonly property date today: new Date(now.getFullYear(), now.getMonth(), now.getDate())
+    // [{ date, e, inDays }], at most three.
+    readonly property var next: {
         void Events.all
         const out = []
-        const days = Number(root.options.days) || 7
-        for (let i = 0; i < days && out.length < 6; ++i) {
+        const days = Number(options.days) || 7
+        for (let i = 0; i < days && out.length < 3; ++i) {
             const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i)
-            for (const e of Events.on(d)) if (out.length < 6) out.push({ date: d, e: e, inDays: i })
+            for (const e of Events.on(d)) if (out.length < 3) out.push({ date: d, e: e, inDays: i })
         }
         return out
     }
     function when(item) {
-        const day = item.inDays === 0 ? Lang.t("Today") : (item.inDays === 1 ? Lang.t("Tomorrow") : Lang.date(item.date, "ddd d"))
-        return item.e.time ? day + ", " + item.e.time : day
+        const day = item.inDays === 0 ? "" : item.inDays === 1 ? Lang.t("Tomorrow") : Lang.date(item.date, "ddd d")
+        return [day, item.e.time || ""].filter(x => x).join(" ") || Lang.t("All day")
     }
+    implicitWidth: 330; implicitHeight: variant === "list" ? 180 : 240
+    readonly property real cardRadius: M3.Md.cornerXXL
 
-    ColumnLayout {
-        id: column
-        visible: root.look === "list"
-        width: parent.width
-        spacing: 10
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 8
-            MIcon { icon: "event"; size: 18; color: root.pal.accent }
-            Label { Layout.fillWidth: true; text: Lang.t("Agenda"); font.weight: Font.Bold }
-            IconBtn {
-                icon: "add"
-                size: 30
-                label: Lang.t("Calendar")
-                onClicked: Shell.toggle("calendar", null)
-            }
+    Row {
+        visible: w.variant === "today"
+        x: 20; y: 14; spacing: 12
+        WNum { px: 76; text: w.now.getDate(); color: w.pal.accent }
+        Column {
+            anchors.verticalCenter: parent.verticalCenter
+            M3.Txt { role: "titleLarge"; text: Lang.date(w.now, "dddd") }
+            M3.Txt { role: "bodyMedium"; color: M3.Md.surfaceVariantInk; text: Lang.date(w.now, "MMMM yyyy") }
         }
-
-        Label {
-            visible: root.upcoming.length === 0
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            color: Theme.inkMuted
-            text: Lang.t("Nothing planned.")
-        }
-
+    }
+    Column {
+        x: 16; y: w.variant === "list" ? 16 : 112; width: parent.width - 32
+        spacing: 6
         Repeater {
-            model: root.upcoming
-            RowLayout {
-                id: line
-                required property var modelData
-                Layout.fillWidth: true
-                spacing: 10
-                Rectangle {
-                    implicitWidth: 4
-                    Layout.fillHeight: true
-                    radius: 2
-                    color: line.modelData.inDays === 0 ? root.pal.accent : (line.modelData.e.own ? Theme.tertiary : Theme.secondary)
-                }
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 0
-                    Label { Layout.fillWidth: true; elide: Text.ElideRight; text: line.modelData.e.title; font.weight: Font.DemiBold }
-                    Label { Layout.fillWidth: true; elide: Text.ElideRight; text: root.when(line.modelData); font.pixelSize: Theme.textLabelS; color: Theme.inkMuted }
-                }
-            }
-        }
-    }
-
-    // ---- sheet: a calendar sheet and the list ----------------------------------------
-    RowLayout {
-        id: sheet
-        visible: root.look === "sheet"
-        width: parent.width
-        spacing: 16
-        Rectangle {
-            Layout.alignment: Qt.AlignTop
-            implicitWidth: 96
-            implicitHeight: 108
-            radius: Theme.cornerL
-            color: Theme.surfaceContainerHighest
-            clip: true
+            model: w.next
             Rectangle {
-                width: parent.width
-                height: 30
-                color: root.pal.accent
-                Label {
-                    anchors.centerIn: parent
-                    text: Lang.date(clock.date, "MMMM")
-                    font.pixelSize: Theme.textLabel
-                    font.weight: Font.Black
-                    color: root.pal.onAccent
-                }
-            }
-            Label {
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: 30
-                text: clock.date.getDate()
-                font.pixelSize: 52
-                font.weight: Font.Black
-            }
-            Label {
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 6
-                text: Lang.date(clock.date, "dddd")
-                font.pixelSize: Theme.textLabelS
-                color: Theme.inkMuted
+                id: row
+                required property var modelData
+                required property int index
+                width: parent.width; height: 36; radius: 18
+                color: index === 0 ? M3.Md.secondaryContainer : M3.Md.surfaceContainerHighest
+                Rectangle { x: 6; y: 6; width: 24; height: 24; radius: 12; color: [w.pal.accent, M3.Md.tertiary, M3.Md.secondary][row.index] }
+                M3.Txt { x: 40; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 40 - when.width - 24; role: "labelLarge"; text: row.modelData.e.title; elide: Text.ElideRight }
+                M3.Txt { id: when; anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } role: "labelMedium"; color: M3.Md.surfaceVariantInk; text: w.when(row.modelData) }
             }
         }
-        ColumnLayout {
-            Layout.fillWidth: true
-            Layout.alignment: Qt.AlignTop
-            spacing: 8
-            Label {
-                visible: root.upcoming.length === 0
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-                color: Theme.inkMuted
-                text: Lang.t("Nothing planned.")
-            }
-            Repeater {
-                model: root.upcoming.slice(0, 4)
-                ColumnLayout {
-                    id: item
-                    required property var modelData
-                    Layout.fillWidth: true
-                    spacing: 0
-                    Label { Layout.fillWidth: true; elide: Text.ElideRight; text: item.modelData.e.title; font.weight: Font.DemiBold }
-                    Label { Layout.fillWidth: true; elide: Text.ElideRight; text: root.when(item.modelData); font.pixelSize: Theme.textLabelS; color: item.modelData.inDays === 0 ? root.pal.accent : Theme.inkMuted }
-                }
-            }
-        }
-    }
-
-    // ---- next: the next event, large --------------------------------------------------
-    ColumnLayout {
-        id: nextLook
-        visible: root.look === "next"
-        width: parent.width
-        spacing: 4
-        readonly property var first: root.upcoming.length > 0 ? root.upcoming[0] : null
-        Label {
-            text: nextLook.first ? root.when(nextLook.first) : Lang.t("Agenda")
-            font.pixelSize: Theme.textLabel
-            font.weight: Font.Black
-            color: root.pal.accent
-        }
-        Label {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            maximumLineCount: 2
-            elide: Text.ElideRight
-            text: nextLook.first ? nextLook.first.e.title : Lang.t("Nothing planned.")
-            font.pixelSize: Theme.textHeadline
-            font.weight: Font.Black
-            color: nextLook.first ? Theme.ink : Theme.inkMuted
-        }
-        Label {
-            visible: root.upcoming.length > 1
-            text: Lang.t("then %1", root.upcoming.length > 1 ? root.upcoming[1].e.title : "")
-            font.pixelSize: Theme.textLabel
-            color: Theme.inkMuted
-            elide: Text.ElideRight
-            Layout.fillWidth: true
+        Rectangle {
+            visible: w.next.length === 0
+            width: parent.width; height: w.variant === "list" ? 148 : 104; radius: M3.Md.cornerXL
+            color: M3.Md.surfaceContainerHighest
+            Row { anchors.centerIn: parent; spacing: 12
+                Blob { size: 48; lobes: 9; fill: M3.Md.tertiaryContainer
+                    M3.Icon { anchors.centerIn: parent; name: "event_available"; filled: true; color: M3.Md.tertiaryContainerInk } }
+                Column { anchors.verticalCenter: parent.verticalCenter
+                    M3.Txt { role: "titleSmall"; text: Lang.t("No events") }
+                    M3.Txt { role: "bodySmall"; color: M3.Md.surfaceVariantInk; text: Lang.t("The day is yours") } } }
         }
     }
 }

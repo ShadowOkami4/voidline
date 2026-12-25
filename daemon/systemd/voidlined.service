@@ -1,0 +1,11 @@
+[Unit]
+Description=Voidline background service: system load, network, drives, device and session events for the shell
+Documentation=https://github.com/ShadowOkami4/voidline/blob/main/docs/backend.md
+Requires=voidlined.socket
+After=voidlined.socket
+
+[Service]
+# install.sh points this at ~/.local/bin/voidlined when it builds it itself.
+ExecStart=/usr/bin/voidlined
+Restart=on-failure
+RestartSec=2

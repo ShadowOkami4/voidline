@@ -18,11 +18,21 @@ QtObject {
         appId: (t.wayland && t.wayland.appId) || (t.lastIpcObject && t.lastIpcObject.class) || "",
         title: t.title || "",
         // Hyprland keeps the last window "activated" on an empty workspace.
-        focused: t.activated && (!Hyprland.focusedWorkspace || !t.workspace || t.workspace.id < 0 || t.workspace.id === Hyprland.focusedWorkspace.id),
+        focused: (t.wayland ? t.wayland.activated : t.activated) && (!Hyprland.focusedWorkspace || !t.workspace || t.workspace.id < 0 || t.workspace.id === Hyprland.focusedWorkspace.id),
         minimized: !!t.workspace && t.workspace.name === root.stashName,
         workspace: t.workspace ? t.workspace.id : 0,
+        fullscreen: t.wayland ? t.wayland.fullscreen : t.lastIpcObject?.fullscreen === 2,
+        floating: t.lastIpcObject?.floating === true,
         handle: t.wayland ?? null
     }))
+
+    // The workspace on screen `output` holds a window that is not floating
+    // (tiled, maximised or fullscreen): the desktop there is hidden.
+    function covered(output) {
+        const m = Hyprland.monitors.values.find(m => m.name === output)
+        const ws = m && m.activeWorkspace ? m.activeWorkspace.id : null
+        return ws !== null && windows.some(w => w.workspace === ws && !w.minimized && !w.floating)
+    }
 
     readonly property var workspaces: {
         const existing = Hyprland.workspaces.values.filter(w => w.id > 0)
@@ -60,8 +70,14 @@ QtObject {
     }
     function moveToWorkspace(id, ws) { dsp(`hl.dsp.window.move({ window = "${sel(id)}", workspace = ${Number(ws.id)}, follow = false })`) }
     function quit() { dsp("hl.dsp.exit()") }
+    // To the workspace in view on that screen.
+    function moveToScreen(id, output) {
+        const m = Hyprland.monitors.values.find(m => m.name === output)
+        if (m && m.activeWorkspace) dsp(`hl.dsp.window.move({ window = "${sel(id)}", workspace = ${Number(m.activeWorkspace.id)}, follow = false })`)
+    }
 
     // ---- placing windows -------------------------------------------------------------
+    function ensureFullscreen(id) { dsp(`hl.dsp.window.fullscreen({ window = "${sel(id)}", mode = "fullscreen", action = "set" })`) }
     function toggleMaximize(id) { dsp(`hl.dsp.window.fullscreen({ window = "${sel(id)}", mode = "maximized", action = "toggle" })`) }
     function tile(id) {
         dsp(`hl.dsp.window.fullscreen({ window = "${sel(id)}", mode = "maximized", action = "unset" })`)
@@ -118,17 +134,25 @@ QtObject {
     // The toplevel can outlive an XWayland unmap. Use explicit mapped flags
     // from the full snapshot, never infer visibility from title or size.
     property var mapping: null
-    readonly property string addresses: Hyprland.toplevels.values.map(t => t.address).sort().join(",")
+    readonly property string addresses: Array.from(Hyprland.toplevels?.values ?? []).map(t => String(t?.address ?? "")).sort().join(",")
     onAddressesChanged: if (syncTasks) syncTasks.start()
     property int generation: 0
     property int requested: 0
     property Timer retryTasks: Timer { interval: 1500; onTriggered: root.syncTasks.start() }
     property Process taskSnapshot: Process {
-        command: ["hyprctl", "-j", "clients", "-a"]
+        command: ["hyprctl", "-j", "clients"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    const flags = Tasks.snapshot(JSON.parse(text))
+                    const clients = JSON.parse(text)
+                    const flags = Tasks.snapshot(clients)
+                    // `clients -a` also walks unmapped XWayland helper surfaces.
+                    // Hyprland 0.57.2 can abort while formatting those records.
+                    // The regular client list is authoritative for mapped task surfaces.
+                    for (const t of (Hyprland.toplevels?.values ?? [])) {
+                        const id = Tasks.address(t.address)
+                        if (flags[id] === undefined) flags[id] = false
+                    }
                     if (root.requested !== root.generation) return
                     root.mapping = flags
                     root.retryTasks.stop()
@@ -155,6 +179,9 @@ QtObject {
     property Connections plug: Connections {
         target: Hyprland
         function onRawEvent(event) {
+            // Floating or not is only in the toplevels' IPC data.
+            if (event.name === "fullscreen" || event.name === "changefloatingmode" || event.name === "openwindow")
+                Hyprland.refreshToplevels()
             if (event.name === "openwindow" || event.name === "closewindow") {
                 root.generation++
                 const id = Tasks.address(String(event.data).split(",")[0])

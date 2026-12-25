@@ -1,79 +1,70 @@
 import Quickshell
 import QtQuick
-import QtQuick.Layouts
 import qs.core
+import qs.m3 as M3
 import qs.services
 import qs.widgets
 
-// A date-only calendar. Noon keeps day arithmetic clear of DST changes.
-ColumnLayout {
-    id: root
+// Month: the name large, the weekdays and the days; today sits on a
+// cookie, weekends are quieter. "week" shows only this week.
+Item {
+    id: w
     property var options: ({})
+    property bool live: true
+    readonly property string variant: options.style === "week" ? "week" : "month"
     readonly property var pal: Widgets.palette(options.accent)
-    readonly property bool week: options.style === "week"
-    readonly property date today: clock.date
-    readonly property int year: today.getFullYear()
-    readonly property int monthIndex: today.getMonth()
-    readonly property int first: Lang.locale.firstDayOfWeek % 7
-    readonly property int offset: (new Date(year, monthIndex, 1, 12).getDay() - first + 7) % 7
-    readonly property int days: new Date(year, monthIndex + 1, 0, 12).getDate()
-    readonly property int start: week ? today.getDate() - (today.getDay() - first + 7) % 7 : 1 - offset
-    spacing: 12
+    SystemClock { id: clock; precision: SystemClock.Hours; enabled: w.live }
+    readonly property date now: clock.date
+    // Where the week starts (0 Sunday … 6 Saturday), from your language.
+    readonly property int weekStart: Lang.locale.firstDayOfWeek % 7
+    readonly property int first: (new Date(now.getFullYear(), now.getMonth(), 1).getDay() - weekStart + 7) % 7
+    readonly property int days: new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
+    readonly property var start: { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate()); d.setDate(d.getDate() - (d.getDay() - weekStart + 7) % 7); return d }
+    function weekday(i, format) { return Lang.locale.dayName((weekStart + i) % 7, format) }
+    function quiet(i) { const d = (weekStart + i) % 7; return d === 0 || d === 6 }
+    implicitWidth: variant === "week" ? 420 : 330; implicitHeight: variant === "week" ? 150 : 340
+    readonly property real cardRadius: M3.Md.cornerXXL
 
-    SystemClock { id: clock; precision: SystemClock.Minutes }
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: 10
-        Blob {
-            size: 40
-            lobes: 7
-            fill: root.pal.soft
-            MIcon { anchors.centerIn: parent; icon: "calendar_month"; size: 22; color: root.pal.onSoft }
-        }
-        Label {
-            Layout.fillWidth: true
-            horizontalAlignment: Text.AlignLeft
-            text: Lang.date(root.today, "MMMM")
-            font.pixelSize: Theme.textHeadline
-            font.weight: Font.Black
-        }
-        Label { text: root.year; color: root.pal.accent; font.weight: Font.Bold }
-    }
-    GridLayout {
-        columns: 7
-        rowSpacing: 4
-        columnSpacing: 4
-        LayoutMirroring.enabled: false
-        LayoutMirroring.childrenInherit: true
+    M3.Txt { x: 22; y: 16; role: "headlineMedium"; emphasized: true; text: Lang.date(w.now, "MMMM"); color: w.pal.accent }
+    Row {
+        visible: w.variant === "week"
+        anchors.centerIn: parent; anchors.verticalCenterOffset: 14
+        spacing: 6
         Repeater {
             model: 7
-            Label {
+            Column {
+                id: wd
                 required property int index
-                Layout.preferredWidth: 38
-                horizontalAlignment: Text.AlignHCenter
-                text: Lang.date(new Date(root.year, root.monthIndex, root.start + index, 12), "ddd")
-                font.pixelSize: Theme.textLabelS
-                font.weight: Font.Bold
-                color: Theme.inkMuted
+                readonly property var day: new Date(w.start.getFullYear(), w.start.getMonth(), w.start.getDate() + index)
+                readonly property bool today: day.getDate() === w.now.getDate() && day.getMonth() === w.now.getMonth()
+                spacing: 6
+                M3.Txt { anchors.horizontalCenter: parent.horizontalCenter; role: "labelMedium"; color: M3.Md.surfaceVariantInk; text: w.weekday(wd.index, Locale.ShortFormat).slice(0, 2) }
+                Item { width: 50; height: 50
+                    Blob { anchors.centerIn: parent; size: 50; lobes: wd.today ? 8 : 0; fill: wd.today ? w.pal.accent : M3.Md.surfaceContainerHighest }
+                    WNum { anchors.centerIn: parent; px: 20; text: wd.day.getDate(); color: wd.today ? w.pal.onAccent : M3.Md.surfaceInk } }
             }
         }
+    }
+    Grid {
+        visible: w.variant === "month"
+        x: 14; y: 66
+        columns: 7; columnSpacing: 0; rowSpacing: 0
         Repeater {
-            model: root.week ? 7 : 7 * Math.ceil((root.offset + root.days) / 7)
-            Rectangle {
+            model: 7
+            M3.Txt { required property int index; width: 43; height: 28; horizontalAlignment: Text.AlignHCenter; role: "labelMedium"; color: M3.Md.surfaceVariantInk
+                text: w.weekday(index, Locale.NarrowFormat) }
+        }
+        Repeater {
+            model: w.first + w.days
+            Item {
+                id: cell
                 required property int index
-                readonly property int day: root.start + index
-                readonly property bool current: day === root.today.getDate()
-                readonly property bool outside: day < 1 || day > root.days
-                implicitWidth: 38
-                implicitHeight: 34
-                radius: 17
-                color: current ? root.pal.accent : "transparent"
-                Label {
-                    anchors.centerIn: parent
-                    text: parent.outside ? (root.week ? new Date(root.year, root.monthIndex, parent.day, 12).getDate() : "") : parent.day
-                    font.weight: parent.current ? Font.Black : Font.DemiBold
-                    color: parent.current ? root.pal.onAccent : parent.outside ? Theme.inkMuted : Theme.ink
-                }
+                readonly property int day: index - w.first + 1
+                readonly property bool today: day === w.now.getDate()
+                width: 43; height: 40
+                Blob { visible: cell.today; anchors.centerIn: parent; size: 40; lobes: 8; fill: w.pal.accent }
+                M3.Txt { visible: cell.day > 0; anchors.centerIn: parent; role: cell.today ? "titleMedium" : "bodyMedium"; emphasized: cell.today; text: cell.day
+                    color: cell.today ? w.pal.onAccent : (w.quiet(cell.index % 7) ? M3.Md.surfaceVariantInk : M3.Md.surfaceInk) }
             }
         }
     }

@@ -1,6 +1,6 @@
 [package]
 name = "voidlinectl"
-version = "0.4.0"
+version = "0.4.2"
 edition = "2021"
 description = "Command-line control for the Voidline desktop shell"
 license = "MIT"

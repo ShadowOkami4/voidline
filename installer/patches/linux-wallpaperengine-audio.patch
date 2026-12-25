@@ -1,0 +1,1611 @@
+diff --git a/src/WallpaperEngine/Application/WallpaperApplication.cpp b/src/WallpaperEngine/Application/WallpaperApplication.cpp
+index c9107afc..eb6c2d4c 100644
+--- a/src/WallpaperEngine/Application/WallpaperApplication.cpp
++++ b/src/WallpaperEngine/Application/WallpaperApplication.cpp
+@@ -1,3 +1,6 @@
++#include <fstream>
++#include <map>
++#include <cstdio>
+ #include "WallpaperApplication.h"
+ 
+ #include "Steam/FileSystem/FileSystem.h"
+@@ -23,6 +26,7 @@
+ #endif /* DEMOMODE */
+ 
+ #include <algorithm>
++#include <map>
+ #include <climits>
+ #include <numeric>
+ #include <unistd.h>
+@@ -176,6 +180,96 @@ AssetLocatorUniquePtr WallpaperApplication::setupAssetLocator (const std::string
+ 	"}"
+     );
+ 
++    //
++    // Voidline: Wallpaper Engine's HDR bloom (see CScene). One effect file per
++    // number of iterations; the shaders sample with the bound texture's size.
++    //
++    const std::string hdrVert = "attribute vec3 a_Position;\n"
++				"attribute vec2 a_TexCoord;\n"
++				"varying vec2 v_TexCoord;\n"
++				"void main () {\n"
++				"gl_Position = vec4 (a_Position, 1.0);\n"
++				"v_TexCoord = a_TexCoord;\n"
++				"}";
++    const std::string hdrHead = "varying vec2 v_TexCoord;\n"
++				"uniform sampler2D g_Texture0;\n"
++				"uniform vec4 g_Texture0Resolution;\n"
++				"vec3 box (float d) {\n"
++				"vec2 t = d / g_Texture0Resolution.xy;\n"
++				"return 0.25 * (texSample2D (g_Texture0, v_TexCoord + vec2 (-t.x, -t.y)).rgb\n"
++				"+ texSample2D (g_Texture0, v_TexCoord + vec2 (t.x, -t.y)).rgb\n"
++				"+ texSample2D (g_Texture0, v_TexCoord + vec2 (-t.x, t.y)).rgb\n"
++				"+ texSample2D (g_Texture0, v_TexCoord + vec2 (t.x, t.y)).rgb);\n"
++				"}\n";
++    const std::map<std::string, std::string> hdrFrag = {
++	{ "hdr_prefilter",
++	  hdrHead
++	      + "uniform float g_BloomStrength; // {\"material\":\"bloomstrength\",\"default\":2}\n"
++		"uniform float g_BloomThreshold; // {\"material\":\"bloomthreshold\",\"default\":1}\n"
++		"uniform float g_BloomKnee; // {\"material\":\"bloomknee\",\"default\":0.1}\n"
++		"uniform vec3 g_BloomTint; // {\"material\":\"bloomtint\",\"default\":\"1 1 1\"}\n"
++		"void main () {\n"
++		"vec3 c = max (vec3 (0.0, 0.0, 0.0), box (0.5));\n"
++		"float br = max (c.r, max (c.g, c.b));\n"
++		"float soft = clamp (br - g_BloomThreshold + g_BloomKnee, 0.0, 2.0 * g_BloomKnee);\n"
++		"soft = soft * soft / (4.0 * g_BloomKnee + 0.00001);\n"
++		"float part = max (soft, br - g_BloomThreshold) / max (br, 0.00001);\n"
++		"gl_FragColor = vec4 (c * part * g_BloomStrength * g_BloomTint, 1.0);\n"
++		"}" },
++	{ "hdr_down", hdrHead + "void main () {\ngl_FragColor = vec4 (box (1.0), 1.0);\n}" },
++	{ "hdr_up",
++	  hdrHead
++	      + "uniform float g_BloomScatter; // {\"material\":\"scatter\",\"default\":1}\n"
++		"void main () {\ngl_FragColor = vec4 (box (0.5) * g_BloomScatter, 1.0);\n}" },
++	{ "hdr_combine",
++	  "varying vec2 v_TexCoord;\n"
++	  "uniform sampler2D g_Texture0;\n"
++	  "uniform sampler2D g_Texture1;\n"
++	  "uniform float g_BloomWeight; // {\"material\":\"bloomweight\",\"default\":1}\n"
++	  "void main () {\n"
++	  "gl_FragColor = vec4 (texSample2D (g_Texture0, v_TexCoord).rgb + texSample2D (g_Texture1, v_TexCoord).rgb * g_BloomWeight, 1.0);\n"
++	  "}" },
++    };
++
++    // A virtual file can be read only once, so every pass gets its own
++    // material and shader files.
++    for (int levels = 1; levels <= 8; levels++) {
++	const auto level = [] (int i) { return "_rt_voidlineBloom" + std::to_string (i); };
++	auto passes = JSON::array ();
++	const auto pass = [&] (const std::string& kind, const std::string& target, const JSON& binds) {
++	    const std::string name = "wpenginelinux/b" + std::to_string (levels) + "_" + std::to_string (passes.size ()) + "_" + kind;
++	    vfs.add ("shaders/" + name + ".frag", hdrFrag.at (kind));
++	    vfs.add ("shaders/" + name + ".vert", hdrVert);
++	    vfs.add (
++		"materials/" + name + ".json",
++		JSON ({ { "passes",
++			  JSON::array ({ JSON ({ { "shader", name },
++						 { "blending", kind == "hdr_up" ? "additive" : "normal" },
++						 { "cullmode", "nocull" },
++						 { "depthtest", "disabled" },
++						 { "depthwrite", "disabled" } }) }) } })
++	    );
++	    passes.push_back (JSON ({ { "material", "materials/" + name + ".json" }, { "target", target }, { "bind", binds } }));
++	};
++	pass ("hdr_prefilter", level (1), JSON::array ({ JSON ({ { "name", "_rt_FullFrameBuffer" }, { "index", 0 } }) }));
++	for (int i = 1; i < levels; i++)
++	    pass ("hdr_down", level (i + 1), JSON::array ({ JSON ({ { "name", level (i) }, { "index", 0 } }) }));
++	for (int i = levels - 1; i >= 1; i--)
++	    pass ("hdr_up", level (i), JSON::array ({ JSON ({ { "name", level (i + 1) }, { "index", 0 } }) }));
++	pass (
++	    "hdr_combine", "_rt_FullFrameBuffer",
++	    JSON::array ({ JSON ({ { "name", "_rt_imageLayerComposite_-1_a" }, { "index", 0 } }),
++			   JSON ({ { "name", level (1) }, { "index", 1 } }) })
++	);
++	vfs.add (
++	    "effects/wpenginelinux/hdrbloom" + std::to_string (levels) + ".json",
++	    JSON ({ { "name", "hdrbloom_wpengine_linux" },
++		    { "group", "wpengine_linux_camera" },
++		    { "dependencies", JSON::array () },
++		    { "passes", passes } })
++	);
++    }
++
+     return std::make_unique<AssetLocator> (std::move (container));
+ }
+ 
+@@ -852,6 +946,124 @@ void WallpaperApplication::setup () {
+ #endif /* DEMOMODE */
+ }
+ 
++namespace Voidline {
++int glassCopyMode (const std::string& screen);
++void glassCopyRate (const std::string& screen, int& fps, int& width);
++}
++
++namespace {
++// Voidline: a small copy of what each screen shows, for glass the renderer
++// cannot draw itself (the clock's glass digits), only while the shell asks
++// for it ("copy 1" in <screen>.glass, see RenderContext.cpp). Written to
++// $VOIDLINE_FRAMES/<screen>.ppm about ten times a second. The pixels are
++// read through a pixel buffer one capture later, so the GPU never waits.
++struct ShellFrame {
++    GLuint fbo = 0, texture = 0, pbo = 0;
++    int width = 0, height = 0;
++    bool pending = false, topIsStart = false;
++};
++
++void writeShellFrames (WallpaperEngine::Render::RenderContext& context, const std::string& dir) {
++    static std::map<std::string, ShellFrame> frames;
++    static const int wanted = [] {
++	const char* v = getenv ("VOIDLINE_FRAMES_WIDTH");
++	const int w = v ? atoi (v) : 640;
++	return std::clamp (w, 64, 1920);
++    } ();
++    const bool vflip = context.getOutput ().renderVFlip ();
++    const auto& wallpapers = context.getWallpapers ();
++
++    static std::map<std::string, std::chrono::steady_clock::time_point> lastWritten;
++    for (const auto& [screen, viewport] : context.getOutput ().getViewports ()) {
++	const auto it = wallpapers.find (screen);
++	const int mode = it == wallpapers.end () ? 0 : Voidline::glassCopyMode (screen);
++	if (mode == 0)
++	    continue;
++	// mode 1: a small copy ten times a second; mode 2 (the lock screen
++	// plays the scene itself): as often and as large as the shell asks,
++	// by default every frame at the screen's width
++	int fps = 0, askedWidth = 0;
++	Voidline::glassCopyRate (screen, fps, askedWidth);
++	const auto nowTime = std::chrono::steady_clock::now ();
++	const auto gap = mode == 2 ? (fps > 0 ? std::chrono::microseconds (1000000 / fps) : std::chrono::microseconds (0))
++				   : std::chrono::microseconds (100000);
++	if (nowTime - lastWritten[screen] < gap)
++	    continue;
++	lastWritten[screen] = nowTime;
++	const auto& wallpaper = it->second;
++	viewport->makeCurrent ();
++
++	const int vpWidth = std::max (1, viewport->viewport.z - viewport->viewport.x);
++	const int vpHeight = std::max (1, viewport->viewport.w - viewport->viewport.y);
++	const int width = std::min (mode == 2 ? (askedWidth > 0 ? askedWidth : vpWidth) : wanted, vpWidth);
++	const int height = std::max (1, width * vpHeight / vpWidth);
++	ShellFrame& frame = frames[screen];
++
++	// the copy asked for last time: into the file
++	if (frame.pending) {
++	    frame.pending = false;
++	    glBindBuffer (GL_PIXEL_PACK_BUFFER, frame.pbo);
++	    const auto* pixels = static_cast<const uint8_t*> (glMapBuffer (GL_PIXEL_PACK_BUFFER, GL_READ_ONLY));
++	    if (pixels != nullptr) {
++		const std::string path = dir + "/" + screen + ".ppm";
++		const std::string part = path + ".part";
++		if (FILE* out = fopen (part.c_str (), "wb")) {
++		    fprintf (out, "P6\n%d %d\n255\n", frame.width, frame.height);
++		    const size_t row = static_cast<size_t> (frame.width) * 3;
++		    // rows come bottom first
++		    for (int y = 0; y < frame.height; y++) {
++			const int src = frame.topIsStart ? y : frame.height - 1 - y;
++			fwrite (pixels + static_cast<size_t> (src) * row, 1, row, out);
++		    }
++		    fclose (out);
++		    rename (part.c_str (), path.c_str ());
++		}
++	    }
++	    glUnmapBuffer (GL_PIXEL_PACK_BUFFER);
++	    glBindBuffer (GL_PIXEL_PACK_BUFFER, 0);
++	}
++
++	if (frame.width != width || frame.height != height) {
++	    if (frame.fbo == 0) {
++		glGenFramebuffers (1, &frame.fbo);
++		glGenTextures (1, &frame.texture);
++		glGenBuffers (1, &frame.pbo);
++	    }
++	    frame.width = width;
++	    frame.height = height;
++	    glBindTexture (GL_TEXTURE_2D, frame.texture);
++	    glTexImage2D (GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
++	    glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++	    glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++	    glBindFramebuffer (GL_FRAMEBUFFER, frame.fbo);
++	    glFramebufferTexture2D (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, frame.texture, 0);
++	    glBindBuffer (GL_PIXEL_PACK_BUFFER, frame.pbo);
++	    glBufferData (GL_PIXEL_PACK_BUFFER, static_cast<GLsizeiptr> (width) * height * 3, nullptr, GL_STREAM_READ);
++	    glBindBuffer (GL_PIXEL_PACK_BUFFER, 0);
++	}
++
++	// the part of the scene the screen shows (fill, fit ...), scaled down
++	const auto [ustart, uend, vstart, vend] = wallpaper->getState ().getTextureUVs ();
++	const int w = wallpaper->getWidth (), h = wallpaper->getHeight ();
++	glBindFramebuffer (GL_READ_FRAMEBUFFER, wallpaper->getWallpaperFramebuffer ());
++	glBindFramebuffer (GL_DRAW_FRAMEBUFFER, frame.fbo);
++	glBlitFramebuffer (
++	    static_cast<GLint> (ustart * w), static_cast<GLint> (vstart * h), static_cast<GLint> (uend * w),
++	    static_cast<GLint> (vend * h), 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_LINEAR
++	);
++	// as in takeScreenshot: the scene's buffer is not flipped like the screen
++	frame.topIsStart = vflip;
++	glBindFramebuffer (GL_READ_FRAMEBUFFER, frame.fbo);
++	glBindBuffer (GL_PIXEL_PACK_BUFFER, frame.pbo);
++	glPixelStorei (GL_PACK_ALIGNMENT, 1);
++	glReadPixels (0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
++	glBindBuffer (GL_PIXEL_PACK_BUFFER, 0);
++	glBindFramebuffer (GL_FRAMEBUFFER, 0);
++	frame.pending = true;
++    }
++}
++} // namespace
++
+ void WallpaperApplication::render () {
+     static time_t seconds;
+     static struct tm* timeinfo;
+@@ -939,6 +1151,65 @@ void WallpaperApplication::render () {
+ 
+     this->updatePlaylists ();
+ 
++    // Voidline: tells the shell the wallpaper is on screen, so it can show it
++    // right away instead of waiting a fixed time.
++    static bool toldDrawing = false;
++    if (!toldDrawing && m_videoDriver->getFrameCounter () >= 3) {
++	toldDrawing = true;
++	fprintf (stderr, "voidline: drawing\n");
++	fflush (stderr);
++    }
++
++    // Voidline: settings changed in the shell reach the running scene without
++    // a restart (a restart loads the whole scene again, and for a big one
++    // holds twice the memory for a while). The shell writes "name<TAB>value"
++    // lines to $VOIDLINE_PROPS; changed values are applied like a user change.
++    if (static const char* propsPath = getenv ("VOIDLINE_PROPS"); propsPath != nullptr && *propsPath != '\0') {
++	static auto lastCheck = std::chrono::steady_clock::time_point {};
++	static std::map<std::string, std::string> applied;
++	static bool seeded = false;
++	const auto now = std::chrono::steady_clock::now ();
++	if (now - lastCheck >= std::chrono::milliseconds (250)) {
++	    lastCheck = now;
++	    if (!seeded) {
++		seeded = true;
++		for (const auto& [name, value] : this->m_context.settings.general.properties) {
++		    applied[name] = value;
++		}
++	    }
++	    std::ifstream file (propsPath);
++	    std::string line;
++	    while (file && std::getline (file, line)) {
++		const auto tab = line.find ('\t');
++		if (tab == std::string::npos) {
++		    continue;
++		}
++		const std::string name = line.substr (0, tab);
++		const std::string value = line.substr (tab + 1);
++		const auto known = applied.find (name);
++		if (known != applied.end () && known->second == value) {
++		    continue;
++		}
++		applied[name] = value;
++		for (const auto& [background, info] : this->m_backgrounds) {
++		    if (const auto it = info->properties.find (name); it != info->properties.end ()) {
++			try {
++			    it->second->update (value, DynamicValue::UpdateSource::User);
++			} catch (const std::exception&) {
++			}
++		    }
++		}
++	    }
++	}
++    }
++
++    if (static const char* frameDir = getenv ("VOIDLINE_FRAMES"); frameDir != nullptr && *frameDir != '\0') {
++	static auto lastFrame = std::chrono::steady_clock::time_point {};
++	const auto now = std::chrono::steady_clock::now ();
++	lastFrame = now;
++	writeShellFrames (*this->m_renderContext, frameDir);
++    }
++
+     if (!this->m_context.settings.screenshot.take || this->m_screenShotTaken == true) {
+ 	return;
+     }
+diff --git a/src/WallpaperEngine/Audio/Drivers/Recorders/PulseAudioPlaybackRecorder.cpp b/src/WallpaperEngine/Audio/Drivers/Recorders/PulseAudioPlaybackRecorder.cpp
+index 3a9cd940..8f5e6db9 100644
+--- a/src/WallpaperEngine/Audio/Drivers/Recorders/PulseAudioPlaybackRecorder.cpp
++++ b/src/WallpaperEngine/Audio/Drivers/Recorders/PulseAudioPlaybackRecorder.cpp
+@@ -1,9 +1,14 @@
+ #include "PulseAudioPlaybackRecorder.h"
+ #include "WallpaperEngine/Logging/Log.h"
++#include <algorithm>
++#include <chrono>
+ #include <cmath>
+ #include <cstring>
+ #include <glm/common.hpp>
+ 
++// Voidline: captured as 32-bit float, so the byte buffers hold WAVE_BUFFER_SIZE floats.
++#define WAVE_BUFFER_BYTES (WAVE_BUFFER_SIZE * sizeof (float))
++
+ float movetowards (float current, float target, float maxDelta) {
+     if (abs (target - current) <= maxDelta) {
+ 	return target;
+@@ -50,25 +55,25 @@ void pa_stream_read_cb (pa_stream* stream, const size_t /*nbytes*/, void* userda
+ 	    return;
+ 	}
+     } else if (currentSize > 0 && data) {
+-	const size_t dataToCopy = std::min (currentSize, WAVE_BUFFER_SIZE - recorder->currentWritePointer);
++	const size_t dataToCopy = std::min (currentSize, WAVE_BUFFER_BYTES - recorder->currentWritePointer);
+ 
+ 	// depending on the amount of data available, we might want to read one or multiple frames
+ 	const size_t end = recorder->currentWritePointer + dataToCopy;
+ 
+ 	// this packet will fill the buffer, perform some extra checks for extra full buffers and get the latest one
+-	if (end == WAVE_BUFFER_SIZE) {
+-	    if (const size_t numberOfFullBuffers = (currentSize - dataToCopy) / WAVE_BUFFER_SIZE;
++	if (end == WAVE_BUFFER_BYTES) {
++	    if (const size_t numberOfFullBuffers = (currentSize - dataToCopy) / WAVE_BUFFER_BYTES;
+ 		numberOfFullBuffers > 0) {
+ 		// calculate the start of the last block (we need the end of the previous block, hence the - 1)
+ 		const size_t startOfLastBuffer = std::max (
+-		    dataToCopy + (numberOfFullBuffers - 1) * WAVE_BUFFER_SIZE, currentSize - WAVE_BUFFER_SIZE
++		    dataToCopy + (numberOfFullBuffers - 1) * WAVE_BUFFER_BYTES, currentSize - WAVE_BUFFER_BYTES
+ 		);
+ 		// copy directly into the final buffer
+-		memcpy (recorder->audioBuffer, &data[startOfLastBuffer], WAVE_BUFFER_SIZE * sizeof (uint8_t));
++		memcpy (recorder->audioBuffer, &data[startOfLastBuffer], WAVE_BUFFER_BYTES * sizeof (uint8_t));
+ 		// copy whatever is left to the read/write buffer
+-		recorder->currentWritePointer = currentSize - startOfLastBuffer - WAVE_BUFFER_SIZE;
++		recorder->currentWritePointer = currentSize - startOfLastBuffer - WAVE_BUFFER_BYTES;
+ 		memcpy (
+-		    recorder->audioBufferTmp, &data[startOfLastBuffer + WAVE_BUFFER_SIZE],
++		    recorder->audioBufferTmp, &data[startOfLastBuffer + WAVE_BUFFER_BYTES],
+ 		    recorder->currentWritePointer * sizeof (uint8_t)
+ 		);
+ 	    } else {
+@@ -103,7 +108,7 @@ void pa_server_info_cb (pa_context* ctx, const pa_server_info* info, void* userd
+     auto* recorder = static_cast<PulseAudioPlaybackRecorder::PulseAudioData*> (userdata);
+ 
+     pa_sample_spec spec;
+-    spec.format = PA_SAMPLE_U8;
++    spec.format = PA_SAMPLE_FLOAT32LE;
+     spec.rate = 44100;
+     spec.channels = 1;
+ 
+@@ -143,7 +148,8 @@ void pa_server_info_cb (pa_context* ctx, const pa_server_info* info, void* userd
+ 
+     // 10 = latency msecs, 750 = max msecs to store
+     size_t bytesPerSec = pa_bytes_per_second (&spec);
+-    attr.fragsize = bytesPerSec * 10 / 100;
++    // Voidline: 20 ms pieces, so the bars follow the beat (about 45 updates a second).
++    attr.fragsize = bytesPerSec * 2 / 100;
+     attr.maxlength = attr.fragsize + bytesPerSec * 750 / 100;
+ 
+     if (pa_stream_connect_record (recorder->captureStream, monitor_name.c_str (), &attr, PA_STREAM_ADJUST_LATENCY)
+@@ -196,8 +202,8 @@ void pa_context_notify_cb (pa_context* ctx, void* userdata) {
+ PulseAudioPlaybackRecorder::PulseAudioPlaybackRecorder () :
+     m_captureData (
+ 	{ .kisscfg = kiss_fftr_alloc (WAVE_BUFFER_SIZE, 0, nullptr, nullptr),
+-	  .audioBuffer = new uint8_t[WAVE_BUFFER_SIZE],
+-	  .audioBufferTmp = new uint8_t[WAVE_BUFFER_SIZE] }
++	  .audioBuffer = new uint8_t[WAVE_BUFFER_BYTES] (),
++	  .audioBufferTmp = new uint8_t[WAVE_BUFFER_BYTES] () }
+     ) {
+     this->m_mainloop = pa_mainloop_new ();
+     this->m_mainloopApi = pa_mainloop_get_api (this->m_mainloop);
+@@ -232,19 +238,27 @@ PulseAudioPlaybackRecorder::~PulseAudioPlaybackRecorder () {
+ }
+ 
+ void PulseAudioPlaybackRecorder::update () {
+-    pa_mainloop_iterate (this->m_mainloop, 0, nullptr);
+-
+-    // interpolate current values to the destination
++    // Voidline: take everything that arrived since the last frame, not one piece.
++    for (int i = 0; i < 16 && pa_mainloop_iterate (this->m_mainloop, 0, nullptr) > 0; i++) { }
++
++    // Voidline: rise quickly, fall slower, like Wallpaper Engine. Rates per
++    // 1/60 s, scaled by the real time since the last frame, so 60 Hz and
++    // 144 Hz screens see the same motion.
++    static auto last = std::chrono::steady_clock::now ();
++    const auto now = std::chrono::steady_clock::now ();
++    const float frames = std::clamp (std::chrono::duration<float> (now - last).count () * 60.0f, 0.0f, 10.0f);
++    last = now;
++    const float riseRate = 1.0f - powf (1.0f - 0.3f, frames);
++    const float fallRate = 1.0f - powf (1.0f - 0.12f, frames);
++    const auto follow = [riseRate, fallRate] (float current, float target) -> float {
++	return current + (target - current) * (target > current ? riseRate : fallRate);
++    };
+     for (int i = 0; i < 64; i++) {
+-	this->audio64[i] = movetowards (this->audio64[i], this->m_FFTdestination64[i], 0.3f);
+-	if (i >= 32) {
+-	    continue;
+-	}
+-	this->audio32[i] = movetowards (this->audio32[i], this->m_FFTdestination32[i], 0.3f);
+-	if (i >= 16) {
+-	    continue;
+-	}
+-	this->audio16[i] = movetowards (this->audio16[i], this->m_FFTdestination16[i], 0.3f);
++	this->audio64[i] = follow (this->audio64[i], this->m_FFTdestination64[i]);
++	if (i < 32)
++	    this->audio32[i] = follow (this->audio32[i], this->m_FFTdestination32[i]);
++	if (i < 16)
++	    this->audio16[i] = follow (this->audio16[i], this->m_FFTdestination16[i]);
+     }
+ 
+     if (!this->m_captureData.fullFrameReady) {
+@@ -253,34 +267,50 @@ void PulseAudioPlaybackRecorder::update () {
+ 
+     this->m_captureData.fullFrameReady = false;
+ 
+-    // convert audio data to deltas so the fft library can properly handle it
++    // Hann window over the float samples, so one tone stays in its own band.
++    const auto* samples = reinterpret_cast<const float*> (this->m_captureData.audioBuffer);
+     for (int i = 0; i < WAVE_BUFFER_SIZE; i++) {
+-	this->m_audioFFTbuffer[i] = (this->m_captureData.audioBuffer[i] - 128) / 128.0f;
++	const float w = 0.5f - 0.5f * cosf (2.0f * static_cast<float> (M_PI) * i / (WAVE_BUFFER_SIZE - 1));
++	float v = samples[i];
++	if (!std::isfinite (v))
++	    v = 0.0f;
++	this->m_audioFFTbuffer[i] = v * w;
+     }
+ 
+-    // perform full fft pass
+     kiss_fftr (this->m_captureData.kisscfg, this->m_audioFFTbuffer, this->m_FFTinfo);
+ 
+-    // now reduce to the different bands
+-    // use just one for loop to produce all 3
++    // 64 bands spaced evenly in pitch from 40 Hz to 16 kHz; level in dB.
++    constexpr float rate = 44100.0f, low = 40.0f, high = 16000.0f;
++    constexpr int bins = WAVE_BUFFER_SIZE / 2;
++    const float binHz = rate / WAVE_BUFFER_SIZE;
+     for (int band = 0; band < 64; band++) {
+-	int index = band * 2;
+-	float f1 = this->m_FFTinfo[index].r;
+-	float f2 = this->m_FFTinfo[index].i;
+-	f2 = f1 * f1 + f2 * f2; // magnitude
+-	f1 = 0.0f;
+-
+-	if (f2 > 0.0f) {
+-	    f1 = 0.35f * log10 (f2);
++	const float f0 = low * powf (high / low, band / 64.0f);
++	const float f1 = low * powf (high / low, (band + 1) / 64.0f);
++	int b0 = static_cast<int> (floorf (f0 / binHz)), b1 = static_cast<int> (ceilf (f1 / binHz));
++	b0 = std::max (1, std::min (b0, bins));
++	b1 = std::max (b0, std::min (b1, bins));
++	float peak = 0.0f;
++	for (int b = b0; b <= b1; b++) {
++	    const float re = this->m_FFTinfo[b].r, im = this->m_FFTinfo[b].i;
++	    peak = std::max (peak, sqrtf (re * re + im * im));
+ 	}
+-
+-	this->m_FFTdestination64[band]
+-	    = fmin (1.0f, f1 * static_cast<float> (2.0f - pow (M_E, (1.0f - band / 63.0f) * 1.0f - 0.5f)));
+-	this->m_FFTdestination32[band >> 1]
+-	    = fmin (1.0f, f1 * static_cast<float> (2.0f - pow (M_E, (1.0f - band / 31.0f) * 1.0f - 0.5f)));
+-	this->m_FFTdestination16[band >> 2]
+-	    = fmin (1.0f, f1 * static_cast<float> (2.0f - pow (M_E, (1.0f - band / 15.0f) * 1.0f - 0.5f)));
++	// Amplitude of a full-scale sine is 1 (the Hann window halves the sum).
++	const float amplitude = peak * 4.0f / WAVE_BUFFER_SIZE;
++	const float centre = sqrtf (f0 * f1);
++	// Music loses energy towards the treble; lift it 3.5 dB per octave above 250 Hz.
++	const float db = 20.0f * log10f (amplitude + 1e-9f) + 3.5f * std::max (0.0f, log2f (centre / 250.0f));
++	// -44 dB .. -6 dB, cubed: quiet between beats, high on them. Tuned so
++	// music at a usual level (-22 dBFS) averages about 0.14 in the bass and
++	// crosses the usual script threshold (0.2) only on beats, about 18% of
++	// the time; squared it stayed above it 74% of the time and scenes that
++	// react to beats never came to rest.
++	const float level = std::clamp ((db + 44.0f) / 38.0f, 0.0f, 1.0f);
++	this->m_FFTdestination64[band] = level * level * level;
+     }
++    for (int i = 0; i < 32; i++)
++	this->m_FFTdestination32[i] = 0.5f * (this->m_FFTdestination64[2 * i] + this->m_FFTdestination64[2 * i + 1]);
++    for (int i = 0; i < 16; i++)
++	this->m_FFTdestination16[i] = 0.5f * (this->m_FFTdestination32[2 * i] + this->m_FFTdestination32[2 * i + 1]);
+ }
+ 
+ } // namespace WallpaperEngine::Audio::Drivers::Recorders
+\ No newline at end of file
+diff --git a/src/WallpaperEngine/Data/Model/Wallpaper.h b/src/WallpaperEngine/Data/Model/Wallpaper.h
+index 02f7a75e..bddbdc00 100644
+--- a/src/WallpaperEngine/Data/Model/Wallpaper.h
++++ b/src/WallpaperEngine/Data/Model/Wallpaper.h
+@@ -62,6 +62,14 @@ struct SceneData {
+ 	    UserSettingUniquePtr strength;
+ 	    /** Bloom's threshold to pass onto the shader */
+ 	    UserSettingUniquePtr threshold;
++	    /** Voidline: the scene renders in HDR (float buffers, HDR bloom) */
++	    UserSettingUniquePtr hdr;
++	    UserSettingUniquePtr hdrStrength;
++	    UserSettingUniquePtr hdrScatter;
++	    UserSettingUniquePtr hdrIterations;
++	    UserSettingUniquePtr hdrThreshold;
++	    UserSettingUniquePtr hdrFeather;
++	    UserSettingUniquePtr tint;
+ 	} bloom;
+ 	/**
+ 	 * Parallax effect configuration
+diff --git a/src/WallpaperEngine/Data/Parsers/WallpaperParser.cpp b/src/WallpaperEngine/Data/Parsers/WallpaperParser.cpp
+index c108a0df..619455a7 100644
+--- a/src/WallpaperEngine/Data/Parsers/WallpaperParser.cpp
++++ b/src/WallpaperEngine/Data/Parsers/WallpaperParser.cpp
+@@ -1,6 +1,7 @@
+ #include "WallpaperParser.h"
+ 
+ #include "ObjectParser.h"
++#include "WallpaperEngine/Data/Builders/ColorBuilder.h"
+ #include "WallpaperEngine/Data/Model/Project.h"
+ #include "WallpaperEngine/Data/Model/Wallpaper.h"
+ #include "WallpaperEngine/FileSystem/Container.h"
+@@ -50,6 +51,13 @@ SceneUniquePtr WallpaperParser::parseScene (const JSON& file, Project& project)
+                     .enabled = general.user ("bloom", properties, false),
+                     .strength = general.user ("bloomstrength", properties, 0.0f),
+                     .threshold = general.user ("bloomthreshold", properties, 0.0f),
++                    .hdr = general.user ("hdr", properties, false),
++                    .hdrStrength = general.user ("bloomhdrstrength", properties, 2.0f),
++                    .hdrScatter = general.user ("bloomhdrscatter", properties, 1.29f),
++                    .hdrIterations = general.user ("bloomhdriterations", properties, 8),
++                    .hdrThreshold = general.user ("bloomhdrthreshold", properties, 1.0f),
++                    .hdrFeather = general.user ("bloomhdrfeather", properties, 0.1f),
++                    .tint = general.color ("bloomtint", properties, WallpaperEngine::Data::Builders::ColorBuilder::White),
+                 },
+                 .parallax = {
+                     .enabled = general.user ("cameraparallax", properties, false),
+diff --git a/src/WallpaperEngine/Render/CFBO.cpp b/src/WallpaperEngine/Render/CFBO.cpp
+index d925d8f0..d82358b9 100644
+--- a/src/WallpaperEngine/Render/CFBO.cpp
++++ b/src/WallpaperEngine/Render/CFBO.cpp
+@@ -17,7 +17,12 @@ CFBO::CFBO (
+     // bind the new texture to set settings on it
+     glBindTexture (GL_TEXTURE_2D, this->m_texture);
+     // give OpenGL an empty image
+-    glTexImage2D (GL_TEXTURE_2D, 0, GL_RGBA8, textureWidth, textureHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
++    // Voidline: HDR scenes keep values above 1 (bright layers) for their bloom.
++    if (floatBuffers) {
++	glTexImage2D (GL_TEXTURE_2D, 0, GL_RGBA16F, textureWidth, textureHeight, 0, GL_RGBA, GL_HALF_FLOAT, nullptr);
++    } else {
++	glTexImage2D (GL_TEXTURE_2D, 0, GL_RGBA8, textureWidth, textureHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
++    }
+     // label stuff for debugging
+ #if !NDEBUG
+     glObjectLabel (GL_TEXTURE, this->m_texture, -1, this->m_name.c_str ());
+diff --git a/src/WallpaperEngine/Render/CFBO.h b/src/WallpaperEngine/Render/CFBO.h
+index 88058046..659d230b 100644
+--- a/src/WallpaperEngine/Render/CFBO.h
++++ b/src/WallpaperEngine/Render/CFBO.h
+@@ -9,6 +9,9 @@ using namespace WallpaperEngine::Render;
+ namespace WallpaperEngine::Render {
+ class CFBO final : public TextureProvider {
+ public:
++    /** Voidline: new framebuffers are 16-bit float (set while an HDR scene is built) */
++    inline static bool floatBuffers = false;
++
+     CFBO (
+ 	std::string name, const TextureFormat format, const uint32_t flags, const float scale, uint32_t realWidth,
+ 	uint32_t realHeight, uint32_t textureWidth, uint32_t textureHeight
+diff --git a/src/WallpaperEngine/Render/CObject.cpp b/src/WallpaperEngine/Render/CObject.cpp
+index ae3623d5..82fde599 100644
+--- a/src/WallpaperEngine/Render/CObject.cpp
++++ b/src/WallpaperEngine/Render/CObject.cpp
+@@ -1,4 +1,5 @@
+ #include "CObject.h"
++#include "WallpaperEngine/Data/Model/Object.h"
+ 
+ #include <utility>
+ 
+@@ -18,4 +19,35 @@ const AssetLocator& CObject::getAssetLocator () const { return this->getScene ()
+ 
+ int CObject::getId () const { return this->m_object.id; }
+ 
+-const Object& CObject::getObject () const { return this->m_object; }
+\ No newline at end of file
++const Object& CObject::getObject () const { return this->m_object; }
++
++bool CObject::parentsVisible () const {
++    auto parent = this->m_object.parent;
++
++    for (int depth = 0; parent.has_value () && depth < 64; depth++) {
++	const CObject* object = this->m_scene.getObject (*parent);
++
++	if (object == nullptr) {
++	    return true;
++	}
++
++	const Object& data = object->getObject ();
++	bool visible = true;
++
++	if (data.is<Data::Model::Image> ()) {
++	    visible = data.as<Data::Model::Image> ()->visible->value->getBool ();
++	} else if (data.is<Data::Model::Particle> ()) {
++	    visible = data.as<Data::Model::Particle> ()->visible->value->getBool ();
++	} else if (data.groupVisible != nullptr) {
++	    visible = data.groupVisible->value->getBool ();
++	}
++
++	if (!visible) {
++	    return false;
++	}
++
++	parent = data.parent;
++    }
++
++    return true;
++}
+\ No newline at end of file
+diff --git a/src/WallpaperEngine/Render/CObject.h b/src/WallpaperEngine/Render/CObject.h
+index 4f09c76e..ab32da7b 100644
+--- a/src/WallpaperEngine/Render/CObject.h
++++ b/src/WallpaperEngine/Render/CObject.h
+@@ -23,6 +23,8 @@ public:
+     [[nodiscard]] const AssetLocator& getAssetLocator () const;
+     [[nodiscard]] int getId () const;
+     [[nodiscard]] const Object& getObject () const;
++    /** Voidline: false when a parent (or its parent...) is hidden; Wallpaper Engine hides its children too */
++    [[nodiscard]] bool parentsVisible () const;
+ 
+ private:
+     Wallpapers::CScene& m_scene;
+diff --git a/src/WallpaperEngine/Render/Objects/CImage.cpp b/src/WallpaperEngine/Render/Objects/CImage.cpp
+index 470e2950..e5108c23 100644
+--- a/src/WallpaperEngine/Render/Objects/CImage.cpp
++++ b/src/WallpaperEngine/Render/Objects/CImage.cpp
+@@ -912,7 +912,7 @@ void CImage::render () {
+ 	return;
+     }
+ 
+-    if (!this->getImage ().visible->value->getBool ()) {
++    if (!this->getImage ().visible->value->getBool () || !this->parentsVisible ()) {
+ 	return;
+     }
+ 
+diff --git a/src/WallpaperEngine/Render/Objects/CParticle.cpp b/src/WallpaperEngine/Render/Objects/CParticle.cpp
+index 444752aa..30ae3c96 100644
+--- a/src/WallpaperEngine/Render/Objects/CParticle.cpp
++++ b/src/WallpaperEngine/Render/Objects/CParticle.cpp
+@@ -170,7 +170,7 @@ void CParticle::setup () {
+ }
+ 
+ void CParticle::render () {
+-    if (!m_initialized || !m_particle.visible->value->getBool ()) {
++    if (!m_initialized || !m_particle.visible->value->getBool () || !this->parentsVisible ()) {
+ 	return;
+     }
+ 
+diff --git a/src/WallpaperEngine/Render/Objects/Effects/CPass.cpp b/src/WallpaperEngine/Render/Objects/Effects/CPass.cpp
+index e93c2937..3b38190b 100644
+--- a/src/WallpaperEngine/Render/Objects/Effects/CPass.cpp
++++ b/src/WallpaperEngine/Render/Objects/Effects/CPass.cpp
+@@ -18,6 +18,8 @@
+ #include "WallpaperEngine/Render/Shaders/Variables/ShaderVariableVector4.h"
+ 
+ #include "WallpaperEngine/Logging/Log.h"
++#include "WallpaperEngine/Scripting/ScriptEngine.h"
++#include "WallpaperEngine/Scripting/ScriptableObject.h"
+ 
+ using namespace WallpaperEngine;
+ using namespace WallpaperEngine::Render;
+@@ -862,6 +864,15 @@ void CPass::setupUniforms () {
+     this->addUniform ("g_Alpha", renderable.getAlpha ());
+     this->addUniform ("g_Color", renderable.getColor ());
+     this->addUniform ("g_Color4", renderable.getColor4 ());
++    // Voidline: shaders without a brightness input (genericimage3 and most
++    // others) get a layer's brightness through its colour, like in Wallpaper
++    // Engine; above 1 it makes the layer glow in HDR scenes.
++    if (const float brightness = renderable.getBrightness ();
++	brightness != 1.0f && glGetUniformLocation (this->m_programID, "g_Brightness") == -1) {
++	const glm::vec4 color4 = renderable.getColor4 ();
++	this->addUniform ("g_Color", renderable.getColor () * brightness);
++	this->addUniform ("g_Color4", glm::vec4 (glm::vec3 (color4) * brightness, color4.a));
++    }
+     if (!this->m_uniforms.contains ("g_CompositeColor")) {
+ 	this->addUniform ("g_CompositeColor", renderable.getCompositeColor ());
+     }
+@@ -985,6 +996,7 @@ void CPass::setupShaderVariables () {
+ 
+ 	ShaderVariable* var = vertex == nullptr ? fragment : vertex;
+ 	this->addUniform (var, value->value.get ());
++	this->runScript (value->value.get ());
+     }
+ 
+     // apply override constants (highest priority, overrides both defaults and pass constants)
+@@ -997,7 +1009,29 @@ void CPass::setupShaderVariables () {
+ 
+ 	ShaderVariable* var = vertex == nullptr ? fragment : vertex;
+ 	this->addUniform (var, value->value.get ());
++	this->runScript (value->value.get ());
++    }
++}
++
++// Voidline: effect values can be driven by a script (SceneScript), for example
++// an angle that follows the music. linux-wallpaperengine parsed those scripts but
++// only ran the ones on an object's origin, scale, angles and visibility. The
++// uniform points at the value, so whatever the script returns reaches the shader.
++// Keyed by the value, so a value shared by several passes runs once a frame.
++void CPass::runScript (DynamicValue* value) {
++    if (value == nullptr || !value->getScriptSource ().has_value ()) {
++	return;
+     }
++
++    auto* scriptable = dynamic_cast<WallpaperEngine::Scripting::ScriptableObject*> (&this->m_renderable);
++
++    if (scriptable == nullptr) {
++	return;
++    }
++
++    std::ostringstream key;
++    key << "effectvalue_" << static_cast<const void*> (value);
++    this->m_renderable.getScene ().getScriptEngine ().queueScript (key.str (), *value, *scriptable);
+ }
+ 
+ // define some basic methods for the template
+diff --git a/src/WallpaperEngine/Render/Objects/Effects/CPass.h b/src/WallpaperEngine/Render/Objects/Effects/CPass.h
+index 4c3ab16b..dd13a58a 100644
+--- a/src/WallpaperEngine/Render/Objects/Effects/CPass.h
++++ b/src/WallpaperEngine/Render/Objects/Effects/CPass.h
+@@ -131,6 +131,7 @@ private:
+     void addAttribute (const std::string& name, GLint type, GLint elements, const GLuint* value);
+     void addUniform (ShaderVariable* value);
+     void addUniform (const ShaderVariable* value, const DynamicValue* setting);
++    void runScript (DynamicValue* value);
+     void addUniform (const std::string& name, int value);
+     void addUniform (const std::string& name, double value);
+     void addUniform (const std::string& name, float value);
+diff --git a/src/WallpaperEngine/Render/RenderContext.cpp b/src/WallpaperEngine/Render/RenderContext.cpp
+index af0112ea..7697ebc7 100644
+--- a/src/WallpaperEngine/Render/RenderContext.cpp
++++ b/src/WallpaperEngine/Render/RenderContext.cpp
+@@ -2,11 +2,374 @@
+ 
+ #include <GL/glew.h>
+ 
++#include <cmath>
++#include <cstdio>
++#include <cstdlib>
++#include <map>
++#include <sstream>
++#include <string>
++#include <sys/stat.h>
++#include <vector>
++
+ #include "CWallpaper.h"
+ #include "RenderContext.h"
+ 
+ #include "WallpaperEngine/Data/Model/Project.h"
+ 
++// Voidline: the glass of the shell's desktop widgets, drawn here, beneath
++// them, straight from the scene (full resolution, every frame, no copy).
++// The shell writes where its glass is to $VOIDLINE_FRAMES/<screen>.glass:
++//   size W H                      the shell's window, in its own pixels
++//   copy 0|1                      also write a small copy of the screen
++//   card MODE X Y W H RADIUS BEZEL STRENGTH ABERRATION FROST LX LY R G B A OPACITY
++// MODE 0 liquid glass (a slab that bends the scene at its rim, tinted, with
++// a light on the rim facing LX LY), 1 frosted glass (the scene blurred by
++// FROST px; the shell lays its tint over it).
++namespace Voidline {
++namespace {
++struct GlassCard {
++    int mode = 0;
++    float x = 0, y = 0, w = 0, h = 0, radius = 0, bezel = 0, strength = 0, aberration = 0, frost = 0;
++    float lx = 0, ly = -1, r = 0, g = 0, b = 0, a = 0, opacity = 1;
++};
++struct GlassScreen {
++    time_t sec = 0;
++    long nsec = 0;
++    ino_t ino = 0;
++    bool known = false;
++    int copy = 0; // 0 none, 1 small and slow (glass digits), 2 the lock screen playing the scene
++    int copyFps = 0, copyWidth = 0; // mode 2: frames per second (0 = every frame), width in pixels (0 = the screen's)
++    float width = 0, height = 0;
++    std::vector<GlassCard> cards;
++};
++std::map<std::string, GlassScreen> screens;
++
++const char* glassDir () {
++    static const char* dir = getenv ("VOIDLINE_FRAMES");
++    return dir != nullptr && *dir != '\0' ? dir : nullptr;
++}
++
++GlassScreen& glassOf (const std::string& screen) {
++    GlassScreen& s = screens[screen];
++    const char* dir = glassDir ();
++    if (dir == nullptr)
++	return s;
++    const std::string path = std::string (dir) + "/" + screen + ".glass";
++    struct stat st {};
++    if (stat (path.c_str (), &st) != 0) {
++	s = GlassScreen {};
++	return s;
++    }
++    if (s.known && st.st_mtim.tv_sec == s.sec && st.st_mtim.tv_nsec == s.nsec && st.st_ino == s.ino)
++	return s;
++    s = GlassScreen {};
++    s.known = true;
++    s.sec = st.st_mtim.tv_sec;
++    s.nsec = st.st_mtim.tv_nsec;
++    s.ino = st.st_ino;
++    FILE* in = fopen (path.c_str (), "r");
++    if (in == nullptr)
++	return s;
++    char line[512];
++    while (fgets (line, sizeof (line), in) != nullptr) {
++	std::istringstream words (line);
++	std::string what;
++	words >> what;
++	if (what == "size") {
++	    words >> s.width >> s.height;
++	} else if (what == "copy") {
++	    int v = 0;
++	    words >> v;
++	    s.copy = std::clamp (v, 0, 2);
++	    int fps = 0, width = 0;
++	    if (words >> fps) {
++		words >> width;
++	    }
++	    s.copyFps = std::clamp (fps, 0, 240);
++	    s.copyWidth = std::clamp (width, 0, 7680);
++	} else if (what == "card") {
++	    GlassCard c;
++	    words >> c.mode >> c.x >> c.y >> c.w >> c.h >> c.radius >> c.bezel >> c.strength >> c.aberration >> c.frost
++		>> c.lx >> c.ly >> c.r >> c.g >> c.b >> c.a >> c.opacity;
++	    if (!words.fail () && c.w > 0 && c.h > 0 && c.opacity > 0)
++		s.cards.push_back (c);
++	}
++    }
++    fclose (in);
++    return s;
++}
++
++GLuint compile (GLenum type, const char* source) {
++    const GLuint shader = glCreateShader (type);
++    glShaderSource (shader, 1, &source, nullptr);
++    glCompileShader (shader);
++    GLint ok = GL_FALSE;
++    glGetShaderiv (shader, GL_COMPILE_STATUS, &ok);
++    if (ok != GL_TRUE) {
++	char log[2048] = {};
++	glGetShaderInfoLog (shader, sizeof (log) - 1, nullptr, log);
++	fprintf (stderr, "voidline: glass shader: %s\n", log);
++    }
++    return shader;
++}
++
++const char* glassVertex = R"(#version 330
++uniform vec4 u_Rect;
++uniform vec2 u_Screen;
++uniform float u_Flip;
++out vec2 v_Px;
++void main () {
++    vec2 c = vec2 ((gl_VertexID == 1 || gl_VertexID == 4 || gl_VertexID == 5) ? 1.0 : 0.0,
++                   (gl_VertexID == 2 || gl_VertexID == 3 || gl_VertexID == 5) ? 1.0 : 0.0);
++    v_Px = u_Rect.xy - 1.0 + c * (u_Rect.zw + 2.0);
++    // as the wallpaper's own quad: the top of the screen is +1, also with
++    // vflip (that only says how the scene's texture lies, see the UVs)
++    vec2 f = v_Px / u_Screen;
++    gl_Position = vec4 (f.x * 2.0 - 1.0, 1.0 - f.y * 2.0, 0.0, 1.0);
++}
++)";
++
++// The liquid part follows the shell's liquidglass.frag, in screen pixels.
++const char* glassFragment = R"(#version 330
++uniform sampler2D u_Scene;
++uniform sampler2D u_Blur;
++uniform vec4 u_UV;
++uniform vec2 u_Screen;
++uniform float u_Flip;
++uniform vec4 u_Rect;
++uniform float u_Radius;
++uniform float u_Bezel;
++uniform float u_Strength;
++uniform float u_Aberration;
++uniform float u_Frost;
++uniform vec2 u_Light;
++uniform vec4 u_Tint;
++uniform int u_Mode;
++uniform float u_Opacity;
++uniform float u_BlurLod;
++in vec2 v_Px;
++out vec4 out_FragColor;
++
++// screen pixel -> place in the scene (between the UVs, which already hold
++// any flip) / in the blurred copy (row 0 is the scene at vstart)
++vec2 place (vec2 px) {
++    return clamp (px / u_Screen, vec2 (0.0), vec2 (1.0));
++}
++vec3 scene (vec2 px) {
++    vec2 t = place (px);
++    return texture (u_Scene, vec2 (mix (u_UV.x, u_UV.y, t.x), mix (u_UV.z, u_UV.w, t.y))).rgb;
++}
++vec3 grab (vec2 px) {
++    vec3 c = scene (px) * 0.4;
++    c += scene (px + vec2 (u_Frost, 0.0)) * 0.15;
++    c += scene (px - vec2 (u_Frost, 0.0)) * 0.15;
++    c += scene (px + vec2 (0.0, u_Frost)) * 0.15;
++    c += scene (px - vec2 (0.0, u_Frost)) * 0.15;
++    return c;
++}
++vec3 blurred (vec2 px) {
++    vec3 c = textureLod (u_Blur, place (px), u_BlurLod).rgb * 0.2;
++    for (int i = 0; i < 8; i++) {
++        float a = float (i) * 0.785398 + 0.39;
++        vec2 o = vec2 (cos (a), sin (a)) * u_Frost * 0.55;
++        c += textureLod (u_Blur, place (px + o), u_BlurLod).rgb * 0.1;
++    }
++    return c;
++}
++float sdRoundRect (vec2 p, vec2 b, float r) {
++    vec2 q = abs (p) - b + r;
++    return length (max (q, 0.0)) + min (max (q.x, q.y), 0.0) - r;
++}
++void main () {
++    vec2 half_ = u_Rect.zw * 0.5;
++    vec2 p = v_Px - u_Rect.xy - half_;
++    float r = min (u_Radius, min (half_.x, half_.y));
++    float d = sdRoundRect (p, half_, r);
++    float aa = clamp (0.5 - d, 0.0, 1.0);
++    if (aa <= 0.0)
++        discard;
++
++    vec3 col;
++    if (u_Mode == 1) {
++        col = blurred (v_Px);
++        float l = dot (col, vec3 (0.2126, 0.7152, 0.0722));
++        col = mix (vec3 (l), col, 1.25);
++    } else {
++        const float e = 1.0;
++        vec2 n = vec2 (sdRoundRect (p + vec2 (e, 0.0), half_, r) - sdRoundRect (p - vec2 (e, 0.0), half_, r),
++                       sdRoundRect (p + vec2 (0.0, e), half_, r) - sdRoundRect (p - vec2 (0.0, e), half_, r));
++        n = n / max (length (n), 1e-4);
++        float inside = -d;
++        float t = clamp (1.0 - inside / max (u_Bezel, 1.0), 0.0, 1.0);
++        float curve = t * t * (3.0 - 2.0 * t);
++        vec2 off = n * curve * curve * u_Strength;
++        col.r = grab (v_Px + off * (1.0 + u_Aberration)).r;
++        col.g = grab (v_Px + off).g;
++        col.b = grab (v_Px + off * (1.0 - u_Aberration)).b;
++        col = col * 1.04 + 0.015;
++        col = mix (col, u_Tint.rgb, u_Tint.a);
++        float rim = 1.0 - smoothstep (0.0, 2.2, inside);
++        float facing = max (dot (n, u_Light), 0.0);
++        float away = max (dot (n, -u_Light), 0.0);
++        col += vec3 (pow (facing, 2.5) * (rim * 0.75 + curve * curve * 0.22) + pow (away, 3.0) * rim * 0.28);
++    }
++    float a = aa * u_Opacity;
++    out_FragColor = vec4 (col * a, a);
++}
++)";
++
++struct GlassGL {
++    GLuint program = 0, vao = 0, blurFbo = 0, blurTexture = 0;
++    int blurWidth = 0, blurHeight = 0, blurLevels = 1;
++    GLint rect, screen, flip, uv, radius, bezel, strength, aberration, frost, light, tint, mode, opacity, sceneTex,
++	blurTex, blurLod;
++};
++std::map<std::string, GlassGL> glByScreen; // one GL context per screen
++} // namespace
++
++void glassCopyRate (const std::string& screen, int& fps, int& width) {
++    const auto it = screens.find (screen);
++    fps = it != screens.end () ? it->second.copyFps : 0;
++    width = it != screens.end () ? it->second.copyWidth : 0;
++}
++
++int glassCopyMode (const std::string& screen) {
++    const auto it = screens.find (screen);
++    return it != screens.end () ? it->second.copy : 0;
++}
++
++void drawGlass (
++    const std::string& screenName, GLuint sceneFbo, GLuint sceneTexture, int sceneWidth, int sceneHeight,
++    const glm::ivec4& viewport, bool vflip, float ustart, float uend, float vstart, float vend
++) {
++    if (glassDir () == nullptr)
++	return;
++    const GlassScreen& s = glassOf (screenName);
++    if (s.cards.empty () || s.width <= 0 || s.height <= 0)
++	return;
++
++    GlassGL& gl = glByScreen[screenName];
++    if (gl.program == 0) {
++	gl.program = glCreateProgram ();
++	const GLuint v = compile (GL_VERTEX_SHADER, glassVertex);
++	const GLuint f = compile (GL_FRAGMENT_SHADER, glassFragment);
++	glAttachShader (gl.program, v);
++	glAttachShader (gl.program, f);
++	glLinkProgram (gl.program);
++	glDeleteShader (v);
++	glDeleteShader (f);
++	glGenVertexArrays (1, &gl.vao);
++	const auto at = [&] (const char* name) { return glGetUniformLocation (gl.program, name); };
++	gl.rect = at ("u_Rect");
++	gl.screen = at ("u_Screen");
++	gl.flip = at ("u_Flip");
++	gl.uv = at ("u_UV");
++	gl.radius = at ("u_Radius");
++	gl.bezel = at ("u_Bezel");
++	gl.strength = at ("u_Strength");
++	gl.aberration = at ("u_Aberration");
++	gl.frost = at ("u_Frost");
++	gl.light = at ("u_Light");
++	gl.tint = at ("u_Tint");
++	gl.mode = at ("u_Mode");
++	gl.opacity = at ("u_Opacity");
++	gl.sceneTex = at ("u_Scene");
++	gl.blurTex = at ("u_Blur");
++	gl.blurLod = at ("u_BlurLod");
++    }
++
++    // frosted glass: the screen at half size with its mipmaps, from the scene
++    bool frosted = false;
++    for (const auto& c : s.cards)
++	frosted = frosted || c.mode == 1;
++    if (frosted) {
++	const int w = std::max (1, viewport.z / 2), h = std::max (1, viewport.w / 2);
++	if (gl.blurWidth != w || gl.blurHeight != h) {
++	    if (gl.blurFbo == 0) {
++		glGenFramebuffers (1, &gl.blurFbo);
++		glGenTextures (1, &gl.blurTexture);
++	    }
++	    gl.blurWidth = w;
++	    gl.blurHeight = h;
++	    gl.blurLevels = 1 + static_cast<int> (std::floor (std::log2 (static_cast<float> (std::max (w, h)))));
++	    glBindTexture (GL_TEXTURE_2D, gl.blurTexture);
++	    glTexStorage2D (GL_TEXTURE_2D, gl.blurLevels, GL_RGBA8, w, h);
++	    glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
++	    glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++	    glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
++	    glTexParameteri (GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
++	    glBindFramebuffer (GL_FRAMEBUFFER, gl.blurFbo);
++	    glFramebufferTexture2D (GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, gl.blurTexture, 0);
++	}
++	GLint drawFbo = 0;
++	glGetIntegerv (GL_DRAW_FRAMEBUFFER_BINDING, &drawFbo);
++	glBindFramebuffer (GL_READ_FRAMEBUFFER, sceneFbo);
++	glBindFramebuffer (GL_DRAW_FRAMEBUFFER, gl.blurFbo);
++	// row 0 of the copy is the scene at vstart, as `place` expects
++	glBlitFramebuffer (
++	    static_cast<GLint> (ustart * sceneWidth), static_cast<GLint> (vstart * sceneHeight),
++	    static_cast<GLint> (uend * sceneWidth), static_cast<GLint> (vend * sceneHeight), 0, 0, gl.blurWidth,
++	    gl.blurHeight, GL_COLOR_BUFFER_BIT, GL_LINEAR
++	);
++	glBindFramebuffer (GL_READ_FRAMEBUFFER, 0);
++	glBindFramebuffer (GL_DRAW_FRAMEBUFFER, drawFbo);
++	glBindTexture (GL_TEXTURE_2D, gl.blurTexture);
++	glGenerateMipmap (GL_TEXTURE_2D);
++    }
++
++    GLboolean blend = glIsEnabled (GL_BLEND);
++    GLint srcRgb, dstRgb, srcA, dstA;
++    glGetIntegerv (GL_BLEND_SRC_RGB, &srcRgb);
++    glGetIntegerv (GL_BLEND_DST_RGB, &dstRgb);
++    glGetIntegerv (GL_BLEND_SRC_ALPHA, &srcA);
++    glGetIntegerv (GL_BLEND_DST_ALPHA, &dstA);
++
++    glViewport (viewport.x, viewport.y, viewport.z, viewport.w);
++    glEnable (GL_BLEND);
++    glBlendFuncSeparate (GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
++    glUseProgram (gl.program);
++    glBindVertexArray (gl.vao);
++    glActiveTexture (GL_TEXTURE0);
++    glBindTexture (GL_TEXTURE_2D, sceneTexture);
++    glActiveTexture (GL_TEXTURE1);
++    glBindTexture (GL_TEXTURE_2D, frosted ? gl.blurTexture : sceneTexture);
++    glUniform1i (gl.sceneTex, 0);
++    glUniform1i (gl.blurTex, 1);
++    glUniform2f (gl.screen, s.width, s.height);
++    glUniform1f (gl.flip, vflip ? 1.0f : 0.0f);
++    glUniform4f (gl.uv, ustart, uend, vstart, vend);
++
++    // the copy is half the screen's pixels: a level whose texels are about a
++    // sixth of the blur's reach, smoothed further by the taps around it
++    const float pxPerUnit = static_cast<float> (viewport.z) / s.width;
++    for (const auto& c : s.cards) {
++	glUniform4f (gl.rect, c.x, c.y, c.w, c.h);
++	glUniform1f (gl.radius, c.radius);
++	glUniform1f (gl.bezel, c.bezel);
++	glUniform1f (gl.strength, c.strength);
++	glUniform1f (gl.aberration, c.aberration);
++	glUniform1f (gl.frost, c.frost);
++	const float len = std::max (1e-4f, std::hypot (c.lx, c.ly));
++	glUniform2f (gl.light, c.lx / len, c.ly / len);
++	glUniform4f (gl.tint, c.r, c.g, c.b, c.a);
++	glUniform1i (gl.mode, c.mode);
++	glUniform1f (gl.opacity, c.opacity);
++	const float texel = std::max (1.0f, c.frost * pxPerUnit / 6.0f / 2.0f);
++	glUniform1f (gl.blurLod, std::min (static_cast<float> (gl.blurLevels - 1), std::log2 (texel)));
++	glDrawArrays (GL_TRIANGLES, 0, 6);
++    }
++
++    glBindVertexArray (0);
++    glActiveTexture (GL_TEXTURE1);
++    glBindTexture (GL_TEXTURE_2D, 0);
++    glActiveTexture (GL_TEXTURE0);
++    glUseProgram (0);
++    glBlendFuncSeparate (srcRgb, dstRgb, srcA, dstA);
++    if (!blend)
++	glDisable (GL_BLEND);
++}
++} // namespace Voidline
++
+ namespace WallpaperEngine::Render {
+ RenderContext::RenderContext (
+     Drivers::VideoDriver& driver, WallpaperApplication& app, Media::MediaSource& mediaSource
+@@ -30,6 +393,12 @@ void RenderContext::render (Drivers::Output::OutputViewport* viewport) {
+ 	ref->second->render (
+ 	    viewport->viewport, this->getOutput ().renderVFlip (), viewport->globalPosition, viewport->logicalSize
+ 	);
++	const auto [ustart, uend, vstart, vend] = ref->second->getState ().getTextureUVs ();
++	Voidline::drawGlass (
++	    viewport->name, ref->second->getWallpaperFramebuffer (), ref->second->getWallpaperTexture (),
++	    ref->second->getWidth (), ref->second->getHeight (), viewport->viewport,
++	    this->getOutput ().renderVFlip (), ustart, uend, vstart, vend
++	);
+     }
+ 
+ #if !NDEBUG
+diff --git a/src/WallpaperEngine/Render/Wallpapers/CScene.cpp b/src/WallpaperEngine/Render/Wallpapers/CScene.cpp
+index ab63d78e..cd2e0d54 100644
+--- a/src/WallpaperEngine/Render/Wallpapers/CScene.cpp
++++ b/src/WallpaperEngine/Render/Wallpapers/CScene.cpp
+@@ -11,7 +11,10 @@
+ #include "WallpaperEngine/Data/Model/Wallpaper.h"
+ #include "WallpaperEngine/Data/Parsers/ObjectParser.h"
+ 
++#include <algorithm>
++#include <cmath>
+ #include <ranges>
++#include <string>
+ 
+ extern float g_Time;
+ extern float g_TimeLast;
+@@ -29,6 +32,11 @@ CScene::CScene (
+     // caller should check this, if not a std::bad_cast is good to throw
+     auto scene = wallpaper.as<Scene> ();
+ 
++    // Voidline: an HDR scene with bloom renders into float buffers, so bright
++    // layers (brightness above 1) keep their light for the HDR bloom.
++    const bool hdrBloom = scene->camera.bloom.enabled->value->getBool () && scene->camera.bloom.hdr->value->getBool ();
++    CFBO::floatBuffers = hdrBloom;
++
+     // setup scripting engine
+     this->m_scriptEngine = std::make_unique<Scripting::ScriptEngine> (*this, context.getMediaSource ());
+     // setup the scene camera
+@@ -157,9 +165,55 @@ CScene::CScene (
+ 			) } } }
+ 	      ) } };
+ 
++    // Voidline: Wallpaper Engine's HDR bloom. The bright parts (threshold with
++    // a soft knee, times strength and tint) go into a half size buffer, are
++    // halved again for each iteration, then added back up level by level
++    // (times scatter) and onto the scene.
++    JSON hdrBloomJson = bloom;
++    if (CFBO::floatBuffers) {
++	const auto& b = this->getScene ().camera.bloom;
++	const int levels = std::clamp (b.hdrIterations->value->getInt (), 1, 8);
++	uint32_t w = sceneWidth, h = sceneHeight;
++	for (int i = 1; i <= levels; i++) {
++	    w = std::max (1u, w / 2);
++	    h = std::max (1u, h / 2);
++	    this->m_hdrBloomLevels.push_back (this->create (
++		"_rt_voidlineBloom" + std::to_string (i), TextureFormat_RGBA16161616f, TextureFlags_ClampUVs, 1.0, { w, h },
++		{ w, h }
++	    ));
++	}
++	const float threshold = b.hdrThreshold->value->getFloat ();
++	const float knee = std::max (threshold * b.hdrFeather->value->getFloat (), 0.0001f);
++	const glm::vec3 tint = b.tint->value->getVec3 ();
++	const std::string tintText
++	    = std::to_string (tint.x) + " " + std::to_string (tint.y) + " " + std::to_string (tint.z);
++	auto passes = JSON::array ();
++	// prefilter, then (levels - 1) downsamples, (levels - 1) upsamples, combine
++	passes.push_back ({ { "constantshadervalues",
++			      { { "bloomstrength", b.hdrStrength->value->getFloat () },
++				{ "bloomthreshold", threshold },
++				{ "bloomknee", knee },
++				{ "bloomtint", tintText } } } });
++	for (int i = 1; i < levels; i++)
++	    passes.push_back ({ { "constantshadervalues", JSON::object () } });
++	for (int i = 1; i < levels; i++)
++	    passes.push_back ({ { "constantshadervalues", { { "scatter", b.hdrScatter->value->getFloat () } } } });
++	// the levels add up (1 + scatter + scatter^2 ...); scale the sum back
++	// to 1 so scatter only spreads the glow and strength sets how bright
++	const float scatter = b.hdrScatter->value->getFloat ();
++	float total = 0.0f;
++	for (int i = 0; i < levels; i++)
++	    total += powf (scatter, static_cast<float> (i));
++	passes.push_back ({ { "constantshadervalues", { { "bloomweight", 1.0f / std::max (total, 1.0f) } } } });
++	hdrBloomJson["effects"] = JSON::array ({ { { "file", "effects/wpenginelinux/hdrbloom" + std::to_string (levels) + ".json" },
++					       { "id", 15242000 },
++					       { "name", "" },
++					       { "passes", passes } } });
++    }
++
+     // create image for bloom passes
+     if (scene->camera.bloom.enabled->value->getBool ()) {
+-	this->m_bloomObjectData = ObjectParser::parse (bloom, scene->project);
++	this->m_bloomObjectData = ObjectParser::parse (CFBO::floatBuffers ? hdrBloomJson : bloom, scene->project);
+ 	this->m_bloomObject = this->createObject (*this->m_bloomObjectData);
+ 
+ 	this->m_objectsByRenderOrder.push_back (this->m_bloomObject);
+diff --git a/src/WallpaperEngine/Render/Wallpapers/CScene.h b/src/WallpaperEngine/Render/Wallpapers/CScene.h
+index 9e12f3f2..4180a49d 100644
+--- a/src/WallpaperEngine/Render/Wallpapers/CScene.h
++++ b/src/WallpaperEngine/Render/Wallpapers/CScene.h
+@@ -70,6 +70,8 @@ private:
+     std::shared_ptr<const CFBO> _rt_4FrameBuffer = nullptr;
+     std::shared_ptr<const CFBO> _rt_8FrameBuffer = nullptr;
+     std::shared_ptr<const CFBO> _rt_Bloom = nullptr;
++    /** Voidline: HDR bloom levels, half the size each */
++    std::vector<std::shared_ptr<const CFBO>> m_hdrBloomLevels = {};
+     std::shared_ptr<const CFBO> _rt_shadowAtlas = nullptr;
+ };
+ } // namespace WallpaperEngine::Render::Wallpaper
+diff --git a/src/WallpaperEngine/Scripting/EngineObject.cpp b/src/WallpaperEngine/Scripting/EngineObject.cpp
+index b8399fa5..d06d5f15 100644
+--- a/src/WallpaperEngine/Scripting/EngineObject.cpp
++++ b/src/WallpaperEngine/Scripting/EngineObject.cpp
+@@ -1,6 +1,11 @@
+ #include "EngineObject.h"
+ #include "ScriptEngine.h"
+ #include "WallpaperEngine/Logging/Log.h"
++#include "WallpaperEngine/Audio/AudioContext.h"
++#include "WallpaperEngine/Audio/Drivers/Recorders/PlaybackRecorder.h"
++#include "WallpaperEngine/Render/Wallpapers/CScene.h"
++#include <vector>
++#include <algorithm>
+ 
+ #include <ranges>
+ 
+@@ -13,13 +18,51 @@ extern float g_Daytime;
+ static uint32_t EngineInstanceId = 0;
+ std::map<uint32_t, EngineObject&> engineInstances;
+ 
++// Voidline: engine.registerAudioBuffers (resolution). Scripts keep the returned
++// object and read .left/.right/.average[i] (0..1) every frame; tick () refreshes
++// them from the audio recorder, the same values the shaders get.
++static std::map<uint32_t, std::vector<std::pair<int, JSValue>>> audioBuffers;
++
++JSValue engine_register_audio_buffers (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv, int magic) {
++    int resolution = 64;
++    if (argc > 0) {
++	JS_ToInt32 (ctx, &resolution, argv[0]);
++    }
++    resolution = resolution <= 16 ? 16 : (resolution <= 32 ? 32 : 64);
++
++    JSValue buffers = JS_NewObject (ctx);
++    for (const char* name : { "left", "right", "average" }) {
++	JSValue values = JS_NewArray (ctx);
++	for (int i = 0; i < resolution; i++) {
++	    JS_SetPropertyUint32 (ctx, values, i, JS_NewFloat64 (ctx, 0.0));
++	}
++	JS_SetPropertyStr (ctx, buffers, name, values);
++    }
++    JS_SetPropertyStr (ctx, buffers, "resolution", JS_NewInt32 (ctx, resolution));
++    audioBuffers[static_cast<uint32_t> (magic)].emplace_back (resolution, JS_DupValue (ctx, buffers));
++    return buffers;
++}
++
+ JSValue engine_set_value (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) { return JS_EXCEPTION; }
+ 
+ JSValue engine_open_user_shortcut (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
+     return JS_UNDEFINED;
+ }
+ 
++// Voidline: the time since this scene last ran its scripts. One renderer draws
++// several screens, each when it is due (a 144 Hz screen more often than a 60 Hz
++// one); the time between two passes of the main loop made the slower screens'
++// animations run slow.
++static std::map<uint32_t, std::pair<std::chrono::steady_clock::time_point, double>> frameTimes;
++
+ JSValue engine_get_frametime (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
++    JSClassID classId = 0;
++    const auto* self = static_cast<EngineObject*> (JS_GetAnyOpaque (this_val, &classId));
++    if (self != nullptr) {
++	if (const auto found = frameTimes.find (self->getInstanceId ()); found != frameTimes.end ()) {
++	    return JS_NewFloat64 (ctx, found->second.second);
++	}
++    }
+     return JS_NewFloat64 (ctx, g_Time - g_TimeLast);
+ }
+ 
+@@ -176,17 +219,27 @@ EngineObject::EngineObject (ScriptEngine& engine, Render::Wallpapers::CScene& sc
+     JS_DefinePropertyValueStr (
+ 	this->m_engine.getContext (), this->m_instance, "setInterval",
+ 	JS_NewCFunctionMagic (
+-	    this->m_engine.getContext (), engine_set_interval, "setInterval", 2, JS_CFUNC_generic, this->m_instanceId
++	    this->m_engine.getContext (), engine_set_interval, "setInterval", 2, JS_CFUNC_generic_magic, this->m_instanceId
+ 	),
+ 	JS_PROP_ENUMERABLE
+     );
+     JS_DefinePropertyValueStr (
+ 	this->m_engine.getContext (), this->m_instance, "setTimeout",
+ 	JS_NewCFunctionMagic (
+-	    this->m_engine.getContext (), engine_set_timeout, "setTimeout", 2, JS_CFUNC_generic, this->m_instanceId
++	    this->m_engine.getContext (), engine_set_timeout, "setTimeout", 2, JS_CFUNC_generic_magic, this->m_instanceId
++	),
++	JS_PROP_ENUMERABLE
++    );
++    JS_DefinePropertyValueStr (
++	this->m_engine.getContext (), this->m_instance, "registerAudioBuffers",
++	JS_NewCFunctionMagic (
++	    this->m_engine.getContext (), engine_register_audio_buffers, "registerAudioBuffers", 1, JS_CFUNC_generic_magic,
++	    this->m_instanceId
+ 	),
+ 	JS_PROP_ENUMERABLE
+     );
++    // Voidline: setInterval/setTimeout/registerAudioBuffers find their engine here.
++    engineInstances.emplace (this->m_instanceId, *this);
+     JS_DefinePropertyValueStr (
+ 	this->m_engine.getContext (), this->m_instance, "openUserShortcut",
+ 	JS_NewCFunction (this->m_engine.getContext (), engine_open_user_shortcut, "openUserShortcut", 0),
+@@ -196,6 +249,13 @@ EngineObject::EngineObject (ScriptEngine& engine, Render::Wallpapers::CScene& sc
+ }
+ 
+ EngineObject::~EngineObject () {
++    frameTimes.erase (this->m_instanceId);
++    if (const auto found = audioBuffers.find (this->m_instanceId); found != audioBuffers.end ()) {
++	for (const auto& entry : found->second) {
++	    JS_FreeValue (this->m_engine.getContext (), entry.second);
++	}
++	audioBuffers.erase (found);
++    }
+     // clear all the timeouts and intervals
+     for (const auto& [id, timeout] : this->m_timeouts) {
+ 	JS_FreeValue (this->m_engine.getContext (), timeout.callback);
+@@ -259,6 +319,31 @@ void EngineObject::clearTimeout (uint32_t id) {
+ void EngineObject::tick () {
+     const auto now = std::chrono::steady_clock::now ();
+ 
++    // Voidline: this scene's own frame time (see engine_get_frametime).
++    {
++	auto& entry = frameTimes[this->m_instanceId];
++	const double seconds = entry.first.time_since_epoch ().count () == 0
++	    ? 0.0
++	    : std::chrono::duration<double> (now - entry.first).count ();
++	entry = { now, std::clamp (seconds, 0.0, 0.25) };
++    }
++
++    // Voidline: fresh sound levels for the scripts' audio buffers.
++    if (const auto found = audioBuffers.find (this->m_instanceId); found != audioBuffers.end ()) {
++	JSContext* ctx = this->m_engine.getContext ();
++	const auto& recorder = this->m_scene.getAudioContext ().getRecorder ();
++	for (const auto& [resolution, buffers] : found->second) {
++	    const float* source = resolution == 16 ? recorder.audio16 : (resolution == 32 ? recorder.audio32 : recorder.audio64);
++	    for (const char* name : { "left", "right", "average" }) {
++		JSValue values = JS_GetPropertyStr (ctx, buffers, name);
++		for (int i = 0; i < resolution; i++) {
++		    JS_SetPropertyUint32 (ctx, values, i, JS_NewFloat64 (ctx, source[i]));
++		}
++		JS_FreeValue (ctx, values);
++	    }
++	}
++    }
++
+     // check any interval and run them if needed
+     for (auto& timeout : this->m_intervals | std::views::values) {
+ 	if (timeout.next > now) {
+diff --git a/src/WallpaperEngine/Scripting/ScriptEngine.cpp b/src/WallpaperEngine/Scripting/ScriptEngine.cpp
+index b4ff0489..69e67adc 100644
+--- a/src/WallpaperEngine/Scripting/ScriptEngine.cpp
++++ b/src/WallpaperEngine/Scripting/ScriptEngine.cpp
+@@ -1,4 +1,5 @@
+ #include "ScriptEngine.h"
++#include <set>
+ 
+ #include "Adapters/ScriptableObjectAdapter.h"
+ #include "Modules/ColorModule.h"
+@@ -554,6 +555,10 @@ void ScriptEngine::destroyLayer (ScriptLayerHandle handle) {
+ }
+ 
+ JSValue ScriptEngine::call (JSValue module, int argc, JSValue argv[], const char* name) {
++    if (!JS_IsObject (module)) {
++	return JS_UNDEFINED;
++    }
++
+     // check if there's an update method and run it
+     JSValue function = JS_GetPropertyStr (this->m_context, module, name);
+     ScopeGuard guard ([&] () { JS_FreeValue (this->m_context, function); });
+@@ -579,13 +584,16 @@ void ScriptEngine::queueScript (const std::string& key, DynamicValue& currentVal
+     }
+ 
+     // load the script and store it
+-    JSValue module = JS_Eval (this->m_context, source->c_str (), source->size (), key.c_str (), JS_EVAL_TYPE_MODULE);
+-
++    // Voidline: evaluating a module returns a promise in this QuickJS, not the
++    // module, so update ()/init () were never found. Compile, run, then keep
++    // the module's exports; say why a script does not load.
++    // Voidline: the entry exists (and is the running module) while the script
++    // itself runs, so createScriptProperties ().finish () binds to this value.
+     auto inserted = this->m_scriptModules.emplace (
+ 	key,
+ 	LoadedModule {
+ 	    .value = currentValue,
+-	    .module = module,
++	    .module = JS_UNDEFINED,
+ 	}
+     );
+ 
+@@ -593,10 +601,60 @@ void ScriptEngine::queueScript (const std::string& key, DynamicValue& currentVal
+ 	return;
+     }
+ 
++    this->m_runningModule = &inserted.first->second;
+     JS_SetPropertyStr (this->m_context, this->m_globalThis, "thisLayer", this->m_adapters.object->instantiate (object));
+ 
+-    // script properties do not need update as they're connected directly to the source data
+-    this->m_runningModule = &inserted.first->second;
++    JSValue module = JS_UNDEFINED;
++    {
++	JSValue compiled = JS_Eval (
++	    this->m_context, source->c_str (), source->size (), key.c_str (),
++	    JS_EVAL_TYPE_MODULE | JS_EVAL_FLAG_COMPILE_ONLY
++	);
++
++	if (JS_IsException (compiled)) {
++	    logJSException (this->m_context, key.c_str ());
++	} else {
++	    auto* definition = static_cast<JSModuleDef*> (JS_VALUE_GET_PTR (compiled));
++	    JSValue evaluated = JS_EvalFunction (this->m_context, compiled);
++
++	    // let a module's top-level promise settle
++	    JSContext* pending = nullptr;
++	    while (JS_ExecutePendingJob (JS_GetRuntime (this->m_context), &pending) > 0) { }
++
++	    if (JS_IsException (evaluated)) {
++		logJSException (this->m_context, key.c_str ());
++	    } else if (JS_IsPromise (evaluated) && JS_PromiseState (this->m_context, evaluated) == JS_PROMISE_REJECTED) {
++		JSValue reason = JS_PromiseResult (this->m_context, evaluated);
++		const char* text = JS_ToCString (this->m_context, reason);
++		sLog.error ("ScriptEngine [", key, "]: ", text ? text : "script failed");
++		if (text) {
++		    JS_FreeCString (this->m_context, text);
++		}
++		JS_FreeValue (this->m_context, reason);
++	    } else {
++		module = JS_GetModuleNamespace (this->m_context, definition);
++	    }
++	    JS_FreeValue (this->m_context, evaluated);
++	}
++    }
++
++    inserted.first->second.module = module;
++
++
++    // Voidline: Wallpaper Engine calls init (value) once with the starting value
++    // before the first update; scripts keep it (for example to scale it by the
++    // music). A value it returns replaces the starting value.
++    {
++	JSValue initArgs[] = { this->dynamicToJs (currentValue) };
++	JSValue initResult = this->call (module, 1, initArgs, "init");
++	if (JS_IsException (initResult)) {
++	    logJSException (this->m_context, key.c_str ());
++	} else if (!JS_IsUndefined (initResult)) {
++	    jsToDynamicValue (this->m_context, initResult, currentValue);
++	}
++	JS_FreeValue (this->m_context, initResult);
++	JS_FreeValue (this->m_context, initArgs[0]);
++    }
+ 
+     // check if there's an update method and run it
+     JSValue args[] = { this->dynamicToJs (currentValue) };
+@@ -608,6 +666,7 @@ void ScriptEngine::queueScript (const std::string& key, DynamicValue& currentVal
+     });
+ 
+     if (JS_IsException (result)) {
++	logJSException (this->m_context, key.c_str ());
+ 	return;
+     }
+ 
+@@ -632,6 +691,13 @@ void ScriptEngine::tick () {
+ 	});
+ 
+ 	if (JS_IsException (result)) {
++	    // Voidline: once per script, not every frame.
++	    static std::set<const void*> told;
++	    if (told.insert (&module).second) {
++		logJSException (this->m_context, "update");
++	    } else {
++		JS_FreeValue (this->m_context, JS_GetException (this->m_context));
++	    }
+ 	    continue;
+ 	}
+ 
+diff --git a/src/WallpaperEngine/Scripting/ScriptPropertiesObject.cpp b/src/WallpaperEngine/Scripting/ScriptPropertiesObject.cpp
+index f25e7882..fa1af1e2 100644
+--- a/src/WallpaperEngine/Scripting/ScriptPropertiesObject.cpp
++++ b/src/WallpaperEngine/Scripting/ScriptPropertiesObject.cpp
+@@ -14,6 +14,8 @@ std::map<uint32_t, ScriptPropertiesObject&> scriptPropertiesObjectInstances;
+ struct OpaqueScriptPropertiesInstance {
+     ScriptPropertiesObject& object;
+     DynamicValue& value;
++    // Voidline: the defaults given to addSlider () etc., for settings the scene does not store.
++    JSValue defaults = JS_UNDEFINED;
+ };
+ 
+ struct OpaqueScriptProperties {
+@@ -38,7 +40,7 @@ JSValue scriptproperties_property_get (JSContext* ctx, JSValueConst obj_val, JSA
+ 	const auto it = properties.find (name);
+ 
+ 	if (it == properties.end ()) {
+-	    return JS_UNDEFINED;
++	    return JS_IsObject (container->defaults) ? JS_GetPropertyStr (ctx, container->defaults, name) : JS_UNDEFINED;
+ 	}
+ 
+ 	return container->object.getEngine ().dynamicToJs (*it->second->value);
+@@ -55,10 +57,25 @@ int scriptproperties_property_set (
+ }
+ 
+ JSValue scriptpropertiescreator_add (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
+-    // no need to do anything, any add call should just return itself
+-    // we'll set them either way as what comes in the DynamicValue
+-    // TODO: PROPERLY IMPLEMENT THIS CHAIN AT SOME POINT
+-    return this_val;
++    // Voidline: remember { name: value } as the default; the scene's stored
++    // values (in the DynamicValue) still come first.
++    if (argc > 0 && JS_IsObject (argv[0])) {
++	JSValue name = JS_GetPropertyStr (ctx, argv[0], "name");
++	const char* text = JS_ToCString (ctx, name);
++	if (text != nullptr) {
++	    JSValue defaults = JS_GetPropertyStr (ctx, this_val, "__defaults");
++	    if (!JS_IsObject (defaults)) {
++		JS_FreeValue (ctx, defaults);
++		defaults = JS_NewObject (ctx);
++		JS_SetPropertyStr (ctx, this_val, "__defaults", JS_DupValue (ctx, defaults));
++	    }
++	    JS_SetPropertyStr (ctx, defaults, text, JS_GetPropertyStr (ctx, argv[0], "value"));
++	    JS_FreeValue (ctx, defaults);
++	    JS_FreeCString (ctx, text);
++	}
++	JS_FreeValue (ctx, name);
++    }
++    return JS_DupValue (ctx, this_val);
+ }
+ 
+ JSValue scriptpropertiescreator_finish (JSContext* ctx, JSValueConst this_val, int argc, JSValueConst* argv) {
+@@ -77,7 +94,8 @@ JSValue scriptpropertiescreator_finish (JSContext* ctx, JSValueConst this_val, i
+     JS_SetOpaque (
+ 	result,
+ 	new OpaqueScriptPropertiesInstance { .object = container->object,
+-					     .value = container->object.getEngine ().getRunningModule ()->value }
++					     .value = container->object.getEngine ().getRunningModule ()->value,
++					     .defaults = JS_GetPropertyStr (ctx, this_val, "__defaults") }
+     );
+ 
+     return result;
+@@ -91,8 +109,11 @@ void scriptpropertiescreator_finalizer (JSRuntime* rt, JSValueConst val) {
+ 
+ void scriptproperties_finalizer (JSRuntime* rt, JSValueConst val) {
+     JSClassID classId = 0;
+-
+-    delete static_cast<OpaqueScriptPropertiesInstance*> (JS_GetAnyOpaque (val, &classId));
++    auto* instance = static_cast<OpaqueScriptPropertiesInstance*> (JS_GetAnyOpaque (val, &classId));
++    if (instance != nullptr) {
++	JS_FreeValueRT (rt, instance->defaults);
++    }
++    delete instance;
+ }
+ 
+ JSValue
+@@ -169,7 +190,7 @@ ScriptPropertiesObject::ScriptPropertiesObject (ScriptEngine& engine, Render::Wa
+     JS_DefinePropertyValueStr (
+ 	this->m_engine.getContext (), this->m_engine.getGlobalThis (), "createScriptProperties",
+ 	JS_NewCFunctionMagic (
+-	    this->m_engine.getContext (), scriptpropertiescreator_create, "createScriptProperties", 0, JS_CFUNC_generic,
++	    this->m_engine.getContext (), scriptpropertiescreator_create, "createScriptProperties", 0, JS_CFUNC_generic_magic,
+ 	    m_instanceId
+ 	),
+ 	JS_PROP_ENUMERABLE
+diff --git a/src/WallpaperEngine/VideoPlayback/MPV/GLPlayer.cpp b/src/WallpaperEngine/VideoPlayback/MPV/GLPlayer.cpp
+index 3d651665..d7ad8961 100644
+--- a/src/WallpaperEngine/VideoPlayback/MPV/GLPlayer.cpp
++++ b/src/WallpaperEngine/VideoPlayback/MPV/GLPlayer.cpp
+@@ -229,6 +229,17 @@ void GLPlayer::init () {
+     mpv_set_option_string (this->m_handle, "profile", "fast");
+     mpv_set_option_string (this->m_handle, "untimed", this->m_untimed ? "yes" : "no");
+ 
++    // Voidline: a scene can hold a dozen of these players. Each gets few decoder
++    // threads and only a short stretch of the (in-memory) file buffered, which
++    // keeps their memory and thread count small.
++    mpv_set_option_string (this->m_handle, "vd-lavc-threads", "2");
++    mpv_set_option_string (this->m_handle, "cache", "no");
++    mpv_set_option_string (this->m_handle, "demuxer-max-bytes", "4MiB");
++    mpv_set_option_string (this->m_handle, "demuxer-max-back-bytes", "0");
++    mpv_set_option_string (this->m_handle, "demuxer-readahead-secs", "2");
++    mpv_set_option_string (this->m_handle, "audio", "no");
++    mpv_set_option_string (this->m_handle, "sid", "no");
++
+     if (mpv_initialize (this->m_handle) < 0) {
+ 	sLog.exception ("Could not initialize mpv context");
+     }

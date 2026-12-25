@@ -65,10 +65,24 @@ Singleton {
     readonly property int startIconSize: ({ small: 22, normal: 26, big: 32 })[winSize]
     readonly property int taskCell: ({ small: 36, normal: 44, big: 54 })[winSize]
     readonly property int taskIconSize: ({ small: 22, normal: 28, big: 34 })[winSize]
+    // Windows: three floating pills instead of one bar.
+    readonly property bool winPills: windows && Config.winVariant === "pills"
+    readonly property var pillParts: ["start", "tasks", "workspaces", "clock", "tray", "status", "windows"]
+    readonly property var pillDefaults: ({ left: ["workspaces"], center: ["start", "tasks"], right: ["tray", "status", "clock"] })
+    // What each pill holds; a part placed twice counts where it comes first.
+    readonly property var pills: {
+        const seen = {}, out = {}
+        const from = { left: Config.winPillsLeft, center: Config.winPillsCenter, right: Config.winPillsRight }
+        for (const side of ["left", "center", "right"]) {
+            out[side] = Array.from(from[side] || []).filter(p => pillParts.includes(p) && !seen[p] && (seen[p] = true))
+        }
+        return out
+    }
+    readonly property int pillGap: Math.max(0, Math.min(24, Config.winPillGap))
     // Voidline: the bar in three sizes; its content is scaled along.
     readonly property string voidSize: ["small", "normal", "big"].includes(Config.voidSize) ? Config.voidSize : "normal"
     readonly property real voidScale: ({ small: 0.84, normal: 1, big: 1.2 })[voidSize]
-    readonly property int barHeight: windows ? ({ small: 42, normal: 52, big: 64 })[winSize] : (macos ? 34 : Math.round(44 * voidScale))
+    readonly property int barHeight: windows ? ({ small: 42, normal: 52, big: 64 })[winSize] + (winPills ? 12 : 0) : (macos ? 34 : Math.round(44 * voidScale))
     // Windows: the taskbar can hide until the pointer reaches its edge.
     readonly property bool barAutoHide: windows && Config.winAutoHide
     // Room that bottom panels leave for a bar that keeps none for itself.
@@ -84,8 +98,13 @@ Singleton {
     // Voidline: the bar continues into a thin frame around the screen and
     // panels grow out of it, joined with concave curves.
     readonly property bool framed: voidline
-    readonly property int frameWidth: framed ? 6 : 0
-    readonly property int frameRadius: 22
+    // The shell runs with QT_SCALE_FACTOR (Settings > size). Edges that meet
+    // other surfaces are snapped to whole screen pixels, or the shared edge
+    // gets a half-covered seam (6 px at 0.75 would be 4.5 screen pixels).
+    readonly property real dpr: Math.max(0.5, parseFloat(Quickshell.env("QT_SCALE_FACTOR") || "1") || 1)
+    function snap(v) { return Math.round(v * dpr) / dpr }
+    readonly property real frameWidth: framed ? snap(6) : 0
+    readonly property real frameRadius: snap(22)
     readonly property bool attachedPanels: voidline
 
     // macOS: floating dock at the bottom.

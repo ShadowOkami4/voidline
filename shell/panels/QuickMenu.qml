@@ -1,16 +1,18 @@
 import Quickshell
 import Quickshell.Networking
 import QtQuick
-import QtQuick.Layouts
 import qs.core
+import qs.m3 as M3
 import qs.services
 import qs.widgets
 
-// The mini menus of quick settings: Wi-Fi networks and Bluetooth devices,
-// opened with the arrow on their tiles. Enough for the everyday cases (join a
+// The mini menus of quick settings, as the prototype draws them (MenusMock):
+// Wi-Fi networks and Bluetooth devices, opened with the arrow on their
+// tiles. The connected one on top as a tonal pill, then the saved ones,
+// then the ones nearby. Enough for the everyday cases (join a
 // known network, connect your headphones); everything else is one tap away in
 // Settings.
-ColumnLayout {
+Column {
     id: root
 
     // "wifi" | "bluetooth"
@@ -24,6 +26,15 @@ ColumnLayout {
     readonly property bool switchedOn: wifiKind ? Networking.wifiEnabled : Bt.on
     // Network waiting for its password.
     property var asking: null
+    // Why the last Wi-Fi connection failed, in words ("" when none did).
+    property string wifiIssue: ""
+    function failText(name, reason) {
+        const why = reason === ConnectionFailReason.NoSecrets ? Lang.t("The password is missing or wrong.")
+            : reason === ConnectionFailReason.WifiAuthTimeout ? Lang.t("The network did not answer in time.")
+            : reason === ConnectionFailReason.WifiNetworkLost ? Lang.t("The network went out of range.")
+            : Lang.t("Could not connect.")
+        return name + ": " + why
+    }
     onKindChanged: asking = null
 
     // Scan only while the menu is open.
@@ -42,64 +53,98 @@ ColumnLayout {
             : (strength > 0.25 ? "network_wifi_2_bar" : "network_wifi_1_bar"))
     }
 
-    spacing: 12
+    spacing: 2
 
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: 8
-        IconBtn { icon: "arrow_back"; size: 44; tonal: true; onClicked: root.back() }
-        Label {
-            Layout.fillWidth: true
-            leftPadding: 6
-            text: root.wifiKind ? Lang.t("Wi-Fi") : "Bluetooth"
-            font.pixelSize: Theme.textHeadline
-            font.weight: Font.Black
+    readonly property var everything: !root.switchedOn ? [] : (root.wifiKind ? root.networks : Bt.mine.concat(Bt.nearby))
+    function isMine(d) { return root.wifiKind ? !!d.known : !!(d.paired || d.bonded || d.connected) }
+    readonly property var liveOnes: everything.filter(d => !!d.connected)
+    readonly property var savedOnes: everything.filter(d => !d.connected && isMine(d))
+    readonly property var nearOnes: everything.filter(d => !d.connected && !isMine(d))
+
+    // ---- the switch ----
+    Item {
+        width: parent.width; height: 64
+        Row {
+            x: 0; anchors.verticalCenter: parent.verticalCenter
+            spacing: 10
+            M3.IconButton { anchors.verticalCenter: parent.verticalCenter; icon: "arrow_back"; tip: Lang.t("Back"); onClicked: root.back() }
+            Blob {
+                anchors.verticalCenter: parent.verticalCenter
+                size: 40; lobes: 7; fill: root.switchedOn ? M3.Md.primaryContainer : M3.Md.surfaceContainerHighest
+                M3.Icon { anchors.centerIn: parent; name: root.wifiKind ? (root.switchedOn ? "wifi" : "wifi_off") : (root.switchedOn ? "bluetooth" : "bluetooth_disabled"); size: 22
+                    color: root.switchedOn ? M3.Md.primaryContainerInk : M3.Md.surfaceVariantInk }
+            }
+            M3.Txt { anchors.verticalCenter: parent.verticalCenter; role: "titleMedium"; text: root.wifiKind ? Lang.t("Wi-Fi") : "Bluetooth" }
         }
-        Toggle {
+        M3.Switch {
+            anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
             checked: root.switchedOn
-            onToggled: v => root.wifiKind ? (Networking.wifiEnabled = v) : Bt.setOn(v)
+            onToggled: root.wifiKind ? (Networking.wifiEnabled = !Networking.wifiEnabled) : Bt.setOn(!Bt.on)
         }
     }
 
-    Label {
-        Layout.fillWidth: true
-        Layout.topMargin: 10
-        Layout.bottomMargin: 10
-        visible: !root.switchedOn || list.count === 0 || (!root.wifiKind && !!Bt.message)
+    M3.Txt {
+        width: parent.width
+        topPadding: 10; bottomPadding: 10
+        visible: !root.switchedOn || root.everything.length === 0 || (!root.wifiKind && !!Bt.message) || (root.wifiKind && root.wifiIssue.length > 0)
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
-        color: Theme.inkMuted
-        text: !root.wifiKind && Bt.message ? Bt.message : !root.switchedOn ? (root.wifiKind ? Lang.t("Wi-Fi is off") : (Bt.switching ? Lang.t("Switching on…") : Lang.t("Bluetooth is off")))
+        role: "bodyMedium"
+        color: root.wifiKind && root.wifiIssue.length > 0 ? M3.Md.error : M3.Md.surfaceVariantInk
+        text: root.wifiKind && root.wifiIssue.length > 0 ? root.wifiIssue : !root.wifiKind && Bt.message ? Bt.message : !root.switchedOn ? (root.wifiKind ? Lang.t("Wi-Fi is off") : (Bt.switching ? Lang.t("Switching on…") : Lang.t("Bluetooth is off")))
             : (root.wifiKind ? Lang.t("Looking for networks…") : Lang.t("No devices yet. Add one in Bluetooth settings."))
     }
 
-    ListView {
+    Flickable {
         id: list
-        Layout.fillWidth: true
-        implicitHeight: Math.min(contentHeight, 330)
-        visible: root.switchedOn && count > 0
+        width: parent.width
+        height: Math.min(lists.height, 400)
+        visible: root.everything.length > 0
+        contentHeight: lists.height
         clip: true
-        spacing: 4
         boundsBehavior: Flickable.StopAtBounds
-        SettingsWheel { view: list }
-        model: !root.switchedOn ? [] : (root.wifiKind ? root.networks : Bt.mine.concat(Bt.nearby))
+        Column {
+            id: lists
+            width: list.width
+            spacing: 2
+            Repeater { model: root.liveOnes; delegate: entry }
+            MenuHead { visible: root.savedOnes.length > 0; text: root.wifiKind ? Lang.t("Saved") : Lang.t("My devices") }
+            Repeater { model: root.savedOnes; delegate: entry }
+            MenuHead { visible: root.nearOnes.length > 0; text: Lang.t("Nearby") }
+            Repeater { model: root.nearOnes; delegate: entry }
+        }
+    }
 
-        delegate: Pressable {
+    Component {
+        id: entry
+        M3.Interactive {
             id: row
             required property var modelData
             readonly property bool wifiRow: root.wifiKind
             readonly property bool live: !!modelData.connected
             readonly property bool secured: wifiRow && modelData.security !== WifiSecurityType.Open
-            readonly property bool mine: wifiRow ? !!modelData.known : !!(modelData.paired || modelData.bonded || modelData.connected)
+            readonly property bool mine: root.isMine(modelData)
             readonly property bool busy: wifiRow ? !!modelData.stateChanging : !!modelData.pairing
+            // Headphones linked but with no sound output: the next step is
+            // connecting the audio, not disconnecting.
+            readonly property bool noAudio: !wifiRow && Bt.audioMissing(modelData)
+            readonly property bool connectingAudio: !wifiRow && Bt.connectingAudio === modelData.address
 
-            width: list.width
-            height: 56
-            color: live ? Theme.secondaryContainer : Theme.surfaceContainerHighest
-            restRadius: live ? Theme.cornerFull : Theme.cornerL
-            pressedRadius: Theme.cornerM
-            Behavior on color { Tint {} }
+            width: lists.width
+            height: live ? 68 : 52
+            restRadius: live ? 34 : M3.Md.cornerM
+            pressedRadius: 12
+            color: live ? M3.Md.secondaryContainer : "transparent"
+            ink: live ? M3.Md.secondaryContainerInk : M3.Md.surfaceInk
+            Behavior on color { ColorAnimation { duration: Motion.effects } }
+            Connections {
+                target: row.wifiRow ? row.modelData : null
+                ignoreUnknownSignals: true
+                function onConnectionFailed(reason) { root.wifiIssue = root.failText(row.modelData.name, reason) }
+                function onConnectedChanged() { if (row.modelData.connected) root.wifiIssue = "" }
+            }
             onClicked: {
+                if (noAudio) { Bt.perform(modelData, "connect"); return }
                 if (live) { if (wifiRow) modelData.disconnect(); else Bt.perform(modelData, "disconnect"); return }
                 if (wifiRow) {
                     const s = modelData.security
@@ -111,63 +156,63 @@ ColumnLayout {
                 }
             }
 
-            MIcon {
-                id: glyph
-                x: 18
-                anchors.verticalCenter: parent.verticalCenter
-                icon: row.wifiRow ? root.bars(row.modelData.signalStrength) : Bt.glyph(row.modelData)
-                filled: row.live
-                size: 22
-                color: row.live ? Theme.inkOnSecondaryContainer : Theme.ink
-            }
-            Column {
-                anchors.left: glyph.right
-                anchors.leftMargin: 14
-                anchors.right: tail.left
-                anchors.rightMargin: 8
-                anchors.verticalCenter: parent.verticalCenter
-                Label {
-                    width: parent.width
-                    elide: Text.ElideRight
-                    text: row.modelData.name
-                    font.weight: row.live ? Font.Bold : Font.DemiBold
-                    color: row.live ? Theme.inkOnSecondaryContainer : Theme.ink
+            Row {
+                x: row.live ? 18 : 16; anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - x - (tail.visible ? tail.width + 28 : 16)
+                spacing: 14
+                M3.Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: row.wifiRow ? root.bars(row.modelData.signalStrength) : Bt.glyph(row.modelData)
+                    filled: row.live
+                    size: row.live ? 24 : 22
+                    color: row.live ? M3.Md.secondaryContainerInk : M3.Md.surfaceVariantInk
                 }
-                Label {
-                    width: parent.width
-                    elide: Text.ElideRight
-                    font.pixelSize: Theme.textLabelS
-                    color: row.live ? Theme.inkOnSecondaryContainer : Theme.inkMuted
-                    text: row.busy ? (row.wifiRow ? Lang.t("Connecting…") : Lang.t("Pairing…"))
-                        : (row.live ? Lang.t("Connected  ·  tap to disconnect")
-                            : (row.wifiRow ? (row.mine ? Lang.t("Saved") : (row.secured ? Lang.t("Needs a password") : Lang.t("Open")))
-                                : (row.mine ? Lang.t("Tap to connect") : Lang.t("New  ·  tap to pair"))))
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width - 38
+                    M3.Txt { width: parent.width; elide: Text.ElideRight; role: "bodyLarge"; text: row.modelData.name
+                        color: row.live ? M3.Md.secondaryContainerInk : M3.Md.surfaceInk }
+                    M3.Txt {
+                        visible: row.live || row.busy || row.connectingAudio
+                        width: parent.width; elide: Text.ElideRight; role: "bodySmall"
+                        color: row.live ? M3.Md.secondaryContainerInk : M3.Md.surfaceVariantInk
+                        text: row.connectingAudio ? Lang.t("Connecting stereo audio…")
+                            : row.busy ? (row.wifiRow ? Lang.t("Connecting…") : Lang.t("Pairing…"))
+                            : row.noAudio ? Lang.t("Linked, no audio  ·  tap to connect audio")
+                            : Lang.t("Connected  ·  tap to disconnect")
+                    }
                 }
             }
-            MIcon {
+            // what a tap does, or that it is connected
+            Row {
                 id: tail
-                anchors.right: parent.right
-                anchors.rightMargin: 18
+                anchors.right: parent.right; anchors.rightMargin: row.live ? 18 : 16
                 anchors.verticalCenter: parent.verticalCenter
-                visible: row.live || (row.secured && !row.mine)
-                icon: row.live ? "check" : "lock"
-                size: 18
-                color: row.live ? Theme.inkOnSecondaryContainer : Theme.inkMuted
+                spacing: 6
+                visible: !row.busy
+                M3.Icon { visible: row.live || (row.secured && !row.mine); anchors.verticalCenter: parent.verticalCenter
+                    name: row.noAudio ? "volume_off" : row.live ? "check" : "lock"; size: row.live ? 22 : 16
+                    color: row.live ? M3.Md.secondaryContainerInk : M3.Md.surfaceVariantInk }
+                M3.Txt { visible: !row.live; anchors.verticalCenter: parent.verticalCenter; role: "labelLarge"; color: M3.Md.surfaceVariantInk
+                    text: row.wifiRow ? (row.mine ? Lang.t("Connect") : row.secured ? "" : Lang.t("unsecured"))
+                        : (row.mine ? Lang.t("Connect") : Lang.t("Pair")) }
             }
         }
     }
 
-    RowLayout {
-        Layout.fillWidth: true
+    // ---- the password of a new network ----
+    Row {
+        width: parent.width
         visible: !!root.asking && root.wifiKind
-        spacing: 6
+        spacing: 8
+        topPadding: 8
         Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: 48
-            radius: Theme.cornerM
-            color: Theme.surfaceContainerHighest
+            width: parent.width - join.width - 8
+            height: 52
+            radius: 16
+            color: "transparent"
             border.width: 2
-            border.color: Theme.primary
+            border.color: M3.Md.primary
             TextInput {
                 id: secret
                 anchors.fill: parent
@@ -175,50 +220,43 @@ ColumnLayout {
                 anchors.rightMargin: 16
                 verticalAlignment: TextInput.AlignVCenter
                 echoMode: TextInput.Password
-                color: Theme.ink
-                selectionColor: Theme.primaryContainer
-                font.family: Theme.font
+                color: M3.Md.surfaceInk
+                selectionColor: M3.Md.primaryContainer
+                font.family: M3.Md.font
                 font.features: ({ "liga": 0, "clig": 0 })
-                font.pixelSize: Theme.textBody
+                font.pixelSize: 16
                 clip: true
                 Keys.onEscapePressed: { text = ""; root.asking = null }
-                onAccepted: if (text.length >= 8) join.clicked(null)
-                Label {
+                onAccepted: if (text.length >= 8) join.clicked()
+                M3.Txt {
                     visible: secret.text.length === 0
                     anchors.verticalCenter: parent.verticalCenter
                     elide: Text.ElideRight
                     width: parent.width
+                    role: "bodyLarge"; color: M3.Md.surfaceVariantInk
                     text: root.asking ? Lang.t("Password for ") + root.asking.name : ""
-                    color: Theme.inkMuted
                 }
             }
         }
-        Pressable {
+        M3.Button {
             id: join
-            implicitWidth: 76
-            implicitHeight: 48
-            enabledInput: secret.text.length >= 8
-            opacity: enabledInput ? 1 : 0.5
-            color: Theme.primary
-            tint: Theme.inkOnPrimary
+            anchors.verticalCenter: parent.verticalCenter
+            variant: "filled"
+            text: Lang.t("Join")
+            enabled: secret.text.length >= 8
             onClicked: {
                 if (root.asking) root.asking.connectWithPsk(secret.text)
                 secret.text = ""
                 root.asking = null
             }
-            Label { anchors.centerIn: parent; text: Lang.t("Join"); font.weight: Font.Bold; color: Theme.inkOnPrimary }
         }
     }
 
-    Pressable {
-        Layout.fillWidth: true
-        implicitHeight: 48
-        color: Theme.surfaceContainerHigh
+    MenuSep {}
+    MenuRow {
+        icon: "settings"
+        text: root.wifiKind ? Lang.t("Wi-Fi settings") : Lang.t("Bluetooth settings")
+        chev: true
         onClicked: Shell.openSettings(root.wifiKind ? "network" : "bluetooth")
-        Label {
-            anchors.centerIn: parent
-            text: root.wifiKind ? Lang.t("Network settings") : Lang.t("Bluetooth settings")
-            font.weight: Font.DemiBold
-        }
     }
 }

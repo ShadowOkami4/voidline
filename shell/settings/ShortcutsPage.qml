@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import qs.core
+import qs.m3 as M3
 import qs.compositor
 import qs.services
 import qs.widgets
@@ -82,9 +83,9 @@ ColumnLayout {
         width: Math.max(big ? 64 : 38, capText.implicitWidth + (big ? 30 : 22))
         height: big ? 56 : 38
         radius: big ? Theme.cornerM : Theme.cornerS
-        color: Theme.surfaceContainerHighest
+        color: M3.Md.surfaceContainerHigh
         border.width: 1
-        border.color: Theme.outlineVariant
+        border.color: M3.Md.outlineVariant
         // The lower edge of a key.
         Rectangle {
             anchors.left: parent.left
@@ -122,7 +123,7 @@ ColumnLayout {
                     Layout.preferredWidth: 1
                     implicitHeight: 92
                     radius: Theme.cornerXL
-                    color: Theme.alpha(Theme.surfaceContainerLow, 0.55)
+                    color: Theme.alpha(M3.Md.surfaceContainerLow, 0.55)
                     Column {
                         x: 16
                         anchors.verticalCenter: parent.verticalCenter
@@ -134,7 +135,7 @@ ColumnLayout {
                                 Cap { required property string modelData; text: modelData; big: true }
                             }
                         }
-                        Label { text: fav.modelData.label; font.pixelSize: Theme.textLabel; color: Theme.inkMuted }
+                        Label { text: fav.modelData.label; font.pixelSize: Theme.textLabel; color: M3.Md.surfaceVariantInk }
                     }
                 }
             }
@@ -162,7 +163,7 @@ ColumnLayout {
                     title: modelData.label
                     description: hot ? Lang.t("Waiting for keys…") : (Keybinds.isDefault(modelData.id) ? "" : Lang.t("Changed"))
                     clickable: true
-                    color: hot ? Theme.secondaryContainer : Theme.surfaceContainerHigh
+                    color: hot ? M3.Md.secondaryContainer : M3.Md.surfaceContainer
                     Behavior on color { Tint {} }
                     onClicked: page.record(modelData.id)
 
@@ -176,7 +177,7 @@ ColumnLayout {
                             visible: row.combo.length === 0
                             anchors.verticalCenter: parent.verticalCenter
                             text: Lang.t("Off")
-                            color: Theme.inkMuted
+                            color: M3.Md.surfaceVariantInk
                             font.weight: Font.DemiBold
                         }
                         IconBtn {
@@ -198,9 +199,9 @@ ColumnLayout {
         Layout.alignment: Qt.AlignLeft
         implicitWidth: resetLabel.implicitWidth + 44
         implicitHeight: 46
-        color: Theme.secondaryContainer
-        tint: Theme.inkOnSecondaryContainer
+        color: M3.Md.secondaryContainer
+        tint: M3.Md.secondaryContainerInk
         onClicked: Keybinds.resetAll()
-        Label { id: resetLabel; anchors.centerIn: parent; text: Lang.t("Reset all shortcuts"); font.weight: Font.DemiBold; color: Theme.inkOnSecondaryContainer }
+        Label { id: resetLabel; anchors.centerIn: parent; text: Lang.t("Reset all shortcuts"); font.weight: Font.DemiBold; color: M3.Md.secondaryContainerInk }
     }
 }

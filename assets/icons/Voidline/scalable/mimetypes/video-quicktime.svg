@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<path fill="#F8F5FE" stroke="#D3D0D9" stroke-width="1" d="M11.5 13 a8 8 0 0 1 8 -8 h18 l15 15 V51 a8 8 0 0 1 -8 8 H19.5 a8 8 0 0 1 -8 -8 Z"/>
+<path fill="#FFAAB2" d="M37.5 5 l15 15 H43.5 a6 6 0 0 1 -6 -6 Z"/>
+<circle fill="#FFD2D5" cx="32" cy="27" r="12"/><g transform="translate(32 27) scale(0.66)"><rect fill="none" stroke="#A21E40" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" x="-10" y="-8" width="20" height="16" rx="3.5"/><path fill="#A21E40" d="M-3 -4 L4.5 0 L-3 4 Z"/></g><rect fill="#AE2B49" x="16.5" y="43" width="31.0" height="12" rx="6"/><text x="32" y="52.2" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="9.6" letter-spacing="0.3" fill="#FFF8F8">MOV</text>
+</svg>

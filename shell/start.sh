@@ -67,4 +67,8 @@ export QT_SCALE_FACTOR="$scale"
 # on to freed memory. For a shell that is all cost: one pool, returned at once,
 # roughly halves memory use on a many-core machine with no measurable CPU cost.
 export MALLOC_CONF="${MALLOC_CONF:-narenas:1,dirty_decay_ms:0,muzzy_decay_ms:0}"
+# Qt gives every window its own render thread and GL context; with a bar,
+# wallpaper and frame per screen that alone cost about 230 MB. One render loop
+# on the main thread draws just as smoothly here (measured: same frame rate).
+export QSG_RENDER_LOOP="${QSG_RENDER_LOOP:-basic}"
 exec qs -p "$dir"

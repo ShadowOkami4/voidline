@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<path fill="#F8F5FE" stroke="#D3D0D9" stroke-width="1" d="M11.5 13 a8 8 0 0 1 8 -8 h18 l15 15 V51 a8 8 0 0 1 -8 8 H19.5 a8 8 0 0 1 -8 -8 Z"/>
+<path fill="#FFA3E8" d="M37.5 5 l15 15 H43.5 a6 6 0 0 1 -6 -6 Z"/>
+<circle fill="#FFCFF1" cx="32" cy="27" r="12"/><g transform="translate(32 27) scale(0.66)"><path fill="none" stroke="#8F2B7B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M-10 0 H-7 L-5 -6 L-2 7 L1 -9 L4 6 L6 -3 L8 0 H10"/></g><rect fill="#9A3686" x="16.5" y="43" width="31.0" height="12" rx="6"/><text x="32" y="52.2" text-anchor="middle" font-family="sans-serif" font-weight="800" font-size="9.6" letter-spacing="0.3" fill="#FFF7FD">WAV</text>
+</svg>

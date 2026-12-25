@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import qs.core
+import qs.m3 as M3
 import qs.widgets
 
 // One figure with a small label, for a row of facts under a HeroCard
@@ -17,7 +18,7 @@ Rectangle {
     Layout.preferredWidth: 1
     implicitHeight: 104
     radius: Theme.cornerXL
-    color: Theme.surfaceContainerHigh
+    color: M3.Md.surfaceContainer
 
     ColumnLayout {
         anchors.fill: parent
@@ -28,7 +29,7 @@ Rectangle {
             icon: root.icon
             size: 22
             filled: true
-            color: Theme.hueInk(root.hue)
+            color: M3.Md.accentInk(root.hue)
         }
         Item { Layout.fillHeight: true }
         Label {
@@ -36,14 +37,14 @@ Rectangle {
             text: root.value
             elide: Text.ElideRight
             font.pixelSize: Theme.textTitle + 4
-            font.weight: Font.Black
+            font.weight: Font.Bold
         }
         Label {
             Layout.fillWidth: true
             text: root.label
             elide: Text.ElideRight
             font.pixelSize: Theme.textLabel
-            color: Theme.inkMuted
+            color: M3.Md.surfaceVariantInk
         }
     }
 }

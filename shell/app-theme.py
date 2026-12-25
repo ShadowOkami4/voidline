@@ -18,6 +18,14 @@ BACKUP = STATE.parent / "theme-backup"
 KEY = "gtk-application-prefer-dark-theme"
 IMPORT = '@import "voidline.css";'
 MARKER = "/* Written by Voidline (Settings > Apps & startup). Changes are overwritten. */"
+# GTK 3 reads ~/.config/gtk-3.0/gtk.css only when an app starts, but it loads
+# its theme again whenever the theme's name changes. So the GTK 3 colours are
+# a small theme of two names (the second a link to the first) on top of the
+# theme you had, and each new palette switches to the other name: open apps
+# such as Thunar take the new colours at once.
+THEMES = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "themes"
+NAMES = ("Voidline", "Voidline-reload")
+IFACE = "org.gnome.desktop.interface"
 
 
 def digest(text):
@@ -202,6 +210,66 @@ def stylesheet(state, version, css, expected):
     return existing != css
 
 
+def base_css(name, dark):
+    """An @import of the theme you had, so Voidline's rules sit on top of it."""
+    n = name.strip("'")
+    adwaita = f'@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained{"-dark" if dark or n.endswith("-dark") else ""}.css");'
+    if not n or n in NAMES or n.lower().startswith("adwaita") or n in ("Default", "HighContrast"):
+        return adwaita
+    for d in (THEMES, Path.home() / ".themes", Path("/usr/share/themes")):
+        for f in (["gtk-dark.css"] if dark else []) + ["gtk.css"]:
+            p = d / n / "gtk-3.0" / f
+            if p.is_file():
+                return f'@import url("file://{p}");'
+    return adwaita
+
+
+def gtk3_theme(state, css, dark):
+    """Returns True when the live theme carries the GTK 3 colours."""
+    if not shutil.which("gsettings"):
+        return False
+    got = subprocess.run(["gsettings", "get", IFACE, "gtk-theme"], capture_output=True, text=True)
+    if got.returncode:
+        return False
+    current = got.stdout.strip()
+    ours = current.strip("'") in NAMES
+    entry = state.get("theme3")
+    folder = THEMES / NAMES[0]
+    sheet, link = folder / "gtk-3.0" / "gtk.css", THEMES / NAMES[1]
+    if css is None:
+        if not entry:
+            return False
+        if ours:
+            subprocess.run(["gsettings", "set", IFACE, "gtk-theme", entry["old"]])
+        if read(sheet).startswith(MARKER):
+            shutil.rmtree(folder, ignore_errors=True)
+            if link.is_symlink():
+                link.unlink()
+        state.pop("theme3", None)
+        return False
+    if entry and not ours:
+        state.pop("theme3")              # another theme was chosen since: leave it
+        return False
+    if any(p.is_symlink() for p in (THEMES, folder)) or (sheet.exists() and not read(sheet).startswith(MARKER)):
+        return False
+    old = entry["old"] if entry else current
+    text = MARKER + "\n" + base_css(old, dark) + "\n" + css
+    changed = read(sheet) != text
+    if changed:
+        write(sheet, text)
+        write(folder / "index.theme", "[Desktop Entry]\nType=X-GNOME-Metatheme\nName=Voidline\n"
+              "Comment=Voidline's colours on GTK 3 (Settings > Apps & startup)\n\n[X-GNOME-Metatheme]\nGtkTheme=Voidline\n")
+    if not link.is_symlink():
+        if link.exists():
+            return False
+        link.symlink_to(NAMES[0])
+    if changed or not ours:
+        new = NAMES[1] if current.strip("'") == NAMES[0] else NAMES[0]
+        subprocess.run(["gsettings", "set", IFACE, "gtk-theme", new], check=True)
+        state["theme3"] = {"old": old, "last": new}
+    return True
+
+
 def apply(mode, colours, modern, gtk4, gtk3):
     STATE.parent.mkdir(parents=True, exist_ok=True)
     with open(STATE.with_suffix(".lock"), "a") as lock:
@@ -213,8 +281,11 @@ def apply(mode, colours, modern, gtk4, gtk3):
         try:
             scheme(state, value)
             changed = settings(state, value)
+            live = gtk3_theme(state, gtk3 if colours == "on" else None, mode == "dark")
             for version, payload in [("gtk-3.0", gtk3), ("gtk-4.0", gtk4)]:
                 enabled = colours == "on" and (version == "gtk-3.0" or modern == "on")
+                if version == "gtk-3.0" and live:
+                    enabled = False          # the theme carries them; a stale copy would win
                 updated = stylesheet(state, version, payload if enabled else None, payload)
                 changed |= updated and version == "gtk-3.0"
         finally:

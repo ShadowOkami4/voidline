@@ -20,7 +20,10 @@ Singleton {
         { id: "launcherTap", icon: "apps", label: Lang.t("Open the launcher by tapping Super"), combo: "SUPER+Super_L", ipc: ["toggle", "launcher"], release: true, hyprOnly: true },
         { id: "terminal", icon: "terminal", label: Lang.t("Open the terminal"), combo: "SUPER+T", ipc: ["terminal"] },
         { id: "quick", icon: "tune", label: Lang.t("Open quick settings"), combo: "SUPER+A", ipc: ["toggle", "quick"] },
+        { id: "walls", icon: "wallpaper", label: Lang.t("Choose a wallpaper"), combo: "SUPER+W", ipc: ["toggle", "walls"] },
+        { id: "games", icon: "sports_esports", label: Lang.t("Open the games"), combo: "SUPER+G", ipc: ["toggle", "games"] },
         { id: "settings", icon: "settings", label: Lang.t("Open Settings"), combo: "SUPER+I", ipc: ["settings"] },
+        { id: "restoreFullscreen", icon: "fullscreen", label: Lang.t("Restore fullscreen on the focused window"), combo: "SUPER+SHIFT+F11", ipc: ["restoreFullscreen"] },
         { id: "switcher", icon: "tab", label: Lang.t("Switch between windows"), combo: "SUPER+Tab", ipc: ["switcher"] },
         { id: "clipboard", icon: "content_paste", label: Lang.t("Open the clipboard history"), combo: "SUPER+SHIFT+V", ipc: ["toggle", "clipboard"] },
         { id: "shot", icon: "screenshot_monitor", label: Lang.t("Take a screenshot"), combo: "Print", ipc: ["screenshot", "screen"] },
@@ -93,7 +96,7 @@ Singleton {
 
     // ---- display ---------------------------------------------------------------------
     readonly property var keyNames: ({ space: Lang.t("Space"), Return: Lang.t("Enter"), Super_L: Lang.t("tap alone"), Prior: Lang.t("Page Up"), Next: Lang.t("Page Down"), comma: ",", period: ".",
-        minus: "-", equal: "=", slash: "/", backslash: "\\", semicolon: ";", apostrophe: "'", bracketleft: "[", bracketright: "]", grave: "`" })
+        minus: "-", plus: "+", equal: "=", slash: "/", backslash: "\\", semicolon: ";", apostrophe: "'", bracketleft: "[", bracketright: "]", grave: "`" })
     readonly property var modNames: ({ SUPER: "Super", CTRL: Lang.t("Ctrl"), ALT: "Alt", SHIFT: Lang.t("Shift") })
     // ["Super", "Shift", "N"]
     function parts(value) {
@@ -176,9 +179,20 @@ Singleton {
         return out
     }
 
+    // Media keys: the shell plays, pauses and skips the same player its media
+    // widget shows (MPRIS, no playerctl needed). Binds of these keys made
+    // earlier (Hyprland's example config sends them to playerctl, which is
+    // often missing) are dropped first, so a key never acts twice.
+    function mediaKeys() {
+        let out = ""
+        for (const [key, what] of [["XF86AudioPlay", "toggle"], ["XF86AudioPause", "toggle"], ["XF86AudioNext", "next"], ["XF86AudioPrev", "previous"]])
+            out += `hl.unbind("${key}")\nhl.bind("${key}", hl.dsp.exec_cmd(${luaCall("media " + what)}), { locked = true })\n`
+        return out
+    }
+
     function hyprland() {
         const used = new Set()
-        let out = gestures() + brightnessKeys()
+        let out = gestures() + brightnessKeys() + mediaKeys()
         for (const a of actions) {
             const c = combo(a.id)
             if (c.length === 0) continue

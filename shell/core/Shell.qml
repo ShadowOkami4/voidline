@@ -10,6 +10,25 @@ Singleton {
 
     // "" | "launcher" | "quick" | "calendar" | "clipboard" | "switcher" | "emoji" | "tray" | "snap" | "keys" | "workspace" | "widget"
     property string panel: ""
+
+    // A program that runs for as long as the shell does (a monitor, an
+    // audio filter, the pairing agent), started so that there is only ever
+    // one: it notes its process (id and start time) under `name`, and ends
+    // one left over from an earlier start of this same shell. Such leftovers
+    // happened: after a reload the old ones sometimes kept running, and an
+    // audio filter then ran twice. Other shells (another config folder)
+    // keep their own.
+    readonly property string soloKey: Qt.md5(Quickshell.shellDir).slice(0, 10)
+    function solo(name, argv) {
+        return ["sh", "-c", `d="\${XDG_RUNTIME_DIR:-/tmp}/voidline-solo"; f="$d/$1-$2"; shift 2
+mkdir -p "$d"
+born() { sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | cut -d' ' -f20; }
+if [ -f "$f" ] && read -r old t < "$f" && [ -n "$old" ] && [ "$old" != "$$" ] && [ "$(born "$old")" = "$t" ]; then kill "$old" 2>/dev/null; fi
+echo "$$ $(born $$)" > "$f"
+# Ends with the shell, even when the shell is killed.
+command -v setpriv >/dev/null && exec setpriv --pdeathsig TERM -- "$@"
+exec "$@"`, "solo", soloKey, name].concat(argv)
+    }
     property var screen: null
     // The output with the keyboard focus, set from the compositor (shell.qml).
     property string focusedOutput: ""
@@ -22,10 +41,12 @@ Singleton {
         id: navigationState
         reloadableId: "voidline-settings"
         property bool opened: false
-        property string page: "style"
+        property string page: "home"
     }
     property alias settingsOpen: navigationState.opened
-    readonly property string version: "0.4.0"
+    readonly property string version: "0.4.2"
+    // Every release from 0.4.2 on has a name; the About page shows it.
+    readonly property string codename: "Starlight"
 
     // Exclusive zone for windows that must cover the whole screen, bars and
     // all (wallpaper, lock, dialogs). The protocol wants exactly -1, but the
@@ -42,7 +63,20 @@ Singleton {
     // into it is checked or kept (see panels/LockScreen.qml). Never set while
     // really locked.
     property bool previewLock: false
+    // The wallpaper picker's trial: { still, screens: ["*"] or names }.
+    // Shown only while the picker is open, never saved; closing drops it.
+    property var wallPreview: null
+    function wallPreviewOn(name) {
+        const p = panel === "walls" ? wallPreview : null
+        return !!p && !!p.still && (p.screens.includes("*") || p.screens.includes(name))
+    }
     function lockPreview() { if (!locked) { panel = ""; previewLock = true } }
+    // The welcome screen once more (Settings, `ipc call shell welcome`).
+    property bool welcomeAgain: false
+    // Settings > Shell screens: which picture to show when it opens.
+    property string screensPick: ""
+    function showScreen(id) { screensPick = id; openSettings("screens") }
+    function welcome() { if (!locked) { panel = ""; welcomeAgain = true } }
 
     // A shell that goes down while locked (a crash, an update, a restart)
     // takes its lock screen with it. A marker in the session's private
@@ -80,7 +114,7 @@ Singleton {
     function openWith(path) { openWithPath = String(path).replace(/^file:\/\//, "") }
 
     // An app asked to share the screen: { answer (file the choice goes to),
-    // windows: [{ id, app, title }] }. Null when nobody is asking.
+    // windows: [{ id, app, title, address }] }. Null when nobody is asking.
     property var shareRequest: null
     function sharePick(answer, list) {
         // Only ever a file of our own in the session's private folder.
@@ -88,8 +122,9 @@ Singleton {
         if (shareRequest) shareAnswer("")
         const windows = []
         for (const part of String(list).split("[HA>]")) {
-            const m = part.match(/^(\d+)\[HC>\]([\s\S]*?)\[HT>\]([\s\S]*?)\[HE>\]/)
-            if (m) windows.push({ id: m[1], app: m[2], title: m[3] })
+            // id, class, title, then the window's address (newer portals)
+            const m = part.match(/^(\d+)\[HC>\]([\s\S]*?)\[HT>\]([\s\S]*?)\[HE>\](\d*)/)
+            if (m) windows.push({ id: m[1], app: m[2], title: m[3], address: m[4] ? "0x" + Number(m[4]).toString(16) : "" })
         }
         panel = ""
         shareRequest = { answer: answer, windows: windows }
@@ -129,6 +164,8 @@ Singleton {
 
     // Bar widget whose full view is open ("system", "power", "phone").
     property string widgetKind: ""
+    // The desktop widget Settings > Widgets opens with (its right-click menu).
+    property string widgetEdit: ""
     // Opened with a right click: the panel also offers the widget settings.
     property bool widgetSettings: false
     function openWidget(kind, onScreen, withSettings, atX) {

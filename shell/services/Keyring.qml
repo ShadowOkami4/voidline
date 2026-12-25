@@ -98,7 +98,7 @@ done`, "sh", on ? "on" : "off", flag].concat(apps.map(a => a.id)))
     }
 
     function openManager() {
-        Quickshell.execDetached(["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...Apps.appEnv, "seahorse"])
+        Quickshell.execDetached([...Apps.cleanEnv, "seahorse"])
     }
 
     // After installing, look again.

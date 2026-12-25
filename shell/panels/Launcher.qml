@@ -5,11 +5,16 @@ import QtQuick
 import QtQuick.Layouts
 import qs.compositor
 import qs.core
+import qs.m3 as M3
 import qs.services
 import qs.settings
 import qs.widgets
 
 // App launcher: type to search, arrows to move, Enter to launch, Esc to close.
+// M3: a search bar with your picture, segmented buttons for apps and games,
+// app tiles whose icon container changes shape under the pointer, list items
+// for sums, settings, files and the web, and a footer with you on the left
+// and a connected button group on the right.
 PanelSurface {
     id: root
 
@@ -26,7 +31,7 @@ PanelSurface {
     property var results: commandMode ? [] : (search.text.trim().length === 0 ? Apps.search("").filter(e => !Games.isGame(e)) : Apps.search(search.text))
     function run() {
         if (commandText.length === 0) return
-        Quickshell.execDetached(["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...Apps.appEnv, "sh", "-c", commandText])
+        Quickshell.execDetached([...Apps.cleanEnv, "sh", "-c", commandText])
         Shell.close()
     }
 
@@ -258,83 +263,37 @@ true`]
         Shell.close()
     }
 
-    // A tab chip above the grid.
-    component TabChip: Pressable {
-        id: chip
-        property string name: ""
-        property string glyph: ""
-        property string text: ""
-        property int count: -1
-        readonly property bool current: root.tab === name
-        implicitWidth: chipRow.implicitWidth + 32
-        implicitHeight: 38
-        color: current ? Theme.secondaryContainer : "transparent"
-        restRadius: Theme.cornerFull
-        Behavior on color { Tint {} }
-        onClicked: root.switchTab(name)
-        Row {
-            id: chipRow
-            anchors.centerIn: parent
-            spacing: 8
-            MIcon {
-                anchors.verticalCenter: parent.verticalCenter
-                icon: chip.glyph
-                size: 18
-                filled: chip.current
-                color: chip.current ? Theme.inkOnSecondaryContainer : Theme.inkMuted
-            }
-            Label {
-                anchors.verticalCenter: parent.verticalCenter
-                text: chip.text
-                font.pixelSize: Theme.textLabel + 1
-                font.weight: chip.current ? Font.Bold : Font.Medium
-                color: chip.current ? Theme.inkOnSecondaryContainer : Theme.inkMuted
-            }
-            Rectangle {
-                visible: chip.count > 0
-                anchors.verticalCenter: parent.verticalCenter
-                width: Math.max(20, countLabel.implicitWidth + 10)
-                height: 20
-                radius: 10
-                color: chip.current ? Theme.inkOnSecondaryContainer : Theme.surfaceContainerHighest
-                Label {
-                    id: countLabel
-                    anchors.centerIn: parent
-                    text: chip.count
-                    font.pixelSize: Theme.textLabelS
-                    font.weight: Font.Bold
-                    color: chip.current ? Theme.secondaryContainer : Theme.inkMuted
-                }
-            }
-        }
-    }
-
-    ColumnLayout {
+    // Search, tabs, the grid, the footer. On Windows the other way round:
+    // the launcher rises from the taskbar, and the search sits by Start.
+    readonly property bool flipped: Style.windows
+    function rowOf(normal, win) { return flipped ? win : normal }
+    GridLayout {
         anchors.fill: parent
         anchors.margins: 20
-        anchors.bottomMargin: 14
-        spacing: 12
+        columns: 1
+        rowSpacing: 14
 
         Rectangle {
+            Layout.row: root.rowOf(0, 6)
             Layout.fillWidth: true
-            implicitHeight: 52
+            implicitHeight: 56
             radius: height / 2
-            color: Theme.surfaceContainerHighest
+            color: root.chip
             border.width: search.activeFocus ? 2 : 0
             border.color: Theme.primary
 
             MIcon {
                 id: searchIcon
-                x: 18
+                x: 20
                 anchors.verticalCenter: parent.verticalCenter
                 icon: root.commandMode ? "terminal" : "search"
-                size: 22
+                size: 24
                 color: search.activeFocus ? Theme.primary : Theme.inkMuted
             }
             TextInput {
                 id: search
                 anchors.left: searchIcon.right
-                anchors.leftMargin: 12
+                anchors.leftMargin: 14
                 anchors.right: parent.right
                 anchors.rightMargin: 20
                 anchors.verticalCenter: parent.verticalCenter
@@ -363,20 +322,29 @@ true`]
                 Label {
                     x: 6
                     visible: search.text.length === 0
-                    text: root.tab === "games" ? Lang.t("Search your games") : Lang.t("Search apps, settings and files, or work out a sum")
+                    text: root.tab === "games" ? Lang.t("Search your games") : Lang.t("Apps, settings, files – or a sum")
                     color: Theme.inkMuted
-                    font.pixelSize: Theme.textTitle
+                    font.pixelSize: 16
                     anchors.verticalCenter: parent.verticalCenter
                 }
             }
         }
 
         RowLayout {
+            Layout.row: root.rowOf(1, 5)
             Layout.fillWidth: true
             visible: !root.commandMode
-            spacing: 6
-            TabChip { name: "apps"; glyph: "apps"; text: Lang.t("Apps") }
-            TabChip { name: "games"; glyph: "sports_esports"; text: Lang.t("Games"); count: Games.all.length }
+            spacing: 8
+            M3.Segmented {
+                Layout.preferredWidth: Math.min(360, root.panelWidth * 0.55)
+                fill: true
+                options: [
+                    { id: "apps", icon: "apps", label: Lang.t("Apps") + " · " + Apps.all.filter(e => !Games.isGame(e)).length },
+                    { id: "games", icon: "sports_esports", label: Lang.t("Games") + " · " + Games.all.length }
+                ]
+                value: root.tab
+                onPicked: id => root.switchTab(id)
+            }
             Item { Layout.fillWidth: true }
             Pressable {
                 visible: root.tab === "games" && Games.hiddenCount > 0
@@ -407,6 +375,7 @@ true`]
         // ---- apps ----
         GridView {
             id: grid
+            Layout.row: root.rowOf(2, 2)
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumHeight: 112
@@ -414,18 +383,14 @@ true`]
             visible: root.tab === "apps" && (count > 0 || root.extras.length === 0)
             clip: true
             cellWidth: Math.floor(width / root.columns)
-            cellHeight: 112
+            cellHeight: 124
             model: root.results
             boundsBehavior: Flickable.StopAtBounds
             SettingsWheel { id: gridWheel; view: grid }
             highlightFollowsCurrentItem: true
             highlightMoveDuration: Motion.effects
-            highlight: Rectangle {
-                radius: Theme.cornerLInc
-                color: Theme.secondaryContainer
-                opacity: root.chosen < 0 ? 1 : 0
-                Behavior on opacity { Fade {} }
-            }
+            // The chosen tile shows it on its own icon container.
+            highlight: Item {}
 
             delegate: Pressable {
                 id: cell
@@ -433,22 +398,13 @@ true`]
                 required property int index
                 width: grid.cellWidth
                 height: grid.cellHeight
-                restRadius: Theme.cornerLInc
+                restRadius: Theme.cornerL
                 pressedRadius: Theme.cornerM
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 // Right click pins an app to the front, or lets it go again.
                 onClicked: mouse => mouse.button === Qt.RightButton ? Apps.togglePin(modelData) : root.launch(modelData)
                 onHoveredChanged: if (hovered && gridWheel.fullyVisible(this)) { grid.currentIndex = index; root.pick = -1 }
-                MIcon {
-                    visible: Apps.isPinned(cell.modelData)
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.margins: 8
-                    icon: "keep"
-                    filled: true
-                    size: 14
-                    color: Theme.primary
-                }
+                readonly property bool current: grid.currentIndex === cell.index && root.chosen < 0
                 // The icons pop in row by row when the launcher opens.
                 readonly property real arrived: root.shown(1 + Math.min(6, Math.floor(index / root.columns) * 0.8 + (index % root.columns) * 0.15))
                 opacity: arrived
@@ -456,22 +412,50 @@ true`]
 
                 Column {
                     anchors.centerIn: parent
-                    spacing: 9
-                    AppIcon {
+                    spacing: 8
+                    // The icon's container: a rounded square that turns
+                    // round under the pointer, tonal when chosen.
+                    Rectangle {
+                        id: plate
                         anchors.horizontalCenter: parent.horizontalCenter
-                        size: 52
-                        icon: cell.modelData.icon
-                        name: cell.modelData.name
-                        scale: cell.pressed ? 0.88 : (cell.hovered ? 1.06 : 1)
-                        Behavior on scale { Spring {} }
+                        width: 64; height: 64
+                        radius: cell.hovered || cell.current ? 32 : 20
+                        color: cell.current ? Theme.secondaryContainer : (cell.hovered ? root.chip : "transparent")
+                        Behavior on radius { Spring {} }
+                        Behavior on color { Tint {} }
+                        AppIcon {
+                            anchors.centerIn: parent
+                            size: 48
+                            icon: cell.modelData.icon
+                            name: cell.modelData.name
+                            scale: cell.pressed ? 0.86 : 1
+                            Behavior on scale { Spring {} }
+                        }
+                        // Pinned: a small badge on the container's corner.
+                        Rectangle {
+                            visible: Apps.isPinned(cell.modelData)
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: -2
+                            width: 20; height: 20; radius: 10
+                            color: Theme.primary
+                            MIcon { anchors.centerIn: parent; icon: "keep"; filled: true; size: 12; color: Theme.inkOnPrimary }
+                        }
                     }
-                    Label {
-                        width: cell.width - 14
+                    // Two lines for long names ("Thunar File Manager").
+                    Text {
+                        width: cell.width - 12
+                        height: 34
                         horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignTop
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                        font.family: Theme.font
                         text: cell.modelData.name
-                        font.pixelSize: Theme.textLabel
-                        font.weight: grid.currentIndex === cell.index && root.chosen < 0 ? Font.DemiBold : Font.Medium
-                        color: grid.currentIndex === cell.index && root.chosen < 0 ? Theme.inkOnSecondaryContainer : Theme.ink
+                        font.pixelSize: 13
+                        font.weight: cell.current ? Font.Bold : Font.Medium
+                        color: cell.current ? Theme.ink : Theme.inkMuted
                     }
                 }
             }
@@ -487,9 +471,10 @@ true`]
 
         // Sums, settings, files, the web.
         Column {
+            Layout.row: root.rowOf(3, 4)
             Layout.fillWidth: true
             visible: root.tab === "apps" && root.extras.length > 0
-            spacing: 4
+            spacing: 2
             Repeater {
                 model: root.tab === "apps" ? root.extras : []
                 Pressable {
@@ -498,52 +483,80 @@ true`]
                     required property int index
                     readonly property bool on: root.chosen === index
                     width: parent.width
-                    height: modelData.kind === "calc" ? 64 : 50
-                    color: on ? Theme.secondaryContainer : (modelData.kind === "calc" ? Theme.surfaceContainerHighest : "transparent")
-                    restRadius: on ? Theme.cornerL : Theme.cornerXL
+                    readonly property bool sum: modelData.kind === "calc"
+                    height: sum ? 76 : 60
+                    color: sum ? (on ? Theme.primaryContainer : Theme.surfaceContainerHighest) : (on ? Theme.secondaryContainer : "transparent")
+                    restRadius: sum ? Theme.cornerXL : (on ? Theme.cornerL : Theme.cornerXL)
                     Behavior on color { Tint {} }
                     onClicked: root.act(modelData)
                     onHoveredChanged: if (hovered) root.pick = index
                     NumberAnimation on opacity { from: 0; to: 1; duration: Motion.effects }
 
-                    MIcon {
+                    // Leading: a tonal circle with the symbol.
+                    Rectangle {
                         id: sign
-                        x: 16
+                        x: 12
                         anchors.verticalCenter: parent.verticalCenter
-                        icon: extra.modelData.icon
-                        size: extra.modelData.kind === "calc" ? 28 : 22
-                        color: extra.on ? Theme.inkOnSecondaryContainer : Theme.primary
+                        width: extra.sum ? 48 : 40; height: width; radius: width / 2
+                        color: extra.sum ? Theme.primary : (extra.on ? Theme.surface : root.chip)
+                        MIcon {
+                            anchors.centerIn: parent
+                            icon: extra.modelData.icon
+                            size: extra.sum ? 26 : 22
+                            filled: true
+                            color: extra.sum ? Theme.inkOnPrimary : Theme.primary
+                        }
                     }
                     Column {
                         anchors.left: sign.right
-                        anchors.leftMargin: 14
-                        anchors.right: parent.right
-                        anchors.rightMargin: 16
+                        anchors.leftMargin: 16
+                        anchors.right: trail.left
+                        anchors.rightMargin: 12
                         anchors.verticalCenter: parent.verticalCenter
+                        spacing: 2
                         Label {
                             width: parent.width
                             elide: Text.ElideMiddle
-                            text: (extra.modelData.kind === "calc" ? "= " : "") + extra.modelData.title
-                            font.pixelSize: extra.modelData.kind === "calc" ? Theme.textHeadline : Theme.textBody
-                            font.weight: extra.modelData.kind === "calc" ? Font.Black : Font.DemiBold
-                            color: extra.on ? Theme.inkOnSecondaryContainer : Theme.ink
+                            text: (extra.sum ? "= " : "") + extra.modelData.title
+                            font.pixelSize: extra.sum ? Theme.textHeadline : Theme.textBody + 1
+                            font.weight: extra.sum ? Font.Black : Font.DemiBold
+                            color: extra.on ? (extra.sum ? Theme.inkOnPrimaryContainer : Theme.inkOnSecondaryContainer) : Theme.ink
                         }
                         Label {
                             width: parent.width
                             elide: Text.ElideMiddle
                             text: extra.modelData.hint
                             font.pixelSize: Theme.textLabelS
-                            color: extra.on ? Theme.inkOnSecondaryContainer : Theme.inkMuted
+                            color: extra.on ? (extra.sum ? Theme.inkOnPrimaryContainer : Theme.inkOnSecondaryContainer) : Theme.inkMuted
+                        }
+                    }
+                    // Trailing: Enter does this one.
+                    Rectangle {
+                        id: trail
+                        anchors.right: parent.right
+                        anchors.rightMargin: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: extra.on && extra.modelData.kind !== "hint" ? keyRow.implicitWidth + 16 : 0
+                        height: 26; radius: 13
+                        visible: width > 0
+                        color: Theme.alpha(Theme.ink, 0.08)
+                        Row {
+                            id: keyRow
+                            anchors.centerIn: parent
+                            spacing: 4
+                            MIcon { anchors.verticalCenter: parent.verticalCenter; icon: "keyboard_return"; size: 14; color: Theme.inkMuted }
+                            Label { anchors.verticalCenter: parent.verticalCenter; text: "Enter"; font.pixelSize: Theme.textLabelS; color: Theme.inkMuted }
                         }
                     }
                 }
             }
         }
-        Item { Layout.fillHeight: true; visible: root.tab === "apps" && !grid.visible }
+        Item { Layout.row: root.rowOf(4, 1); Layout.fillHeight: true; visible: root.tab === "apps" && !grid.visible }
 
         // ---- games: their cover art, played last first ----
         GridView {
             id: games
+            Layout.row: root.rowOf(5, 3)
             readonly property int perRow: Math.max(3, Math.floor(width / 120))
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -712,105 +725,117 @@ true`]
             }
         }
 
-        // ---- you, settings, lock, power ----
-        Rectangle {
+        // ---- the way out: no user bar, a quiet row with the apps page,
+        // settings, lock and power. Power choices open in place; each needs
+        // a second click.
+        RowLayout {
+            Layout.row: root.rowOf(6, 0)
             Layout.fillWidth: true
-            Layout.leftMargin: -6
-            Layout.rightMargin: -6
-            implicitHeight: 56
-            radius: Theme.cornerFull
-            color: Theme.surfaceContainerHigh
+            implicitHeight: 48
+            spacing: 4
 
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 8
-                anchors.rightMargin: 8
-                spacing: 6
-
-                ClippingRectangle {
-                    implicitWidth: 40
-                    implicitHeight: 40
-                    radius: 20
-                    color: Theme.primaryContainer
-                    Image {
-                        id: face
-                        anchors.fill: parent
-                        source: root.picture.length > 0 ? "file://" + root.picture : ""
-                        sourceSize.width: 80
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        cache: false
-                    }
-                    Label {
-                        visible: face.status !== Image.Ready
-                        anchors.centerIn: parent
-                        text: root.person.charAt(0).toUpperCase()
-                        font.weight: Font.Black
-                        color: Theme.inkOnPrimaryContainer
-                    }
+            // You: picture and name; while the power choices are open, what to do.
+            ClippingRectangle {
+                id: avatar
+                visible: !powerBtn.selected
+                implicitWidth: 36; implicitHeight: 36; radius: 18
+                color: Theme.primaryContainer
+                Image {
+                    id: avatarPic
+                    anchors.fill: parent
+                    visible: root.picture.length > 0 && status === Image.Ready
+                    source: root.picture.length > 0 ? "file://" + root.picture : ""
+                    sourceSize.width: 72
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
                 }
                 Label {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 6
-                    text: root.armed.length > 0 ? Lang.t("Click again to confirm") : root.person
-                    font.weight: Font.DemiBold
-                    color: root.armed.length > 0 ? Theme.primary : Theme.ink
+                    anchors.centerIn: parent
+                    visible: !avatarPic.visible
+                    text: (root.person || "?").slice(0, 1).toUpperCase()
+                    font.pixelSize: 16
+                    font.weight: Font.Bold
+                    color: Theme.inkOnPrimaryContainer
                 }
-
-                // Power choices open in place; each needs a second click.
-                Repeater {
-                    model: [
-                        { id: "suspend", icon: "bedtime", label: Lang.t("Sleep") },
-                        { id: "logout", icon: "logout", label: Lang.t("Log out") },
-                        { id: "reboot", icon: "restart_alt", label: Lang.t("Restart") },
-                        { id: "poweroff", icon: "power_settings_new", label: Lang.t("Shut down") }
-                    ]
-                    Pressable {
-                        id: choice
-                        required property var modelData
-                        visible: powerBtn.selected
-                        readonly property bool hot: root.armed === modelData.id
-                        implicitWidth: hot ? choiceLabel.implicitWidth + 52 : 40
-                        implicitHeight: 40
-                        color: hot ? Theme.error : Theme.surfaceContainerHighest
-                        restRadius: Theme.cornerFull
-                        Behavior on implicitWidth { Spring {} }
-                        Behavior on color { Tint {} }
-                        onClicked: root.power(modelData.id)
-                        Row {
-                            anchors.centerIn: parent
-                            spacing: 6
-                            MIcon { icon: choice.modelData.icon; size: 20; color: choice.hot ? Theme.inkOnPrimary : Theme.ink; anchors.verticalCenter: parent.verticalCenter }
-                            Label {
-                                id: choiceLabel
-                                visible: choice.hot
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: choice.modelData.label
-                                font.weight: Font.Bold
-                                color: Theme.inkOnPrimary
-                            }
+            }
+            M3.Txt {
+                Layout.leftMargin: powerBtn.selected ? 8 : 4
+                role: "labelLarge"
+                text: root.armed.length > 0 ? Lang.t("Click again to confirm") : root.person
+                color: root.armed.length > 0 ? M3.Md.primary : M3.Md.surfaceInk
+                elide: Text.ElideRight
+                Layout.maximumWidth: 200
+            }
+            Item { Layout.fillWidth: true }
+            Repeater {
+                model: [
+                    { id: "suspend", icon: "bedtime", label: Lang.t("Sleep") },
+                    { id: "logout", icon: "logout", label: Lang.t("Log out") },
+                    { id: "reboot", icon: "restart_alt", label: Lang.t("Restart") },
+                    { id: "poweroff", icon: "power_settings_new", label: Lang.t("Shut down") }
+                ]
+                M3.Interactive {
+                    id: choice
+                    required property var modelData
+                    visible: powerBtn.selected
+                    readonly property bool hot: root.armed === modelData.id
+                    implicitWidth: hot ? choiceLabel.implicitWidth + 52 : 40
+                    implicitHeight: 40
+                    color: hot ? M3.Md.error : M3.Md.secondaryContainer
+                    ink: hot ? M3.Md.errorInk : M3.Md.secondaryContainerInk
+                    tip: modelData.label
+                    Behavior on implicitWidth { Spring {} }
+                    Behavior on color { Tint {} }
+                    onClicked: root.power(modelData.id)
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: 6
+                        M3.Icon { name: choice.modelData.icon; size: 20; color: choice.ink; anchors.verticalCenter: parent.verticalCenter }
+                        M3.Txt {
+                            id: choiceLabel
+                            visible: choice.hot
+                            anchors.verticalCenter: parent.verticalCenter
+                            role: "labelLarge"; emphasized: true
+                            text: choice.modelData.label
+                            color: choice.ink
                         }
                     }
                 }
-                IconBtn {
-                    visible: !powerBtn.selected
-                    icon: "settings"
-                    size: 40
-                    onClicked: Shell.openSettings()
+            }
+            // A connected button group: apps, settings, lock.
+            Row {
+                visible: !powerBtn.selected
+                spacing: 2
+                Repeater {
+                    model: [
+                        { icon: "tune", tip: Lang.t("Manage apps"), go: () => Shell.openSettings("software") },
+                        { icon: "settings", tip: Lang.t("Settings"), go: () => Shell.openSettings() },
+                        { icon: "lock", tip: Lang.t("Lock"), go: () => Shell.lock() }
+                    ]
+                    M3.Interactive {
+                        id: groupBtn
+                        required property var modelData
+                        required property int index
+                        width: 48; height: 40
+                        restRadius: 0
+                        topLeftRadius: index === 0 ? 20 : 6; bottomLeftRadius: topLeftRadius
+                        topRightRadius: index === 2 ? 20 : 6; bottomRightRadius: topRightRadius
+                        color: M3.Md.secondaryContainer
+                        ink: M3.Md.secondaryContainerInk
+                        tip: modelData.tip
+                        onClicked: modelData.go()
+                        M3.Icon { anchors.centerIn: parent; name: groupBtn.modelData.icon; size: 20; color: M3.Md.secondaryContainerInk }
+                    }
                 }
-                IconBtn {
-                    visible: !powerBtn.selected
-                    icon: "lock"
-                    size: 40
-                    onClicked: Shell.lock()
-                }
-                IconBtn {
-                    id: powerBtn
-                    icon: selected ? "close" : "power_settings_new"
-                    size: 40
-                    tonal: true
-                    onClicked: { selected = !selected; root.armed = "" }
-                }
+            }
+            Item { width: 4; height: 1; visible: !powerBtn.selected }
+            M3.IconButton {
+                id: powerBtn
+                icon: selected ? "close" : "power_settings_new"
+                variant: "filled"
+                restRadius: M3.Md.cornerM
+                tip: selected ? Lang.t("Back") : Lang.t("Power")
+                onClicked: { selected = !selected; root.armed = "" }
             }
         }
     }

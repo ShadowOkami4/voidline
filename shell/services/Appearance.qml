@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import qs.core
+import qs.m3 as M3
 
 // How other apps look: dark or light, icon theme, mouse pointer. These are the
 // desktop-wide settings GTK, libadwaita, Qt and Electron apps read (gsettings),
@@ -215,6 +216,72 @@ tooltip, tooltip.background { background-color: @voidline_container_high; color:
 scrollbar, scrollbar:backdrop { background: transparent; border: none; }
 searchbar, searchbar > revealer > box { background: @window_bg_color; border: none; box-shadow: none; }
 infobar, infobar > revealer > box { background: @voidline_tonal; color: @voidline_on_tonal; border: none; }
+
+/* Thunar */
+window.thunar toolbar, window.thunar .toolbar, window.thunar menubar { background: @window_bg_color; border: none; box-shadow: none; padding: 6px 8px; }
+window.thunar toolbar button { background: transparent; border-radius: 9999px; min-width: 36px; min-height: 36px; }
+window.thunar toolbar button:hover { background: alpha(@window_fg_color, 0.08); }
+/* the side pane as a Material navigation drawer: a raised rounded panel,
+   roomy rows, the open place as a tonal pill */
+window.thunar scrolledwindow.sidebar, window.thunar .sidebar-pane, window.thunar paned > scrolledwindow:first-child {
+    background-color: @voidline_container; border: 10px solid @voidline_container; border-radius: 26px; margin: 2px 0 10px 10px; }
+window.thunar treeview.sidebar, window.thunar treeview.sidebar.view, window.thunar .sidebar treeview.view {
+    background-color: transparent; color: @window_fg_color; padding: 7px 6px; font-weight: 500;
+    -GtkTreeView-vertical-separator: 0; -GtkTreeView-horizontal-separator: 4px; }
+window.thunar treeview.sidebar:hover, window.thunar .sidebar treeview.view:hover { background-color: alpha(@window_fg_color, 0.07); border-radius: 9999px; }
+window.thunar treeview.sidebar:selected, window.thunar treeview.sidebar:selected:focus, window.thunar treeview.sidebar:selected:backdrop,
+window.thunar .sidebar treeview.view:selected, window.thunar .sidebar treeview.view:selected:focus, window.thunar .sidebar treeview.view:selected:backdrop {
+    background-color: @voidline_tonal; color: @voidline_on_tonal; border-radius: 9999px; font-weight: 700; }
+window.thunar .sidebar scrollbar { opacity: 0; }
+/* the file view as a rounded panel beside it */
+window.thunar notebook, window.thunar notebook > stack, window.thunar notebook > stack:not(:only-child) {
+    background: transparent; background-color: transparent; border: none; box-shadow: none; }
+/* what sits inside the panel draws no square background of its own */
+window.thunar notebook > stack > * > *, window.thunar notebook > stack > * > * > viewport {
+    background: transparent; background-color: transparent; }
+window.thunar scrolledwindow.standard-view, window.thunar .standard-view {
+    background-color: @view_bg_color; border: 10px solid @view_bg_color; border-radius: 26px; margin: 2px 10px 10px 0; }
+window.thunar .standard-view iconview, window.thunar .standard-view treeview.view, window.thunar .standard-view viewport {
+    background-color: transparent; }
+window.thunar .standard-view treeview header button { background: transparent; }
+/* its scroll bar floats inside the round corners, without a track */
+window.thunar .standard-view scrollbar, window.thunar .standard-view scrollbar trough,
+window.thunar .standard-view scrollbar:backdrop, window.thunar .standard-view junction,
+window.thunar .standard-view undershoot, window.thunar .standard-view overshoot {
+    background: transparent; background-color: transparent; background-image: none; border: none; box-shadow: none; }
+window.thunar .standard-view scrollbar { margin: 18px 2px; }
+window.thunar iconview:selected, window.thunar iconview:selected:focus { background-color: @voidline_selected; color: @voidline_on_selected; border-radius: 16px; }
+window.thunar paned > separator { background: transparent; background-image: none; min-width: 10px; border: none; }
+window.thunar statusbar, window.thunar .statusbar { color: @voidline_muted; padding: 2px 12px; }
+window.thunar notebook > header, window.thunar notebook > header.top { background: @window_bg_color; border: none; box-shadow: none; }
+window.thunar notebook > header tab { border-radius: 9999px; padding: 4px 14px; margin: 4px 2px; }
+window.thunar notebook > header tab:checked { background: @voidline_tonal; color: @voidline_on_tonal; }
+/* Thunar: the path as pill buttons, the location and search as one pill,
+   round toolbar buttons, roomy file tiles and a soft rubber band */
+window.thunar .path-bar button, window.thunar .location-button {
+    border-radius: 9999px; padding: 4px 12px; margin: 0 1px; min-height: 32px; background: transparent; }
+window.thunar .path-bar button:hover { background: @voidline_container_high; }
+window.thunar .path-bar button:checked, window.thunar .location-button:checked {
+    background: @voidline_tonal; color: @voidline_on_tonal; font-weight: 800; }
+window.thunar toolbar entry, window.thunar .location-entry, window.thunar .search-entry {
+    border-radius: 9999px; min-height: 36px; padding: 0 16px; background: @voidline_container; }
+window.thunar toolbar entry:focus { box-shadow: inset 0 0 0 2px @accent_bg_color; }
+window.thunar toolbar button.toggle:checked, window.thunar toolbar .linked > button:checked {
+    background: @voidline_tonal; color: @voidline_on_tonal; }
+window.thunar iconview { padding: 6px; }
+window.thunar iconview:hover { background-color: alpha(@window_fg_color, 0.06); border-radius: 16px; }
+window.thunar iconview:selected:hover { background-color: shade(@voidline_selected, 1.06); }
+window.thunar treeview.view:selected, window.thunar treeview.view:selected:focus {
+    background-color: @voidline_selected; color: @voidline_on_selected; border-radius: 12px; }
+window.thunar .rubberband, window.thunar rubberband, window.thunar iconview.rubberband {
+    background-color: alpha(@accent_bg_color, 0.18); border: 1px solid alpha(@accent_bg_color, 0.7); border-radius: 12px; }
+window.thunar .sidebar treeview.view header button, window.thunar .shortcuts-pane label.heading {
+    color: @voidline_muted; font-weight: 800; }
+window.thunar scrollbar slider { background-color: alpha(@window_fg_color, 0.3); border-radius: 9999px; min-width: 6px; min-height: 6px; }
+window.thunar scrollbar slider:hover { background-color: alpha(@window_fg_color, 0.5); }
+window.thunar infobar, window.thunar .trash-infobar { border-radius: 16px; margin: 6px 8px; }
+window.thunar progressbar progress { background: @accent_bg_color; border-radius: 9999px; }
+window.thunar progressbar trough { background: @voidline_container_high; border-radius: 9999px; min-height: 6px; }
 `
 
     // Shapes and details, the same for every colour scheme. The first part
@@ -326,6 +393,190 @@ button.star:hover, button.star.interacted.starred image { color: @accent_color; 
             if (code === 0) root.themeReady = true
             else console.warn("Could not update external app colours")
         }
+    }
+
+    // ---- colours for the terminal (Ghostty) ----------------------------------------------
+    // The sixteen terminal colours from the shell palette: background and text
+    // are the surface roles, the six hues keep their meaning (red stays red)
+    // but lean up to 15° towards the accent and take its strength, as
+    // Material's "harmonize" does. terminal-theme.py writes them to
+    // ~/.config/ghostty/themes/voidline and asks open windows to reload.
+    readonly property bool terminalWanted: Config.themeExternal && Config.terminalColors
+    function harmonized(h) {
+        const s = M3.Md.key.h
+        const d = ((s - h + 540) % 360) - 180
+        return (h + Math.sign(d) * Math.min(15, Math.abs(d) * 0.5) + 360) % 360
+    }
+    readonly property string terminalTheme: {
+        const m = M3.Md, dk = m.dark
+        const c = Math.max(30, Math.min(60, 46 * m.k))
+        const hue = h => ({ h: harmonized(h), c: c })
+        const hues = [40, 140, 95, 285, 330, 200]          // red green yellow blue magenta cyan (Lab)
+        const normal = hues.map(h => hex(m.tone(hue(h), dk ? 72 : 42)))
+        const bright = hues.map(h => hex(m.tone(hue(h), dk ? 84 : 32)))
+        const n = m.pNeutral, nv = m.pNeutralVariant
+        const pal = [hex(m.tone(n, dk ? 20 : 22))].concat(normal, [hex(m.tone(nv, dk ? 80 : 40)),
+            hex(m.outline)], bright, [hex(m.tone(n, dk ? 96 : 99))])
+        // The mode and role lines are for the zsh prompt (config/zsh): its chip is
+        // the bar's container colour, its text the shell's own accent roles.
+        let out = "# Written by Voidline (Settings > Apps & startup). Changes are overwritten.\n"
+            + "# Voidline mode: " + (dk ? "dark" : "light") + "\n"
+            + "# Voidline chip: " + hex(m.surfaceContainerHigh) + "\n"
+            + "# Voidline primary: " + hex(m.primary) + "\n"
+            + "# Voidline secondary: " + hex(m.secondary) + "\n"
+            + "# Voidline tertiary: " + hex(m.tertiary) + "\n"
+            + "# Voidline error: " + hex(m.error) + "\n"
+            + "# Voidline outline: " + hex(m.outline) + "\n"
+        pal.forEach((col, i) => out += "palette = " + i + "=" + col + "\n")
+        out += "background = " + hex(m.surface) + "\n"
+            + "foreground = " + hex(m.surfaceInk) + "\n"
+            + "cursor-color = " + hex(m.primary) + "\n"
+            + "cursor-text = " + hex(m.primaryInk) + "\n"
+            + "selection-background = " + hex(m.secondaryContainer) + "\n"
+            + "selection-foreground = " + hex(m.secondaryContainerInk) + "\n"
+            + "split-divider-color = " + hex(m.outlineVariant) + "\n"
+            // A little more air between lines, as in the shell's own text.
+            + "adjust-cell-height = 20%\n"
+            + "window-padding-x = 12\n"
+            + "window-padding-y = 8\n"
+            + "window-padding-balance = true\n"
+        return out
+    }
+    // The same palette as a yazi flavor (~/.config/yazi/flavors/voidline.yazi):
+    // tabs, mode and status in rounded pills like the zsh prompt, the hovered
+    // file in the selection colour, folders in the accent.
+    readonly property string yaziFlavor: {
+        const m = M3.Md, dk = m.dark
+        const c = Math.max(30, Math.min(60, 46 * m.k))
+        const hue = h => hex(m.tone({ h: harmonized(h), c: c }, dk ? 72 : 42))
+        const red = hue(40), green = hue(140), yellow = hue(95), cyan = hue(200)
+        const q = v => '"' + v + '"'
+        const st = (fg, bg, more) => "{ " + [fg ? "fg = " + q(fg) : "", bg ? "bg = " + q(bg) : "", more || ""].filter(x => x).join(", ") + " }"
+        const P = hex(m.primary), Pi = hex(m.primaryInk), T = hex(m.tertiary), Ti = hex(m.tertiaryInk)
+        const E = hex(m.error), Ei = hex(m.errorInk), S = hex(m.secondary)
+        const chip = hex(m.surfaceContainerHigh), ink = hex(m.surfaceInk), muted = hex(m.surfaceVariantInk)
+        const line = hex(m.outlineVariant), out = hex(m.outline)
+        const sel = hex(m.secondaryContainer), selInk = hex(m.secondaryContainerInk)
+        const pill = '{ open = "\ue0b6", close = "\ue0b4" }'
+        return "# Written by Voidline (Settings > Apps & startup). Changes are overwritten.\n"
+            + "[mgr]\n"
+            + "cwd = " + st(P, "", "bold = true") + "\n"
+            + "find_keyword = " + st(T, "", "bold = true, underline = true") + "\n"
+            + "find_position = " + st(S, "", "bold = true, italic = true") + "\n"
+            + "marker_copied = " + st(green, green) + "\n"
+            + "marker_cut = " + st(red, red) + "\n"
+            + "marker_marked = " + st(T, T) + "\n"
+            + "marker_selected = " + st(P, P) + "\n"
+            + "count_copied = " + st(Pi, green) + "\n"
+            + "count_cut = " + st(Ei, red) + "\n"
+            + "count_selected = " + st(Pi, P) + "\n"
+            + "border_style = " + st(line) + "\n"
+            + "\n[tabs]\n"
+            + "active = " + st(Pi, P, "bold = true") + "\n"
+            + "inactive = " + st(muted, chip) + "\n"
+            + "sep_inner = " + pill + "\n"
+            + "sep_outer = " + pill + "\n"
+            + "\n[mode]\n"
+            + "normal_main = " + st(Pi, P, "bold = true") + "\n"
+            + "normal_alt = " + st(P, chip) + "\n"
+            + "select_main = " + st(Ti, T, "bold = true") + "\n"
+            + "select_alt = " + st(T, chip) + "\n"
+            + "unset_main = " + st(Ei, E, "bold = true") + "\n"
+            + "unset_alt = " + st(E, chip) + "\n"
+            + "\n[indicator]\n"
+            + "parent = " + st(ink, chip) + "\n"
+            + "current = " + st(selInk, sel, "bold = true") + "\n"
+            + "preview = " + st("", "", "underline = true") + "\n"
+            + "\n[status]\n"
+            + "sep_left = " + pill + "\n"
+            + "sep_right = " + pill + "\n"
+            + "perm_sep = " + st(out) + "\n"
+            + "perm_type = " + st(P) + "\n"
+            + "perm_read = " + st(yellow) + "\n"
+            + "perm_write = " + st(red) + "\n"
+            + "perm_exec = " + st(green) + "\n"
+            + "progress_label = " + st(ink, "", "bold = true") + "\n"
+            + "progress_normal = " + st(P, chip) + "\n"
+            + "progress_error = " + st(E, chip) + "\n"
+            + "\n[which]\n"
+            + "border = " + st(line) + "\n"
+            + "cand = " + st(P) + "\n"
+            + "rest = " + st(out) + "\n"
+            + "desc = " + st(T) + "\n"
+            + "separator_style = " + st(out) + "\n"
+            + ["confirm", "spot", "pick", "input", "cmp", "tasks", "help"].map(sec =>
+                "\n[" + sec + "]\nborder = " + st(line) + "\n"
+                + (sec === "confirm" || sec === "spot" ? "title = " + st(P, "", "bold = true") + "\n" : "")
+                + (sec === "pick" || sec === "tasks" ? "active = " + st(P, "", "bold = true") + "\n" : "")
+                + (sec === "tasks" ? "hovered = " + st(P, "", "bold = true") + "\n" : "")
+                + (sec === "help" ? "chord = " + st(T) + "\nhovered = " + st(selInk, sel, "bold = true") + "\n" : "")
+                + (sec === "spot" ? "tbl_col = " + st(P) + "\ntbl_cell = " + st(selInk, sel) + "\n" : "")).join("")
+            + "\n[notify]\n"
+            + "title_info = " + st(green) + "\ntitle_warn = " + st(yellow) + "\ntitle_error = " + st(E) + "\n"
+            + "\n[filetype]\nrules = [\n"
+            + "  { mime = \"**/image/*\", fg = " + q(T) + " },\n"
+            + "  { mime = \"**/{audio,video}/*\", fg = " + q(S) + " },\n"
+            + "  { mime = \"**/application/{zip,rar,7z*,tar,gzip,xz,zstd,bzip*,lzma,compress,archive,cpio,arj,xar,ms-cab*}\", fg = " + q(red) + " },\n"
+            + "  { mime = \"**/application/{pdf,doc,rtf}\", fg = " + q(cyan) + " },\n"
+            + "  { mime = \"vfs/{absent,stale}\", fg = " + q(out) + " },\n"
+            + "  { url = \"*\", is = \"orphan\", fg = " + q(E) + ", italic = true },\n"
+            + "  { url = \"*\", is = \"exec\", fg = " + q(green) + " },\n"
+            + "  { url = \"*/\", fg = " + q(P) + ", bold = true },\n"
+            + "]\n"
+            // Folder icons in the accent too (yazi's own are blue).
+            + "\n[icon]\nprepend_conds = [\n"
+            + "  { if = \"dir\", text = \"\uf07b\", fg = " + q(P) + " },\n"
+            + "]\n"
+    }
+    onYaziFlavorChanged: termWrite.restart()
+    onTerminalThemeChanged: termWrite.restart()
+    onTerminalWantedChanged: termWrite.restart()
+    Timer {
+        id: termWrite
+        running: true
+        interval: 800
+        onTriggered: {
+            if (!Config.loaded) return
+            if (termWriter.running) { restart(); return }
+            termWriter.command = ["python3", Quickshell.shellDir + "/terminal-theme.py",
+                root.terminalWanted ? "on" : "off", root.terminalTheme, root.yaziFlavor]
+            termWriter.running = true
+        }
+    }
+    Process {
+        id: termWriter
+        onExited: code => { if (code !== 0) console.warn("Could not update the terminal colours") }
+    }
+
+    // ---- the Voidline icon theme in the accent ------------------------------------------
+    // Folders, drives and devices take the accent's palette, file types lean
+    // towards it (icons/build.py). The installed theme is rewritten in place;
+    // when it is the one in use, GTK apps are asked to load it again.
+    readonly property string iconColours: Config.themeExternal
+        ? Math.round(M3.Md.pPrimary.h) + " " + Math.round(M3.Md.pPrimary.c) : ""
+    onIconColoursChanged: iconWrite.restart()
+    Timer {
+        id: iconWrite
+        running: true
+        interval: 1500
+        onTriggered: {
+            if (!Config.loaded || root.iconColours === "") return
+            if (iconWriter.running) { restart(); return }
+            const hc = root.iconColours.split(" ")
+            iconWriter.command = ["sh", "-c", `d="\${XDG_DATA_HOME:-$HOME/.local/share}/icons/Voidline"
+[ -f "$d/index.theme" ] || exit 0
+out=$(python3 "$1" --install --hue "$2" --chroma "$3" "$d") || exit 1
+case $out in "0 of"*) exit 0 ;; esac
+i=org.gnome.desktop.interface
+if [ "$(gsettings get $i icon-theme)" = "'Voidline'" ]; then
+    gsettings set $i icon-theme hicolor; sleep 0.5; gsettings set $i icon-theme Voidline
+fi`, "sh", Quickshell.shellDir + "/icons/build.py", hc[0], hc[1]]
+            iconWriter.running = true
+        }
+    }
+    Process {
+        id: iconWriter
+        onExited: code => { if (code !== 0) console.warn("Could not recolour the Voidline icons") }
     }
 
     // Light by day, dark at night.

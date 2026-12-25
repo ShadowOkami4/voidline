@@ -15,6 +15,9 @@ Singleton {
     // ["de", "us"]
     property var layouts: []
     property int index: 0
+    // The active layout in words ("German"), and its short code ("de").
+    property string keymap: ""
+    readonly property string code: layouts.length > 0 ? String(layouts[Math.min(index, layouts.length - 1)]).slice(0, 2).toLowerCase() : ""
     readonly property bool several: layouts.length > 1
     readonly property string current: several ? String(layouts[Math.min(index, layouts.length - 1)]).slice(0, 2).toUpperCase() : ""
     readonly property bool hypr: Compositor.name === "hyprland"
@@ -40,9 +43,11 @@ Singleton {
                         if (!main) return
                         root.layouts = String(main.layout || "").split(",").map(l => l.trim()).filter(l => l.length > 0)
                         root.index = Math.max(0, main.active_layout_index || 0)
+                        root.keymap = String(main.active_keymap || "")
                     } else {
                         root.layouts = data.names || []
                         root.index = data.current_idx || 0
+                        root.keymap = String((data.names || [])[root.index] || "")
                     }
                 } catch (e) {}
             }

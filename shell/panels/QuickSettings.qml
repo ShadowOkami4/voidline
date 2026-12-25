@@ -4,6 +4,7 @@ import Quickshell.Widgets
 import QtQuick
 import QtQuick.Layouts
 import qs.core
+import qs.m3 as M3
 import qs.compositor
 import qs.services
 import qs.widgets
@@ -17,6 +18,10 @@ PanelSurface {
     panelHeight: (view === "" ? column.implicitHeight : menu.implicitHeight) + 40
 
     property string armed: ""
+    SystemClock { id: clock; precision: SystemClock.Minutes; enabled: root.open }
+    // Ink on the panel: the bar's when it is attached to it.
+    readonly property color ink: attached ? M3.Md.barPal.ink : M3.Md.surfaceInk
+    readonly property color inkVar: attached ? M3.Md.barPal.inkVar : M3.Md.surfaceVariantInk
     // Which row is folded out of the header: "power", "mode", "phone" or "".
     property string fold: ""
     property string person: Quickshell.env("USER") || ""
@@ -61,6 +66,7 @@ true`]
         list.push({ text: Lang.t("Keep awake"), icon: "coffee", on: Idle.awake, act: () => Idle.awake = !Idle.awake })
         if (Audio.hasMic)
             list.push({ text: Lang.t("Microphone"), sub: Audio.micMuted ? Lang.t("Muted") : "", icon: Audio.micMuted ? "mic_off" : "mic", on: Audio.micMuted, act: () => Audio.toggleMic() })
+        list.push({ text: Lang.t("Game mode"), icon: "sports_esports", on: GamingMode.policy === "always", act: () => GamingMode.choose(GamingMode.policy === "always" ? "off" : "always") })
         list.push({ text: Lang.t("Colour picker"), icon: "colorize", on: false, act: () => { Shell.close(); Capture.pickColour() } })
         if (Access.hasReader)
             list.push({ text: Lang.t("Screen reader"), icon: "record_voice_over", on: Config.screenReader, act: () => Access.toggleReader() })
@@ -76,8 +82,38 @@ true`]
         function onHasWifiChanged() { if (!Network.hasWifi && root.view === "wifi") root.view = "" }
     }
 
-    onOpenChanged: { armed = ""; view = ""; fold = ""; unfolded = []; if (open) { Sys.once(); who.running = true }; Vpn.watching = open }
+    onOpenChanged: { armed = ""; view = ""; fold = ""; unfolded = []; displayOpen = false; if (open) { Sys.once(); who.running = true }; Vpn.watching = open }
     Behavior on panelHeight { Spring { duration: Motion.spatial; easing.bezierCurve: Motion.spatialCurve } }
+
+    // ---- the screen this panel is on, and its brightness ------------------------
+    property bool displayOpen: false
+    readonly property string here: Compositor.focusedOutput || (Quickshell.screens.length > 0 ? Quickshell.screens[0].name : "")
+    readonly property var hereOutput: Compositor.outputs.find(o => o.name === here) ?? null
+    readonly property bool builtIn: /^(eDP|LVDS|DSI)/i.test(here)
+    // A monitor on a cable whose connector is this screen.
+    readonly property var hereExt: Brightness.externals.find(e => e.connector === here)
+        ?? (!Brightness.available && Brightness.externals.length === 1 && Quickshell.screens.length === 1 ? Brightness.externals[0] : null)
+    readonly property bool hereInternal: Brightness.available && !hereExt && (builtIn || Quickshell.screens.length === 1)
+    readonly property bool hereCan: hereInternal || !!hereExt
+    readonly property real hereLevel: hereInternal ? Brightness.value : (hereExt ? Brightness.levelOf(hereExt.bus) : 0)
+    readonly property string hereLabel: hereExt && hereExt.name ? hereExt.name : (hereInternal ? Lang.t("Built-in screen") : here)
+    function setHere(v) { if (hereInternal) Brightness.set(v); else if (hereExt) Brightness.setExternal(hereExt.bus, v) }
+    // "2560 × 1440 · 165 Hz · 100 %"
+    readonly property string hereDetails: {
+        const o = hereOutput
+        const bits = [here]
+        const m = o && o.mode ? o.mode.match(/^(\d+)x(\d+)@([\d.]+)/) : null
+        if (m) bits.push(m[1] + " × " + m[2], Math.round(Number(m[3])) + " Hz")
+        if (o && o.scale) bits.push(Lang.t("Scale %1").arg(Math.round(o.scale * 100) + " %"))
+        return bits.join("  ·  ")
+    }
+    readonly property var otherScreens: {
+        const out = []
+        if (Brightness.available && !hereInternal) out.push({ bus: -1, label: Lang.t("Built-in screen"), level: Brightness.value })
+        for (const e of Brightness.externals)
+            if (!hereExt || e.bus !== hereExt.bus) out.push({ bus: e.bus, label: e.name || e.connector, level: Brightness.levelOf(e.bus) })
+        return out
+    }
 
     // ---- motion -----------------------------------------------------------------------
     // Main view <-> mini menu: one slides out to the left, the other in from the right.
@@ -149,375 +185,354 @@ true`]
         visible: root.page < 0.99
         opacity: 1 - root.page
 
-        // ---- header: who, how long, battery; settings, lock and power ----------------
-        Rectangle {
+        // ---- head: the time, the day; settings, lock and power ---------------------
+        ColumnLayout {
             Layout.fillWidth: true
-            implicitHeight: head.implicitHeight + 24
-            radius: Theme.cornerXL
-            color: Theme.surfaceContainerHigh
+            spacing: 10
             opacity: root.shown(0)
             transform: Translate { y: (1 - root.shown(0)) * 22 }
-
-            ColumnLayout {
-                id: head
-                x: 12
-                y: 12
-                width: parent.width - 24
-                spacing: 12
-
-                RowLayout {
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 64
+                spacing: 4
+                ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 12
-                    Item {
-                        implicitWidth: 46
-                        implicitHeight: 46
-                        Blob { anchors.fill: parent; lobes: 9; fill: Theme.primaryContainer; rotation: root.shown(0) * 30; visible: face.status !== Image.Ready }
-                        // The account picture (~/.face or the login screen's), round.
-                        ClippingRectangle {
-                            anchors.fill: parent
-                            radius: width / 2
-                            color: "transparent"
-                            visible: face.status === Image.Ready
-                            Image {
-                                id: face
-                                anchors.fill: parent
-                                source: root.picture.length > 0 ? "file://" + root.picture : ""
-                                sourceSize.width: 96
-                                fillMode: Image.PreserveAspectCrop
-                                asynchronous: true
-                                cache: false
-                            }
-                        }
-                        Label {
-                            visible: face.status !== Image.Ready
-                            anchors.centerIn: parent
-                            text: root.person.charAt(0).toUpperCase()
-                            font.pixelSize: 20
-                            font.weight: Font.Black
-                            color: Theme.inkOnPrimaryContainer
-                        }
-                    }
-                    ColumnLayout {
+                    Layout.leftMargin: 6
+                    spacing: 0
+                    M3.Txt { role: "headlineLarge"; emphasized: true; text: Qt.formatTime(clock.date, Config.clock24h === false ? "h:mm AP" : "HH:mm"); color: root.ink }
+                    M3.Txt { role: "labelLarge"; text: Lang.date(clock.date, Lang.t("dddd, d MMMM")); color: root.inkVar }
+                }
+                Item { Layout.fillWidth: true }
+                M3.IconButton { icon: "settings"; variant: "tonal"; tip: Lang.t("Settings"); onClicked: Shell.openSettings() }
+                M3.IconButton { icon: "lock"; variant: "tonal"; tip: Lang.t("Lock"); onClicked: Shell.lock() }
+                M3.IconButton {
+                    icon: root.fold === "power" ? "close" : "power_settings_new"
+                    variant: "filled"
+                    restRadius: M3.Md.cornerM
+                    tip: Lang.t("Power options")
+                    onClicked: { root.fold = root.fold === "power" ? "" : "power"; root.armed = "" }
+                }
+            }
+            // Power options, folded out from the power button. A second
+            // click within three seconds does it.
+            RowLayout {
+                Layout.fillWidth: true
+                visible: root.fold === "power"
+                spacing: 6
+                Repeater {
+                    model: [
+                        { id: "suspend", icon: "bedtime", text: Lang.t("Sleep") },
+                        { id: "logout", icon: "logout", text: Lang.t("Log out") },
+                        { id: "reboot", icon: "restart_alt", text: Lang.t("Restart") },
+                        { id: "poweroff", icon: "power_settings_new", text: Lang.t("Shut down") }
+                    ]
+                    M3.Interactive {
+                        id: pw
+                        required property var modelData
+                        readonly property bool hot: root.armed === modelData.id
                         Layout.fillWidth: true
-                        spacing: 0
-                        Label {
-                            Layout.fillWidth: true
-                            text: root.person
-                            font.pixelSize: Theme.textTitle
-                            font.weight: Font.Bold
-                        }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 4
-                            Label {
-                                visible: root.upText.length > 0
-                                text: root.upText
-                                font.pixelSize: Theme.textLabel
-                                color: Theme.inkMuted
-                            }
-                            MIcon {
-                                visible: Battery.available
-                                Layout.leftMargin: root.upText.length > 0 ? 6 : 0
-                                icon: Battery.icon
-                                size: 15
-                                color: Battery.percent <= 15 && !Battery.charging ? Theme.error : Theme.inkMuted
-                            }
-                            Label {
-                                visible: Battery.available
-                                text: Battery.percent + " %"
-                                font.pixelSize: Theme.textLabel
-                                color: Theme.inkMuted
-                            }
-                            Item { Layout.fillWidth: true }
-                        }
-                    }
-                    IconBtn { icon: "settings"; size: 40; tonal: true; label: Lang.t("Settings"); onClicked: Shell.openSettings() }
-                    IconBtn { icon: "lock"; size: 40; tonal: true; label: Lang.t("Lock"); onClicked: Shell.lock() }
-                    IconBtn {
-                        icon: root.fold === "power" ? "close" : "power_settings_new"
-                        size: 40
-                        selected: root.fold === "power"
-                        tonal: true
-                        label: Lang.t("Power options")
-                        onClicked: { root.fold = root.fold === "power" ? "" : "power"; root.armed = "" }
-                    }
-                }
-
-                // Power options, folded out from the power button. A second
-                // click within three seconds does it.
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: root.fold === "power"
-                    spacing: 6
-                    Repeater {
-                        model: [
-                            { id: "suspend", icon: "bedtime", text: Lang.t("Sleep") },
-                            { id: "logout", icon: "logout", text: Lang.t("Log out") },
-                            { id: "reboot", icon: "restart_alt", text: Lang.t("Restart") },
-                            { id: "poweroff", icon: "power_settings_new", text: Lang.t("Shut down") }
-                        ]
-                        Pressable {
-                            id: pw
-                            required property var modelData
-                            readonly property bool hot: root.armed === modelData.id
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 1
-                            implicitHeight: 62
-                            restRadius: hot ? Theme.cornerM : Theme.cornerL
-                            color: hot ? Theme.errorContainer : Theme.surfaceContainerHighest
-                            tint: hot ? Theme.inkOnErrorContainer : Theme.ink
-                            label: hot ? Lang.t("Click again: %1", modelData.text) : modelData.text
-                            Behavior on color { Tint {} }
-                            onClicked: root.power(modelData.id)
-                            Column {
-                                anchors.centerIn: parent
-                                spacing: 3
-                                MIcon {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    icon: pw.hot ? "check" : pw.modelData.icon
-                                    size: 20
-                                    filled: pw.hot
-                                    color: pw.hot ? Theme.inkOnErrorContainer : Theme.ink
-                                }
-                                Label {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    text: pw.hot ? Lang.t("Sure?") : pw.modelData.text
-                                    font.pixelSize: Theme.textLabelS
-                                    font.weight: Font.DemiBold
-                                    color: pw.hot ? Theme.inkOnErrorContainer : Theme.ink
-                                }
-                            }
+                        Layout.preferredWidth: 1
+                        implicitHeight: 64
+                        restRadius: hot ? M3.Md.cornerM : M3.Md.cornerL
+                        pressedRadius: M3.Md.cornerS
+                        color: hot ? M3.Md.errorContainer : root.chip
+                        ink: hot ? M3.Md.errorContainerInk : root.ink
+                        Behavior on color { ColorAnimation { duration: M3.Md.short4 } }
+                        onClicked: root.power(modelData.id)
+                        Accessible.name: hot ? Lang.t("Click again: %1", modelData.text) : modelData.text
+                        Column {
+                            anchors.centerIn: parent
+                            spacing: 3
+                            M3.Icon { anchors.horizontalCenter: parent.horizontalCenter; name: pw.hot ? "check" : pw.modelData.icon; size: 20; filled: pw.hot; color: pw.ink }
+                            M3.Txt { anchors.horizontalCenter: parent.horizontalCenter; role: "labelMedium"; emphasized: true; text: pw.hot ? Lang.t("Sure?") : pw.modelData.text; color: pw.ink }
                         }
                     }
                 }
-
             }
         }
 
-        // ---- connections: the two big tiles -----------------------------------------
+        // ---- connections: two cards like on the home page ---------------------------
+        // The switch turns it on and off; the card opens its list.
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
-            Tile {
-                Layout.fillWidth: true
-                Layout.preferredWidth: 1
-                transform: Translate { y: (1 - root.shown(1.0)) * 22 }
-                icon: Network.icon
-                title: !Network.hasWifi ? Lang.t("Network") : Network.type === "ethernet" ? "Ethernet" : Lang.t("Wi-Fi")
-                subtitle: Network.label
-                active: Network.connected
-                enabledInput: true
-                opacity: root.shown(1)
-                hasMore: Network.available && Network.hasWifi
-                onMore: root.view = "wifi"
-                onClicked: Network.hasWifi && Network.type !== "ethernet" ? Network.setWifi(!Network.wifiEnabled) : Shell.openSettings("network")
-            }
-            Tile {
-                Layout.fillWidth: true
-                Layout.preferredWidth: 1
-                transform: Translate { y: (1 - root.shown(1.25)) * 22 }
-                icon: Bt.on ? (Bt.connected.length > 0 ? "bluetooth_connected" : "bluetooth") : "bluetooth_disabled"
-                title: "Bluetooth"
-                subtitle: Bt.message ? Bt.message : !Bt.available ? Lang.t("Unavailable") : (Bt.switching ? Lang.t("Switching on…")
-                    : (!Bt.on ? Lang.t("Off") : (Bt.connected.length > 0 ? Bt.connected[0].name : Lang.t("On"))))
-                active: Bt.on
-                enabledInput: Bt.available
-                opacity: (Bt.available ? 1 : 0.5) * root.shown(1.25)
-                hasMore: Bt.available
-                onMore: root.view = "bluetooth"
-                onClicked: Bt.setOn(!Bt.on)
+            Repeater {
+                model: [
+                    { k: "wifi", lobes: 8, step: 1.0 },
+                    { k: "bluetooth", lobes: 5, step: 1.25 }
+                ]
+                M3.Interactive {
+                    id: ct
+                    required property var modelData
+                    readonly property bool wifi: modelData.k === "wifi"
+                    readonly property bool isOn: wifi ? (Network.hasWifi && Network.type !== "ethernet" ? Network.wifiEnabled : Network.connected) : Bt.on
+                    readonly property bool usable: wifi ? Network.available : Bt.available
+                    readonly property string glyph: wifi ? Network.icon : (Bt.on ? (Bt.connected.length > 0 ? "bluetooth_connected" : "bluetooth") : "bluetooth_disabled")
+                    readonly property string title: wifi ? (!Network.hasWifi ? Lang.t("Network") : Network.type === "ethernet" ? "Ethernet" : Lang.t("Wi-Fi")) : "Bluetooth"
+                    readonly property string state: wifi ? Network.label
+                        : Bt.message ? Bt.message : !Bt.available ? Lang.t("Unavailable") : (Bt.switching ? Lang.t("Switching on…")
+                        : (!Bt.on ? Lang.t("Off") : (Bt.connected.length > 0 ? (Bt.audioMissing(Bt.connected[0]) ? Lang.t("%1 · no audio", Bt.connected[0].name) : Bt.connected[0].name) : Lang.t("On"))))
+                    readonly property bool hasList: wifi ? Network.available && Network.hasWifi : Bt.available
+                    function flip() {
+                        if (wifi) { if (Network.hasWifi && Network.type !== "ethernet") Network.setWifi(!Network.wifiEnabled); else Shell.openSettings("network") }
+                        else Bt.setOn(!Bt.on)
+                    }
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    implicitHeight: 112
+                    restRadius: M3.Md.cornerXL; pressedRadius: M3.Md.cornerL
+                    color: isOn ? M3.Md.primaryContainer : M3.Md.surfaceContainerHigh
+                    ink: isOn ? M3.Md.primaryContainerInk : M3.Md.surfaceInk
+                    opacity: (usable ? 1 : 0.5) * root.shown(modelData.step)
+                    transform: Translate { y: (1 - root.shown(ct.modelData.step)) * 22 }
+                    Behavior on color { ColorAnimation { duration: M3.Md.short4 } }
+                    Accessible.name: title + ", " + state
+                    onClicked: hasList ? root.view = modelData.k : flip()
+                    Blob {
+                        x: 14; y: 14; size: 44; lobes: ct.modelData.lobes
+                        fill: ct.isOn ? M3.Md.primary : M3.Md.surfaceContainerHighest
+                        M3.Icon { anchors.centerIn: parent; name: ct.glyph; size: 22; filled: true; color: ct.isOn ? M3.Md.primaryInk : M3.Md.surfaceVariantInk }
+                    }
+                    M3.Switch {
+                        anchors { right: parent.right; top: parent.top; margins: 14 }
+                        enabled: ct.usable
+                        checked: ct.isOn
+                        onToggled: ct.flip()
+                    }
+                    Column {
+                        x: 16; anchors { bottom: parent.bottom; bottomMargin: 14 } width: parent.width - 32
+                        M3.Txt { width: parent.width; role: "titleSmall"; emphasized: true; text: ct.title; elide: Text.ElideRight; color: ct.ink }
+                        M3.Txt { width: parent.width; role: "bodySmall"; text: ct.state; elide: Text.ElideRight; color: ct.ink; opacity: 0.8 }
+                    }
+                }
             }
         }
 
-        // ---- round toggles: the shape turns from a circle into a cookie when on ------
+        // ---- toggles: round when off, squared off and filled when on ----------------
         // Four equal columns, sized from the panel so every row lines up.
         GridLayout {
             id: toggleGrid
             Layout.fillWidth: true
             columns: 4
-            columnSpacing: 4
+            columnSpacing: 8
             rowSpacing: 10
             readonly property real cell: Math.floor((column.width - 3 * columnSpacing) / 4)
-            readonly property int knobSize: Math.min(66, Math.floor(cell) - 18)
             Repeater {
                 model: root.toggles
-                Item {
+                Column {
                     id: tg
                     required property var modelData
                     required property int index
                     readonly property real step: 1.6 + index * 0.22
                     Layout.preferredWidth: toggleGrid.cell
-                    implicitHeight: toggleGrid.knobSize + 28
+                    spacing: 6
                     opacity: root.shown(step)
                     transform: Translate { y: (1 - root.shown(tg.step)) * 22 }
-
-                    Pressable {
-                        id: knob
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        width: toggleGrid.knobSize
-                        height: toggleGrid.knobSize
-                        color: "transparent"
-                        restRadius: toggleGrid.knobSize / 2
-                        pressedRadius: toggleGrid.knobSize / 2
-                        checkable: true
-                        selected: tg.modelData.on
-                        label: tg.modelData.text + ", " + (tg.modelData.sub || (tg.modelData.on ? Lang.t("On") : Lang.t("Off")))
+                    M3.Interactive {
+                        width: toggleGrid.cell; height: 56
+                        restRadius: tg.modelData.on ? M3.Md.cornerL : 28; pressedRadius: M3.Md.cornerM
+                        color: tg.modelData.on ? M3.Md.primary : root.chip
+                        ink: tg.modelData.on ? M3.Md.primaryInk : root.ink
+                        Behavior on color { ColorAnimation { duration: M3.Md.short4 } }
+                        Accessible.role: Accessible.CheckBox
+                        Accessible.checked: tg.modelData.on
+                        Accessible.name: tg.modelData.text + ", " + (tg.modelData.sub || (tg.modelData.on ? Lang.t("On") : Lang.t("Off")))
                         onClicked: tg.modelData.act()
-                        Blob {
-                            anchors.fill: parent
-                            z: -1
-                            lobes: tg.modelData.on ? 8 : 0
-                            fill: tg.modelData.on ? Theme.primary : Theme.surfaceContainerHighest
-                            rotation: tg.modelData.on ? 22 : 0
-                            scale: knob.pressed ? 0.9 : 1
-                            Behavior on rotation { Spring {} }
-                            Behavior on scale { Spring {} }
-                        }
-                        MIcon {
-                            anchors.centerIn: parent
-                            icon: tg.modelData.icon
-                            size: 26
-                            filled: tg.modelData.on
-                            color: tg.modelData.on ? Theme.inkOnPrimary : Theme.ink
-                        }
+                        M3.Icon { anchors.centerIn: parent; size: 24; filled: tg.modelData.on; name: tg.modelData.icon
+                            color: tg.modelData.on ? M3.Md.primaryInk : root.ink }
                     }
-                    Label {
-                        anchors.top: knob.bottom
-                        anchors.topMargin: 6
+                    M3.Txt {
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
+                        role: "labelMedium"
+                        emphasized: tg.modelData.on
                         text: tg.modelData.sub || tg.modelData.text
                         elide: Text.ElideRight
-                        font.pixelSize: Theme.textLabelS
-                        font.weight: Font.DemiBold
-                        color: Theme.inkMuted
+                        color: tg.modelData.on ? root.ink : root.inkVar
                     }
                 }
             }
         }
 
-        // ---- capture: one split button, picture on the left, video on the right ------
-        RowLayout {
+        // ---- sliders: sound, and the brightness of the screen this panel is on ----
+        // Each row: a label with the value, then a tonal round button (mute,
+        // or the screen's quick settings) and the expressive slider. The
+        // display button folds out the other screens, night light and the
+        // way to the display page.
+        Rectangle {
             Layout.fillWidth: true
-            spacing: 3
+            implicitHeight: sliders.implicitHeight + 24
+            radius: M3.Md.cornerXL
+            color: root.attached ? M3.Md.alpha(root.chip, 0.6) : M3.Md.surfaceContainer
             opacity: root.shown(2.8)
             transform: Translate { y: (1 - root.shown(2.8)) * 22 }
+            clip: true
+            Behavior on implicitHeight { NumberAnimation { duration: Motion.effects; easing.type: Easing.OutCubic } }
+            ColumnLayout {
+                id: sliders
+                x: 14; y: 12; width: parent.width - 28
+                spacing: 6
 
-            Pressable {
-                id: shot
-                Layout.fillWidth: true
-                Layout.preferredWidth: 3
-                implicitHeight: 56
-                enabledInput: !Capture.recording
-                opacity: Capture.recording ? 0.5 : 1
-                color: Theme.secondaryContainer
-                tint: Theme.inkOnSecondaryContainer
-                restRadius: Theme.cornerXS
-                pressedRadius: Theme.cornerXS
-                topLeftRadius: 28
-                bottomLeftRadius: 28
-                label: Lang.t("Screenshot of an area")
-                onClicked: Capture.shoot("region")
-                RowLayout {
-                    anchors.centerIn: parent
-                    spacing: 10
-                    MIcon { icon: "screenshot_region"; size: 22; color: Theme.inkOnSecondaryContainer }
-                    Label { text: Lang.t("Screenshot"); font.weight: Font.Bold; color: Theme.inkOnSecondaryContainer }
+                QuickSlider {
+                    ink: root.ink; inkVar: root.inkVar
+                    Layout.fillWidth: true
+                    dim: !Audio.available
+                    label: Audio.available ? (Audio.sink?.description || Lang.t("Volume")) : Lang.t("No audio output")
+                    amount: !Audio.available ? "" : Audio.muted ? Lang.t("Muted") : Math.round(Audio.volume * 100) + " %"
+                    icon: Audio.icon
+                    alert: Audio.muted
+                    tip: Audio.muted ? Lang.t("Unmute") : Lang.t("Mute")
+                    value: Audio.volume
+                    onPress: Audio.toggleMute()
+                    onMoved: v => Audio.setVolume(v)
                 }
-            }
-            Pressable {
-                id: rec
-                Layout.fillWidth: true
-                Layout.preferredWidth: Capture.recording ? 3 : 2
-                Behavior on Layout.preferredWidth { Spring {} }
-                implicitHeight: 56
-                color: Capture.recording ? Theme.errorContainer : Theme.tertiaryContainer
-                tint: Capture.recording ? Theme.inkOnErrorContainer : Theme.inkOnTertiaryContainer
-                restRadius: Theme.cornerXS
-                pressedRadius: Theme.cornerXS
-                topRightRadius: 28
-                bottomRightRadius: 28
-                label: Capture.recording ? Lang.t("Stop recording") + ", " + root.recText : Lang.t("Record the screen")
-                Behavior on color { Tint {} }
-                onClicked: Capture.toggleRecording()
-                RowLayout {
-                    anchors.centerIn: parent
-                    spacing: 10
-                    Rectangle {
-                        // A red dot that becomes a stop square while recording.
-                        implicitWidth: 16
-                        implicitHeight: 16
-                        radius: Capture.recording ? 3 : 8
-                        color: Capture.recording ? Theme.inkOnErrorContainer : Theme.error
-                        Behavior on radius { Spring {} }
-                        SequentialAnimation on opacity {
-                            running: Capture.recording
-                            loops: Animation.Infinite
-                            alwaysRunToEnd: true
-                            NumberAnimation { to: 0.35; duration: 700 }
-                            NumberAnimation { to: 1; duration: 700 }
+                QuickSlider {
+                    ink: root.ink; inkVar: root.inkVar
+                    Layout.fillWidth: true
+                    dim: !root.hereCan
+                    label: root.hereCan ? Lang.t("Brightness") + " · " + root.hereLabel : Lang.t("%1 has no brightness control").arg(root.hereLabel)
+                    amount: root.hereCan ? Math.round(root.hereLevel * 100) + " %" : ""
+                    icon: "light_mode"
+                    tip: Lang.t("Brightness")
+                    value: root.hereLevel
+                    onMoved: v => root.setHere(v)
+                    // The screen's quick settings, on the right of the slider.
+                    trail: M3.IconButton {
+                        icon: root.displayOpen ? "expand_less" : "display_settings"
+                        selected: root.displayOpen
+                        variant: root.displayOpen ? "standard" : "outlined"
+                        tip: Lang.t("Display")
+                        onClicked: root.displayOpen = !root.displayOpen
+                    }
+                }
+
+                // ---- quick display settings, folded out by the button above ----
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 4
+                    visible: root.displayOpen
+                    spacing: 6
+                    Rectangle { Layout.fillWidth: true; Layout.bottomMargin: 4; implicitHeight: 1; color: M3.Md.outlineVariant; opacity: 0.6 }
+                    // This screen: name, mode and scale.
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 12
+                        Rectangle {
+                            implicitWidth: 40; implicitHeight: 40; radius: M3.Md.cornerM
+                            color: M3.Md.secondaryContainer
+                            M3.Icon { anchors.centerIn: parent; name: "monitor"; size: 22; filled: true; color: M3.Md.secondaryContainerInk }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 0
+                            M3.Txt { Layout.fillWidth: true; role: "titleSmall"; emphasized: true; elide: Text.ElideRight; color: root.ink
+                                text: root.hereOutput && root.hereOutput.description ? root.hereOutput.description : root.hereLabel }
+                            M3.Txt { Layout.fillWidth: true; role: "bodySmall"; elide: Text.ElideRight; color: root.inkVar; text: root.hereDetails }
+                        }
+                        M3.Button {
+                            variant: "tonal"
+                            text: Lang.t("Settings")
+                            icon: "open_in_new"
+                            onClicked: Shell.openSettings("display")
                         }
                     }
-                    Label {
-                        text: Capture.recording ? root.recText : Lang.t("Record")
-                        font.weight: Font.Bold
-                        font.features: ({ "tnum": 1 })
-                        color: Capture.recording ? Theme.inkOnErrorContainer : Theme.inkOnTertiaryContainer
+                    // Night light, with how warm.
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.topMargin: 4
+                        visible: Appearance.nightAvailable
+                        spacing: 12
+                        Rectangle {
+                            implicitWidth: 40; implicitHeight: 40; radius: 20
+                            color: Config.nightLight ? M3.Md.tertiaryContainer : M3.Md.alpha(root.ink, 0.08)
+                            M3.Icon { anchors.centerIn: parent; name: "nightlight"; size: 22; filled: Config.nightLight
+                                color: Config.nightLight ? M3.Md.tertiaryContainerInk : root.inkVar }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 0
+                            M3.Txt { role: "titleSmall"; emphasized: true; color: root.ink; text: Lang.t("Night light") }
+                            M3.Txt { Layout.fillWidth: true; role: "bodySmall"; elide: Text.ElideRight; color: root.inkVar
+                                text: Config.nightLight ? Config.nightLightTemp + " K" : Lang.t("Off") }
+                        }
+                        M3.Switch { checked: Config.nightLight; onToggled: Config.nightLight = !Config.nightLight }
+                    }
+                    M3.Segmented {
+                        Layout.fillWidth: true
+                        visible: Appearance.nightAvailable && Config.nightLight
+                        fill: true
+                        options: [
+                            { id: "5000", label: Lang.t("Slightly warm") },
+                            { id: "4000", label: Lang.t("Warm") },
+                            { id: "3200", label: Lang.t("Very warm") }
+                        ]
+                        value: String(Config.nightLightTemp)
+                        onPicked: id => Config.nightLightTemp = Number(id)
+                    }
+                    // The other screens, one compact slider each.
+                    Repeater {
+                        model: root.otherScreens
+                        QuickSlider {
+                    ink: root.ink; inkVar: root.inkVar
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Layout.topMargin: 2
+                            label: Lang.t("Brightness") + " · " + modelData.label
+                            amount: Math.round(modelData.level * 100) + " %"
+                            icon: "monitor"
+                            tip: modelData.label
+                            compact: true
+                            value: modelData.level
+                            onMoved: v => modelData.bus < 0 ? Brightness.set(v) : Brightness.setExternal(modelData.bus, v)
+                        }
                     }
                 }
             }
         }
 
-        ExpSlider {
-            Layout.fillWidth: true
-            icon: Audio.icon
-            opacity: root.shown(3.4)
-            transform: Translate { y: (1 - root.shown(3.4)) * 22 }
-            value: Audio.volume
-            onMoved: v => Audio.setVolume(v)
-        }
-        ExpSlider {
-            Layout.fillWidth: true
-            visible: Brightness.available
-            icon: "brightness_medium"
-            opacity: root.shown(4)
-            transform: Translate { y: (1 - root.shown(4)) * 22 }
-            value: Brightness.value
-            accent: Theme.tertiary
-            onMoved: v => Brightness.set(v)
-        }
-        // Monitors on a cable, one slider each.
-        Repeater {
-            model: Brightness.externals
-            ExpSlider {
-                required property var modelData
-                Layout.fillWidth: true
-                icon: "desktop_windows"
-                opacity: root.shown(4.3)
-                transform: Translate { y: (1 - root.shown(4.3)) * 22 }
-                value: Brightness.levelOf(modelData.bus)
-                accent: Theme.tertiary
-                onMoved: v => Brightness.setExternal(modelData.bus, v)
-            }
-        }
-
-
-        // Notifications
+        // ---- capture: a split button, picture on the left, video on the right -------
         RowLayout {
             Layout.fillWidth: true
+            spacing: 2
+            opacity: root.shown(3.4)
+            transform: Translate { y: (1 - root.shown(3.4)) * 22 }
+            M3.Button {
+                Layout.fillWidth: true
+                Layout.preferredWidth: (column.width - 2) / 2 - 28
+                variant: "tonal"; size: "medium"
+                icon: "screenshot_region"; text: Lang.t("Screenshot")
+                restRadius: 28; topRightRadius: 6; bottomRightRadius: 6
+                enabled: !Capture.recording
+                opacity: Capture.recording ? 0.5 : 1
+                Accessible.name: Lang.t("Screenshot of an area")
+                onClicked: Capture.shoot("region")
+            }
+            M3.Button {
+                Layout.fillWidth: true
+                Layout.preferredWidth: (column.width - 2) / 2 + 28
+                variant: "filled"; size: "medium"
+                icon: Capture.recording ? "stop" : "radio_button_checked"
+                text: Capture.recording ? root.recText : Lang.t("Record")
+                color: Capture.recording ? M3.Md.error : M3.Md.primary
+                content: Capture.recording ? M3.Md.errorInk : M3.Md.primaryInk
+                restRadius: 28; topLeftRadius: 6; bottomLeftRadius: 6
+                Accessible.name: Capture.recording ? Lang.t("Stop recording") + ", " + root.recText : Lang.t("Record the screen")
+                onClicked: Capture.toggleRecording()
+            }
+        }
+
+        // ---- notifications: titled like every settings list ------------------------
+        Item {
+            Layout.fillWidth: true
             Layout.topMargin: 4
+            implicitHeight: 32
             opacity: root.shown(6.2)
             transform: Translate { y: (1 - root.shown(6.2)) * 22 }
-            Label {
-                Layout.fillWidth: true
-                text: Lang.t("Notifications")
-                font.pixelSize: Theme.textTitle
-                font.weight: Font.Bold
-            }
-            IconBtn {
+            M3.Txt { x: 16; anchors.verticalCenter: parent.verticalCenter; role: "titleSmall"; text: Lang.t("Notifications"); color: M3.Md.primary }
+            M3.Button {
                 visible: Notifs.list.length > 0 || Notifs.earlier.length > 0
-                icon: "clear_all"
-                size: 32
+                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                variant: "text"; text: Lang.t("Clear all")
                 onClicked: Notifs.clear()
             }
         }

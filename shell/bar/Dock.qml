@@ -2,7 +2,9 @@ import Quickshell
 import Quickshell.Wayland
 import QtQuick
 import qs.core
+import qs.m3 as M3
 import qs.compositor
+import qs.services
 import qs.widgets
 
 // macOS style: floating dock with the launcher and running windows.
@@ -39,7 +41,7 @@ PanelWindow {
     }
     function hover(on) {
         if (on) { leave.stop(); reached = true }
-        else if (!plateHover.hovered && !edgeHover.hovered) leave.restart()
+        else if (!plate.hovered && !edgeHover.hovered) leave.restart()
     }
     Item {
         id: hit
@@ -50,59 +52,23 @@ PanelWindow {
         HoverHandler { id: edgeHover; onHoveredChanged: dock.hover(hovered) }
     }
 
+    // Where the hidden dock comes back.
     Rectangle {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: dock.height - 8
+        width: 160; height: 4; radius: 2
+        color: M3.Md.alpha(M3.Md.surfaceInk, 0.5)
+        opacity: dock.tucked && Style.slide === 0 ? 1 : 0
+        Behavior on opacity { Fade {} }
+    }
+
+    DockPlate {
         id: plate
         anchors.horizontalCenter: parent.horizontalCenter
         y: 2
-        width: row.implicitWidth + 20
-        height: Style.dockHeight
-        radius: Theme.cornerXL
-        color: Theme.alpha(Theme.surfaceContainer, Math.max(0, Math.min(100, Config.dockOpacity)) / 100)
-        border.width: 1
-        border.color: Theme.alpha(Theme.outlineVariant, 0.6)
-        Behavior on width { Spring {} }
+        screen: dock.screen
         // Style changes slide the dock out under the screen edge and back.
         transform: Translate { y: Style.slide * (Style.dockHeight + 16) + dock.tuck }
-        HoverHandler { id: plateHover; onHoveredChanged: dock.hover(hovered) }
-
-        Row {
-            id: row
-            anchors.centerIn: parent
-            spacing: 6
-
-            IconBtn {
-                id: apps
-                anchors.verticalCenter: parent.verticalCenter
-                icon: Config.startIcon === "symbol" ? "apps" : ""
-                size: 48
-                iconSize: 28
-                tonal: true
-                restRadius: Theme.cornerL
-                selected: Shell.panel === "launcher"
-                label: Lang.t("Apps")
-                onClicked: Shell.toggle("launcher", dock.screen)
-                LogoMark {
-                    anchors.centerIn: parent
-                    visible: Config.startIcon !== "symbol"
-                    mono: Config.startIcon === "mono"
-                    size: 34
-                }
-            }
-
-            Rectangle {
-            visible: Compositor.taskWindows.length > 0
-                anchors.verticalCenter: parent.verticalCenter
-                width: 1
-                height: 32
-                color: Theme.outlineVariant
-            }
-
-            TaskList {
-                anchors.verticalCenter: parent.verticalCenter
-                iconSize: 38
-                cell: 52
-                indicator: "dot"
-            }
-        }
+        onHover: on => dock.hover(on)
     }
 }

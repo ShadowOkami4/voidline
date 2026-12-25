@@ -2,6 +2,7 @@ pragma Singleton
 
 import Quickshell
 import QtQuick
+import qs.core
 import "Tasks.js" as Tasks
 
 // The only place the shell talks to a window manager. Everything else uses the
@@ -10,7 +11,9 @@ import "Tasks.js" as Tasks
 //
 //   workspaces: [{ id, name, index, active, occupied }]
 //   windows:    [{ id, appId, title, focused, minimized, workspace,
-//                  handle (for live previews, may be null) }]
+//                  fullscreen, floating, handle (for live previews, may be null) }]
+//   covered(output): a window that is not floating is on that screen's
+//                  workspace in view
 //   outputs:    [{ name, description, mode, scale, modes: ["WxH@R"],
 //                  x, y, w, h (place and size on the desktop), mirror }]  (after refreshOutputs)
 Singleton {
@@ -30,6 +33,7 @@ Singleton {
     // An app is capturing the screen (a call, a recorder). Hyprland only.
     readonly property bool sharing: backend && backend.sharing === true
     readonly property var focusedWindow: windows.find(w => w.focused) ?? null
+    function covered(output) { return !!backend && typeof backend.covered === "function" && backend.covered(output) }
     // Name of the output with the keyboard focus, e.g. "DP-2".
     readonly property string focusedOutput: backend && backend.focusedOutput ? backend.focusedOutput : ""
     readonly property var minimizedWindows: windows.filter(w => w.minimized)
@@ -40,7 +44,7 @@ Singleton {
     function focusWorkspace(ws) { if (backend) backend.focusWorkspace(ws) }
     function focusWindow(id) { if (backend) backend.focusWindow(id) }
     function closeWindow(id) { if (backend) backend.closeWindow(id) }
-    function minimize(id) { if (backend) backend.minimize(id) }
+    function minimize(id) { if (Config.experimentalMinimize && backend) backend.minimize(id) }
     function restore(id) { if (backend) backend.restore(id) }
     function quit() { if (backend) backend.quit() }
     // ws: an entry of `workspaces`. The view stays where it is.
@@ -50,6 +54,14 @@ Singleton {
     function snap(id, zone) { if (canSnap) backend.snap(id, zone) }
     function tile(id) { if (canSnap) backend.tile(id) }
     function toggleMaximize(id) { if (canSnap) backend.toggleMaximize(id) }
+    // Onto another screen (its workspace in view), the view stays.
+    readonly property bool canMoveToScreen: !!backend && typeof backend.moveToScreen === "function"
+    function moveToScreen(id, output) { if (canMoveToScreen && output) backend.moveToScreen(id, output) }
+    function ensureFullscreen() {
+        const win = focusedWindow
+        if (!win || win.minimized || win.fullscreen) return
+        if (backend && typeof backend.ensureFullscreen === "function") backend.ensureFullscreen(win.id)
+    }
     // Turns all screens off or on (they also wake on input).
     function screenPower(on) { if (backend) backend.screenPower(on) }
 
@@ -112,6 +124,7 @@ Singleton {
             } else restorePending = true
             return
         }
+        if (!Config.experimentalMinimize) return
         const target = taskWindows.find(w => w.focused && !w.minimized)
         if (target) { restorePending = false; toggleId = target.id; minimize(target.id); toggleTimeout.restart() }
     }

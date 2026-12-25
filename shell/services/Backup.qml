@@ -82,7 +82,7 @@ pkexec sh -c "$1" sh "$2" || { echo "@@snapfail"; exit 5; }`, "sh", script, "Mad
 
     // Timeshift's own app: see, restore and delete snapshots.
     function openTimeshift() {
-        Quickshell.execDetached(["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...Apps.appEnv, "timeshift-launcher"])
+        Quickshell.execDetached([...Apps.cleanEnv, "timeshift-launcher"])
     }
 
     Connections {

@@ -35,8 +35,8 @@ cd voidline
 ```
 
 Choose Hyprland, Niri or both, then review the package and service plan.
-The wizard can enable SDDM for the next boot. Plymouth and GRUB artwork
-are staged only. Existing compositor configs receive an include. See
+The wizard can enable SDDM for the next boot. On a physical machine Plymouth and GRUB artwork
+are staged only. Supported QEMU/KVM guests can opt into boot activation. Existing compositor configs receive an include. See
 [setup, recovery and hardware checks](docs/desktop.md) before applying.
 
 Then log out and back in, or start it right away with `sh ~/.config/quickshell/voidline/start.sh`.
@@ -68,6 +68,8 @@ Something not working? See [docs/troubleshooting.md](docs/troubleshooting.md).
 | --- | --- |
 | Super + Space | Launcher |
 | Super + A | Quick settings |
+| Super + W | Wallpaper picker |
+| Super + G | Game screen |
 | Super + N | Minimise the focused window |
 | Super + Shift + N | Restore the last minimised window |
 | Super + Alt + S | Next style |
@@ -91,7 +93,7 @@ Open **Voidline Settings** from the launcher or the gear in quick settings.
 | Section | Pages |
 | --- | --- |
 | Connections | Network (Wi-Fi and wired, needs NetworkManager), Bluetooth |
-| Device | Display (resolution, refresh rate, scale, brightness, arrangement of extra screens), Drawing tablet, Stream Deck, Sound (devices and per-app volume), Lock & sleep, Battery & power, Storage & drives, Printers (add, default, queue, test page), Games (game mode, library) |
+| Device | Display (resolution, refresh rate, scale, brightness, arrangement of extra screens), Drawing tablet, Stream Deck, Sound (devices and per-app volume), Power & lock (battery or UPS, power mode, screen off, auto lock, sleep, lid and power button), Storage & drives, Printers (add, default, queue, test page), Games (game mode, library) |
 | Personalisation | Style, Wallpaper & colours, Hyprland or Niri, Apps & startup (app theme, icons, pointer, night light, autostart), Start menu, Interface |
 | System | Notifications, Keyboard shortcuts, Default apps, Install apps (pacman, AUR, Flathub), Date & time, Users & region, Accessibility, About |
 
@@ -179,7 +181,7 @@ Two rules keep it portable:
 
 ## Status
 
-Working in 0.4.0: bar, screen frame, dock, task list, workspaces, tray, clock,
+Working in 0.4.2 „Starlight“: bar, screen frame, dock, task list, workspaces, tray, clock,
 launcher, quick settings (network, Bluetooth, do not disturb, theme, volume,
 brightness, power), notifications, wallpaper with palette extraction, minimise,
 live style switching, and a settings app with network, Bluetooth, display,
@@ -192,13 +194,14 @@ settings (any MPRIS player).
 Also part of the shell: volume and brightness popups, screenshots and screen
 recording, clipboard history, a calendar on the clock, a window switcher, a
 command runner in the launcher (type `>`), a first-run welcome screen and a
-login screen theme (`./install.sh --sddm`) and boot splash assets (`./install.sh --plymouth`, manual activation).
+login screen theme (`./install.sh --sddm`) and boot splash (`./install.sh --plymouth`, supported linux-zen GRUB setups).
 
 Some features use small helper programs and stay switched off, with a note in
 Settings, until they are installed (`./install.sh --install-deps` installs all
 of them): `cliphist` and
 `wl-clipboard` (clipboard history), `grim` and `slurp` (screenshots),
-`wf-recorder` (recording), `hyprsunset` or `gammastep` (night light),
+`wf-recorder` or `gpu-screen-recorder` (recording; OBS works through its
+built-in WebSocket server), `hyprsunset` or `gammastep` (night light),
 `pacman-contrib` (update check), `ghostty` (the default terminal), `cups`
 (printing). For printers that need a driver, also install
 `system-config-printer`.
@@ -226,6 +229,16 @@ Known limits:
 - [Contributing](CONTRIBUTING.md): bug reports, ideas and code.
 
 Found a bug or have an idea? [Open an issue](https://github.com/ShadowOkami4/voidline/issues/new/choose).
+
+## How it was made
+
+Voidline is written and designed by me, ShadowOkami4. For the hard parts I
+worked with an AI assistant, Anthropic's Claude: tracking down bugs in the
+Quickshell and Hyprland plumbing, the Wallpaper Engine renderer and its
+shader translation, the colour maths of the Material 3 schemes, and
+reviewing larger changes. Every change was read, tested on my own desktop
+and decided on by me; the design, the choices and any mistakes left are
+mine.
 
 ## License
 

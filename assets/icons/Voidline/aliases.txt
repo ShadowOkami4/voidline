@@ -43,48 +43,118 @@ scalable/devices network-wireless.svg network-wireless-connected.svg wifi-radar.
 scalable/devices network-wired.svg network-wired-connected.svg network-card.svg
 scalable/devices bluetooth.svg preferences-bluetooth.svg bluetooth-active.svg
 scalable/devices battery.svg ac-adapter.svg uninterruptible-power-supply.svg
-scalable/mimetypes text-x-generic.svg text-plain.svg text-x-plain.svg application-text.svg text-x-readme.svg text-x-changelog.svg
+scalable/mimetypes text-x-generic.svg text-plain.svg text-x-plain.svg application-text.svg text-x-readme.svg text-x-changelog.svg text-x-authors.svg text-x-copying.svg text-x-install.svg
 scalable/mimetypes text-markdown.svg text-x-markdown.svg
-scalable/mimetypes text-x-log.svg text-x-authors.svg text-x-copying.svg text-x-install.svg
-scalable/mimetypes application-pdf.svg application-x-pdf.svg gnome-mime-application-pdf.svg application-postscript.svg
-scalable/mimetypes x-office-document.svg application-msword.svg application-vnd.openxmlformats-officedocument.wordprocessingml.document.svg application-vnd.oasis.opendocument.text.svg application-rtf.svg text-rtf.svg application-vnd.ms-word.svg libreoffice-oasis-text.svg
-scalable/mimetypes x-office-spreadsheet.svg application-vnd.ms-excel.svg application-vnd.openxmlformats-officedocument.spreadsheetml.sheet.svg application-vnd.oasis.opendocument.spreadsheet.svg libreoffice-oasis-spreadsheet.svg
-scalable/mimetypes text-csv.svg text-x-csv.svg text-tab-separated-values.svg
-scalable/mimetypes x-office-presentation.svg application-vnd.ms-powerpoint.svg application-vnd.openxmlformats-officedocument.presentationml.presentation.svg application-vnd.oasis.opendocument.presentation.svg libreoffice-oasis-presentation.svg
-scalable/mimetypes application-epub+zip.svg application-x-mobipocket-ebook.svg application-vnd.amazon.ebook.svg application-x-fictionbook+xml.svg application-x-cbz.svg application-x-cbr.svg
+scalable/mimetypes text-x-log.svg text-x-syslog.svg
+scalable/mimetypes application-pdf.svg application-x-pdf.svg gnome-mime-application-pdf.svg
+scalable/mimetypes application-postscript.svg image-x-eps.svg application-x-dvi.svg
+scalable/mimetypes x-office-document.svg application-msword.svg application-vnd.openxmlformats-officedocument.wordprocessingml.document.svg application-vnd.ms-word.svg application-x-abiword.svg
+scalable/mimetypes application-vnd.oasis.opendocument.text.svg application-vnd.oasis.opendocument.text-template.svg application-vnd.oasis.opendocument.text-master.svg
+scalable/mimetypes application-rtf.svg text-rtf.svg
+scalable/mimetypes text-x-tex.svg text-x-latex.svg application-x-tex.svg application-x-latex.svg text-x-bibtex.svg
+scalable/mimetypes application-epub+zip.svg application-x-fictionbook+xml.svg application-vnd.amazon.ebook.svg
+scalable/mimetypes application-x-mobipocket-ebook.svg application-x-kindle-ebook.svg
+scalable/mimetypes image-vnd.djvu.svg image-x-djvu.svg
+scalable/mimetypes application-x-cbz.svg application-x-cbr.svg application-x-cb7.svg application-vnd.comicbook+zip.svg application-vnd.comicbook-rar.svg
+scalable/mimetypes x-office-spreadsheet.svg application-vnd.ms-excel.svg application-vnd.openxmlformats-officedocument.spreadsheetml.sheet.svg application-x-gnumeric.svg
+scalable/mimetypes application-vnd.oasis.opendocument.spreadsheet.svg application-vnd.oasis.opendocument.spreadsheet-template.svg
+scalable/mimetypes text-csv.svg text-x-csv.svg
+scalable/mimetypes x-office-presentation.svg application-vnd.ms-powerpoint.svg application-vnd.openxmlformats-officedocument.presentationml.presentation.svg application-vnd.apple.keynote.svg
+scalable/mimetypes application-vnd.oasis.opendocument.presentation.svg application-vnd.oasis.opendocument.presentation-template.svg
+scalable/mimetypes application-vnd.oasis.opendocument.graphics.svg x-office-drawing.svg application-vnd.oasis.opendocument.graphics-template.svg
+scalable/mimetypes application-vnd.oasis.opendocument.formula.svg x-office-formula.svg
 scalable/mimetypes text-calendar.svg x-office-calendar.svg text-x-vcalendar.svg
 scalable/mimetypes text-vcard.svg x-office-address-book.svg text-x-vcard.svg text-directory.svg
 scalable/mimetypes message-rfc822.svg message-x-generic.svg application-mbox.svg application-vnd.ms-outlook.svg
-scalable/mimetypes image-x-generic.svg image-png.svg image-jpeg.svg image-gif.svg image-webp.svg image-bmp.svg image-tiff.svg image-x-xcf.svg image-heic.svg image-avif.svg image-x-icon.svg image-vnd.adobe.photoshop.svg image-x-psd.svg
-scalable/mimetypes image-svg+xml.svg image-svg+xml-compressed.svg image-x-eps.svg application-illustrator.svg image-x-krita.svg application-x-krita.svg
-scalable/mimetypes audio-x-generic.svg audio-mpeg.svg audio-flac.svg audio-x-wav.svg audio-ogg.svg audio-mp4.svg audio-x-vorbis+ogg.svg audio-x-opus+ogg.svg audio-aac.svg audio-x-m4a.svg audio-x-mpegurl.svg audio-x-generic-playlist.svg
-scalable/mimetypes video-x-generic.svg video-mp4.svg video-x-matroska.svg video-webm.svg video-quicktime.svg video-x-msvideo.svg video-mpeg.svg video-x-flv.svg video-ogg.svg
-scalable/mimetypes font-x-generic.svg font-ttf.svg font-otf.svg application-x-font-ttf.svg application-x-font-otf.svg font-woff.svg font-woff2.svg application-x-font-type1.svg
-scalable/mimetypes model-x-generic.svg model-stl.svg model-obj.svg application-x-blender.svg model-gltf+json.svg model-gltf-binary.svg application-sla.svg
-scalable/mimetypes package-x-generic.svg application-zip.svg application-x-tar.svg application-x-compressed-tar.svg application-x-7z-compressed.svg application-gzip.svg application-x-archive.svg application-x-rar.svg application-vnd.rar.svg application-x-bzip.svg application-x-xz.svg application-x-xz-compressed-tar.svg application-x-zstd-compressed-tar.svg application-zstd.svg application-x-lzma.svg application-x-cpio.svg application-java-archive.svg application-x-java-archive.svg
-scalable/mimetypes application-x-iso9660-image.svg application-x-cd-image.svg application-x-raw-disk-image.svg application-x-apple-diskimage.svg application-x-qemu-disk.svg application-x-vmdk.svg
-scalable/mimetypes application-x-installer.svg application-x-deb.svg application-vnd.debian.binary-package.svg application-x-rpm.svg application-x-redhat-package-manager.svg application-vnd.flatpak.svg application-vnd.flatpak.ref.svg application-vnd.flatpak.repo.svg application-x-arch-pkg.svg application-x-alpm-package.svg application-vnd.snap.svg application-x-msi.svg application-x-ms-dos-executable.svg application-x-msdownload.svg
-scalable/mimetypes application-x-appimage.svg application-vnd.appimage.svg application-x-desktop.svg application-x-executable-script.svg
-scalable/mimetypes application-x-executable.svg application-x-sharedlib.svg application-x-object.svg application-x-pie-executable.svg application-x-elf.svg application-x-firmware.svg
-scalable/mimetypes application-x-shellscript.svg text-x-script.svg application-x-perl.svg text-x-sh.svg application-x-csh.svg text-x-makefile.svg text-x-cmake.svg text-x-dockerfile.svg
-scalable/mimetypes text-x-python.svg text-x-python3.svg application-x-python-bytecode.svg application-x-ipynb+json.svg
-scalable/mimetypes text-x-csrc.svg text-x-c.svg text-x-chdr.svg text-x-c++src.svg text-x-c++hdr.svg text-x-c++.svg text-x-objcsrc.svg
+scalable/mimetypes image-x-generic.svg image-x-portable-pixmap.svg image-x-portable-bitmap.svg image-x-tga.svg image-jxl.svg image-x-pcx.svg
+scalable/mimetypes image-png.svg image-apng.svg
+scalable/mimetypes image-jpeg.svg image-jpg.svg image-pjpeg.svg
+scalable/mimetypes image-heic.svg image-heif.svg
+scalable/mimetypes image-tiff.svg image-bmp.svg image-x-bmp.svg image-x-ms-bmp.svg
+scalable/mimetypes image-x-icon.svg image-vnd.microsoft.icon.svg
+scalable/mimetypes image-x-dcraw.svg image-x-adobe-dng.svg image-x-canon-cr2.svg image-x-canon-cr3.svg image-x-nikon-nef.svg image-x-sony-arw.svg image-x-fuji-raf.svg image-x-panasonic-rw2.svg image-x-olympus-orf.svg
+scalable/mimetypes image-svg+xml.svg image-svg+xml-compressed.svg application-illustrator.svg
+scalable/mimetypes image-vnd.adobe.photoshop.svg image-x-psd.svg application-photoshop.svg
+scalable/mimetypes image-x-xcf.svg image-x-compressed-xcf.svg
+scalable/mimetypes application-x-krita.svg image-x-krita.svg
+scalable/mimetypes audio-x-generic.svg audio-x-aiff.svg audio-basic.svg audio-x-ms-wma.svg audio-ac3.svg audio-x-ape.svg audio-x-wavpack.svg audio-midi.svg audio-x-mod.svg
+scalable/mimetypes audio-mpeg.svg audio-mp3.svg audio-x-mp3.svg
+scalable/mimetypes audio-flac.svg audio-x-flac.svg
+scalable/mimetypes audio-x-wav.svg audio-wav.svg audio-vnd.wave.svg
+scalable/mimetypes audio-ogg.svg audio-x-vorbis+ogg.svg audio-vorbis.svg
+scalable/mimetypes audio-x-opus+ogg.svg audio-opus.svg
+scalable/mimetypes audio-mp4.svg audio-x-m4a.svg audio-aac.svg audio-x-aac.svg
+scalable/mimetypes audio-x-mpegurl.svg audio-x-scpls.svg audio-x-generic-playlist.svg application-vnd.apple.mpegurl.svg application-xspf+xml.svg
+scalable/mimetypes video-x-generic.svg video-mpeg.svg video-x-flv.svg video-ogg.svg video-3gpp.svg video-x-ms-wmv.svg video-x-theora+ogg.svg
+scalable/mimetypes video-mp4.svg video-x-m4v.svg
+scalable/mimetypes video-x-matroska.svg video-x-matroska-3d.svg video-matroska.svg
+scalable/mimetypes video-x-msvideo.svg video-avi.svg video-vnd.avi.svg
+scalable/mimetypes application-x-subrip.svg text-x-ssa.svg text-vtt.svg application-x-subtitle.svg text-x-subviewer.svg
+scalable/mimetypes font-x-generic.svg application-x-font-type1.svg application-x-font-pcf.svg application-x-font-bdf.svg
+scalable/mimetypes font-ttf.svg application-x-font-ttf.svg font-ttc.svg font-collection.svg
+scalable/mimetypes font-otf.svg application-x-font-otf.svg
+scalable/mimetypes font-woff.svg font-woff2.svg application-font-woff.svg
+scalable/mimetypes model-x-generic.svg model-obj.svg model-gltf+json.svg model-gltf-binary.svg application-x-3ds.svg model-vnd.collada+xml.svg
+scalable/mimetypes model-stl.svg application-sla.svg model-x.stl-binary.svg model-x.stl-ascii.svg model-3mf.svg application-vnd.ms-3mfdocument.svg
+scalable/mimetypes application-x-fcstd.svg application-dxf.svg image-vnd.dxf.svg application-x-freecad.svg model-step.svg application-step.svg
+scalable/mimetypes package-x-generic.svg application-zip.svg application-x-zip.svg application-x-zip-compressed.svg application-x-archive.svg application-x-ar.svg
+scalable/mimetypes application-x-tar.svg application-x-compressed-tar.svg application-x-gtar.svg
+scalable/mimetypes application-gzip.svg application-x-gzip.svg
+scalable/mimetypes application-x-xz.svg application-x-xz-compressed-tar.svg application-x-lzma.svg application-x-lzma-compressed-tar.svg
+scalable/mimetypes application-zstd.svg application-x-zstd.svg application-x-zstd-compressed-tar.svg
+scalable/mimetypes application-x-bzip2.svg application-x-bzip.svg application-x-bzip-compressed-tar.svg application-x-bzip2-compressed-tar.svg
+scalable/mimetypes application-vnd.rar.svg application-x-rar.svg application-x-rar-compressed.svg
+scalable/mimetypes application-x-iso9660-image.svg application-x-cd-image.svg application-vnd.efi.iso.svg
+scalable/mimetypes application-x-raw-disk-image.svg application-vnd.efi.img.svg application-x-qemu-disk.svg application-x-vmdk.svg application-x-virtualbox-vdi.svg application-x-apple-diskimage.svg
+scalable/mimetypes application-x-alpm-package.svg application-x-arch-package.svg
+scalable/mimetypes application-vnd.debian.binary-package.svg application-x-deb.svg
+scalable/mimetypes application-x-rpm.svg application-x-redhat-package-manager.svg
+scalable/mimetypes application-vnd.flatpak.svg application-vnd.flatpak.ref.svg application-vnd.flatpak.repo.svg
+scalable/mimetypes application-x-appimage.svg application-vnd.appimage.svg
+scalable/mimetypes application-x-desktop.svg application-x-executable-script.svg
+scalable/mimetypes application-x-ms-dos-executable.svg application-x-msdownload.svg application-x-dosexec.svg application-x-ms-shortcut.svg application-x-msi.svg application-x-wine-extension-msp.svg
+scalable/mimetypes application-x-executable.svg application-x-sharedlib.svg application-x-object.svg application-x-pie-executable.svg application-x-elf.svg application-x-firmware.svg application-x-installer.svg
+scalable/mimetypes application-x-shellscript.svg text-x-shellscript.svg application-x-fishscript.svg text-x-script.svg text-x-sh.svg application-x-csh.svg text-x-fish.svg application-x-zsh.svg
+scalable/mimetypes application-x-ms-bat.svg application-x-bat.svg text-x-ms-batch.svg application-x-powershell.svg text-x-powershell.svg
+scalable/mimetypes text-x-python.svg text-x-python3.svg application-x-python-bytecode.svg
+scalable/mimetypes text-x-csrc.svg text-x-c.svg
+scalable/mimetypes text-x-chdr.svg text-x-c++hdr.svg
+scalable/mimetypes text-x-c++src.svg text-x-c++.svg text-x-cpp.svg
 scalable/mimetypes text-rust.svg text-x-rust.svg
 scalable/mimetypes text-x-go.svg text-x-golang.svg
-scalable/mimetypes text-x-java.svg text-x-java-source.svg text-x-kotlin.svg text-x-scala.svg
-scalable/mimetypes application-javascript.svg text-javascript.svg application-x-javascript.svg text-x-javascript.svg application-typescript.svg text-x-typescript.svg text-x-vue.svg
+scalable/mimetypes text-x-java.svg text-x-java-source.svg
+scalable/mimetypes application-javascript.svg text-javascript.svg application-x-javascript.svg text-x-javascript.svg
+scalable/mimetypes application-typescript.svg text-x-typescript.svg
+scalable/mimetypes text-x-vue.svg text-x-svelte.svg
+scalable/mimetypes text-x-php.svg application-x-php.svg
+scalable/mimetypes application-x-ruby.svg text-x-ruby.svg
+scalable/mimetypes text-x-dart.svg application-vnd.dart.svg
+scalable/mimetypes text-x-haskell.svg text-x-literate-haskell.svg
+scalable/mimetypes text-x-elixir.svg text-x-erlang.svg
+scalable/mimetypes text-x-perl.svg application-x-perl.svg
 scalable/mimetypes text-x-qml.svg text-x-qml-source.svg
-scalable/mimetypes text-x-source.svg text-x-csharp.svg text-x-php.svg application-x-php.svg text-x-ruby.svg application-x-ruby.svg text-x-lua.svg text-x-haskell.svg text-x-zig.svg text-x-swift.svg text-x-dart.svg text-x-patch.svg text-x-diff.svg text-x-gettext-translation.svg
-scalable/mimetypes text-html.svg application-xhtml+xml.svg text-x-html.svg application-x-mswinurl.svg text-uri-list.svg
-scalable/mimetypes text-css.svg text-x-scss.svg text-x-sass.svg text-x-less.svg
-scalable/mimetypes application-json.svg application-x-json.svg text-x-json.svg application-ld+json.svg
-scalable/mimetypes application-xml.svg text-xml.svg application-x-xml.svg
-scalable/mimetypes text-x-yaml.svg application-x-yaml.svg application-yaml.svg application-toml.svg text-x-toml.svg text-x-ini.svg application-x-desktop-config.svg text-x-config.svg
-scalable/mimetypes application-sql.svg application-x-sqlite3.svg application-vnd.sqlite3.svg application-x-sql.svg text-x-sql.svg
-scalable/mimetypes application-pgp-keys.svg application-pgp-signature.svg application-pgp-encrypted.svg application-x-x509-ca-cert.svg application-pkcs12.svg application-x-pem-file.svg application-x-ssh-key.svg application-pkix-cert.svg
+scalable/mimetypes text-x-source.svg text-x-ocaml.svg text-x-fortran.svg text-x-pascal.svg text-x-asm.svg text-x-d.svg text-x-vala.svg text-x-julia.svg text-x-clojure.svg text-x-lisp.svg text-x-scheme.svg
+scalable/mimetypes text-html.svg application-xhtml+xml.svg text-x-html.svg
+scalable/mimetypes text-x-scss.svg text-x-sass.svg text-x-less.svg
+scalable/mimetypes application-json.svg application-x-json.svg text-x-json.svg application-ld+json.svg application-geo+json.svg application-json5.svg
+scalable/mimetypes application-xml.svg text-xml.svg application-x-xml.svg application-rss+xml.svg application-atom+xml.svg
+scalable/mimetypes text-x-yaml.svg application-x-yaml.svg application-yaml.svg
+scalable/mimetypes application-toml.svg text-x-toml.svg
+scalable/mimetypes text-x-ini.svg application-x-desktop-config.svg text-x-config.svg text-x-conf.svg
+scalable/mimetypes text-x-makefile.svg text-x-cmake.svg text-x-meson.svg text-x-ninja.svg
+scalable/mimetypes text-x-dockerfile.svg text-x-containerfile.svg
+scalable/mimetypes text-x-patch.svg text-x-diff.svg
+scalable/mimetypes text-x-gettext-translation.svg text-x-gettext-translation-template.svg application-x-gettext-translation.svg
+scalable/mimetypes application-sql.svg application-x-sql.svg text-x-sql.svg
+scalable/mimetypes application-vnd.sqlite3.svg application-x-sqlite3.svg application-x-sqlite2.svg
+scalable/mimetypes application-pgp-keys.svg application-pkcs7-mime.svg application-pgp-encrypted.svg application-x-ssh-key.svg application-pkcs12.svg application-x-pkcs12.svg application-x-pem-file.svg application-x-pem-key.svg
+scalable/mimetypes application-pgp-signature.svg application-pkcs7-signature.svg application-x-pkcs7-signature.svg
+scalable/mimetypes application-pkix-cert.svg application-x-x509-ca-cert.svg application-x-x509-user-cert.svg
 scalable/mimetypes application-x-bittorrent.svg application-x-torrent.svg
+scalable/mimetypes application-x-mswinurl.svg text-uri-list.svg application-x-url.svg
+scalable/mimetypes application-x-trash.svg application-x-backup.svg
 scalable/mimetypes application-octet-stream.svg unknown.svg empty.svg application-x-zerosize.svg inode-x-generic.svg application-x-generic.svg
-scalable/apps voidline-settings.svg voidline.svg
+scalable/apps voidline-settings.svg voidline.svg org.voidline.Settings.svg
 scalable/apps firefox.svg org.mozilla.firefox.svg firefox-esr.svg firefox-developer-edition.svg firefox-nightly.svg
 scalable/apps chromium.svg chromium-browser.svg org.chromium.Chromium.svg ungoogled-chromium.svg io.github.ungoogled_software.ungoogled_chromium.svg
 scalable/apps google-chrome.svg com.google.Chrome.svg google-chrome-stable.svg google-chrome-unstable.svg
@@ -135,7 +205,7 @@ scalable/apps ardour.svg ardour8.svg ardour7.svg
 scalable/apps kdenlive.svg org.kde.kdenlive.svg
 scalable/apps shotcut.svg org.shotcut.Shotcut.svg
 scalable/apps openshot-qt.svg org.openshot.OpenShot.svg openshot.svg
-scalable/apps davinci-resolve.svg resolve.svg DaVinci Resolve.svg
+scalable/apps davinci-resolve.svg resolve.svg DaVinci.svg Resolve.svg
 scalable/apps handbrake.svg fr.handbrake.ghb.svg ghb.svg
 scalable/apps easyeffects.svg com.github.wwmm.easyeffects.svg
 scalable/apps pavucontrol.svg org.pulseaudio.pavucontrol.svg multimedia-volume-control.svg pwvucontrol.svg com.saivert.pwvucontrol.svg
@@ -267,6 +337,11 @@ scalable/apps opentabletdriver.svg otd.svg otd-gui.svg net.opentabletdriver.Open
 scalable/apps com.core447.StreamController.svg streamcontroller.svg streamdeck.svg com.elgato.StreamDeck.svg streamdeck-ui.svg boatswain.svg com.feaneron.Boatswain.svg
 scalable/apps piper.svg org.freedesktop.Piper.svg solaar.svg oversteer.svg org.berarma.Oversteer.svg
 scalable/apps input-keyboard.svg preferences-desktop-keyboard.svg keymapp.svg input-remapper.svg input-remapper-gtk.svg
+scalable/apps chatgpt.svg openai-chatgpt.svg com.openai.chatgpt.svg chatgpt-desktop.svg io.github.lencx.ChatGPT.svg
+scalable/apps claude-desktop.svg claude.svg com.anthropic.Claude.svg anthropic-claude.svg
+scalable/apps gay.pancake.lsfg-vk-ui.svg lsfg-vk.svg lsfg-vk-ui.svg lossless-scaling.svg
+scalable/apps heaptrack.svg org.kde.heaptrack.svg heaptrack_gui.svg massif-visualizer.svg org.kde.massif-visualizer.svg
+scalable/apps yazi.svg yazi-fm.svg
 scalable/apps wireshark.svg org.wireshark.Wireshark.svg
 scalable/apps nmap.svg zenmap.svg
 scalable/apps ventoy.svg ventoygui.svg balena-etcher.svg balenaEtcher.svg io.gitlab.adhami3310.Impression.svg usb-creator-gtk.svg fedora-media-writer.svg org.fedoraproject.MediaWriter.svg

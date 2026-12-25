@@ -20,7 +20,12 @@ Singleton {
     // The one the tile switches: the active one, else the one used last, else the first.
     readonly property var main: active ?? list.find(v => v.name === Config.vpnLast) ?? list[0] ?? null
 
-    function refresh() { if (!look.running) look.running = true }
+    // From voidlined when it is there: NetworkManager tells it of every
+    // change, nothing is asked.
+    readonly property bool viaBackend: Backend.connected && Backend.vpn !== null
+    onViaBackendChanged: if (viaBackend) list = Backend.vpn; else if (watching) refresh()
+    Connections { target: Backend; function onVpnChanged() { if (Backend.vpn !== null) root.list = Backend.vpn } }
+    function refresh() { if (viaBackend) list = Backend.vpn; else if (!look.running) look.running = true }
     function toggle() {
         if (!main || busy || !/^[^\n]+$/.test(main.name)) return
         busy = true
@@ -50,5 +55,5 @@ Singleton {
         id: act
         onExited: { root.busy = false; root.refresh() }
     }
-    Timer { interval: 4000; running: root.watching; repeat: true; onTriggered: root.refresh() }
+    Timer { interval: 4000; running: root.watching && !root.viaBackend; repeat: true; onTriggered: root.refresh() }
 }

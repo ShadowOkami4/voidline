@@ -93,6 +93,6 @@ Singleton {
     }
     Process {
         running: root.reading
-        command: ["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...Apps.appEnv, "orca"]
+        command: [...Apps.cleanEnv, "orca"]
     }
 }

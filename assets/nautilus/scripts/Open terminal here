@@ -3,6 +3,7 @@
 # Uses the terminal chosen in Voidline Settings; opens in the folder on show,
 # or in the selected folder.
 dir=$(printf '%s\n' "$NAUTILUS_SCRIPT_SELECTED_FILE_PATHS" | head -n 1)
+[ -n "$dir" ] || dir=$1          # Thunar passes the folder as an argument
 [ -d "$dir" ] || dir=$PWD
 cfg="${XDG_CONFIG_HOME:-$HOME/.config}/voidline/config.json"
 term=$(sed -n 's/.*"terminal": *"\([^"]*\)".*/\1/p' "$cfg" 2>/dev/null | head -n 1)

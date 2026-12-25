@@ -1,6 +1,6 @@
 [package]
 name = "voidline-portal"
-version = "0.4.0"
+version = "0.4.2"
 edition = "2021"
 description = "Asks in Voidline's own dialog before an app may control the computer, then hands the session to xdg-desktop-portal-luminous"
 license = "MIT"

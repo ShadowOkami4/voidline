@@ -72,7 +72,7 @@ Row {
         }
     }
     Dot { tone: root.buttonColour(0, Theme.error); icon: "close"; onTapped: if (root.win) Compositor.closeWindow(root.win.id) }
-    Dot { tone: root.buttonColour(1, Theme.tertiary); icon: "remove"; onTapped: if (root.win) Compositor.minimize(root.win.id) }
+    Dot { tone: root.buttonColour(1, Theme.tertiary); icon: "remove"; visible: Config.experimentalMinimize; onTapped: if (root.win) Compositor.minimize(root.win.id) }
     Dot {
         tone: root.buttonColour(2, Theme.primary)
         icon: "open_in_full"

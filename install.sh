@@ -5,7 +5,7 @@
 #   ./install.sh --dry-run both  read-only plan for both sessions
 #   ./install.sh --install-deps  also install missing packages with pacman (asks for sudo)
 #   ./install.sh --sddm          install the Voidline login screen theme (asks for sudo)
-#   ./install.sh --plymouth      stage the splash theme, no boot activation
+#   ./install.sh --plymouth      activate the splash on supported linux-zen GRUB setups
 #   ./install.sh --uninstall     remove Voidline and the lines it added
 #
 # It never replaces your compositor config. It copies one Voidline file next to
@@ -49,7 +49,8 @@ esac
 required=(quickshell python ttf-material-symbols-variable)
 recommended=(ghostty cups avahi inter-font papirus-icon-theme brightnessctl networkmanager bluez bluez-utils upower pipewire wireplumber
     libnotify grim slurp python-gobject python-cairo gtk4-layer-shell wl-clipboard cliphist wf-recorder swappy gammastep pacman-contrib wtype
-    xdg-desktop-portal xdg-desktop-portal-gtk gnome-keyring fwupd)
+    xdg-desktop-portal xdg-desktop-portal-gtk gnome-keyring fwupd zsh zsh-autosuggestions zsh-syntax-highlighting zsh-completions fastfetch thunar tumbler ffmpegthumbnailer
+    gst-plugins-base gst-plugins-good gst-plugins-bad webkitgtk-6.0)
 # Screen sharing and file dialogs for apps need the portal of the compositor in use.
 command -v Hyprland >/dev/null && recommended+=(xdg-desktop-portal-hyprland hyprsunset)
 command -v niri >/dev/null && recommended+=(xdg-desktop-portal-gnome xwayland-satellite)
@@ -107,6 +108,10 @@ if [[ ${1:-} == --uninstall ]]; then
     fi
     data=${XDG_DATA_HOME:-$HOME/.local/share}
     rm -f "$HOME/.local/bin/voidline-portal" "$data/xdg-desktop-portal/portals/voidline.portal" "$data/dbus-1/services/org.freedesktop.impl.portal.desktop.voidline.service"
+    # voidlined, the background service: the shell falls back to its own programs.
+    systemctl --user disable --now voidlined.socket voidlined.service >/dev/null 2>&1 || true
+    rm -f "$config/systemd/user/voidlined.socket" "$config/systemd/user/voidlined.service" "$HOME/.local/bin/voidlined"
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
     # The Files (Nautilus) right-click entries.
     rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/nautilus-python/extensions/voidline.py"
     for f in "$here"/assets/nautilus/scripts/*; do rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/nautilus/scripts/$(basename "$f")"; done
@@ -118,13 +123,8 @@ fi
 
 if [[ ${1:-} == --plymouth ]]; then
     command -v plymouth-set-default-theme >/dev/null || die "Plymouth is not installed (sudo pacman -S plymouth)."
-    say "Installing the boot splash (needs sudo)"
-    if [[ -e /usr/share/plymouth/themes/voidline ]]; then sudo mv /usr/share/plymouth/themes/voidline "/usr/share/plymouth/themes/voidline.bak-$stamp"; fi
-    sudo cp -R "$here/plymouth/voidline" /usr/share/plymouth/themes/voidline
-    sudo rm -f /usr/share/plymouth/themes/voidline/*.py
-    # No extra delay or service override.
-    warn "Theme files staged only. Boot and initramfs changes need manual review. See docs/desktop.md."
-    say "Plymouth assets installed. Activation not verified."
+    say "Activating the Voidline splash for the running linux-zen GRUB installation (needs sudo)"
+    sudo bash "$here/installer/boot.sh" plymouth-zen
     exit 0
 fi
 
@@ -350,6 +350,73 @@ elif command -v cargo >/dev/null; then
     say "voidlinectl installed to ~/.local/bin"
 else
     warn "Rust not installed: skipping voidlinectl (optional; the shell works without it)."
+fi
+
+# --- voidlined (background service, optional) ------------------------------------
+# One small service instead of a monitor program each (network, drives,
+# devices, the session, system load). systemd starts it when the shell first
+# connects. Without it the shell uses those programs, as before.
+if [[ -f $here/build.txt ]]; then
+    systemctl --user enable --now voidlined.socket >/dev/null 2>&1 \
+        && say "voidlined (background service) enabled" \
+        || warn "voidlined could not be enabled; the shell uses its own programs instead."
+elif command -v cargo >/dev/null; then
+    say "Building voidlined (background service)"
+    if cargo build --release --manifest-path "$here/daemon/Cargo.toml" --quiet; then
+        install -Dm755 "$here/daemon/target/release/voidlined" "$HOME/.local/bin/voidlined"
+        units=$config/systemd/user
+        install -Dm644 "$here/daemon/systemd/voidlined.socket" "$units/voidlined.socket"
+        sed "s|^ExecStart=.*|ExecStart=$HOME/.local/bin/voidlined|" "$here/daemon/systemd/voidlined.service" > "$units/voidlined.service"
+        systemctl --user daemon-reload >/dev/null 2>&1 || true
+        systemctl --user enable --now voidlined.socket >/dev/null 2>&1 || warn "voidlined.socket could not be enabled"
+        # A running service picks up the new build.
+        systemctl --user try-restart voidlined.service >/dev/null 2>&1 || true
+        say "voidlined installed to ~/.local/bin, started by systemd when the shell connects"
+    else
+        warn "voidlined did not build; the shell uses its own programs instead."
+    fi
+else
+    warn "Rust not installed: skipping voidlined (optional; the shell uses its own programs instead)."
+fi
+
+# --- rl-wallpaper-engine (Wallpaper Engine scenes, optional) ---------------------
+# Draws Wallpaper Engine scenes and web wallpapers behind the desktop, all
+# screens that show the same one from one process; the shell starts it for
+# those backgrounds. Web wallpapers need webkitgtk-6.0 and gtk4-layer-shell;
+# without them only scenes are built.
+# Its own repository (GPL-3.0-or-later), built from its latest main into
+# ~/.local/bin. RLWE_SRC=DIR builds a local checkout instead (development).
+# Without it, Wallpaper Engine backgrounds show their preview.
+rlwe_repo=https://github.com/ShadowOkami4/rl-wallpaper-engine.git
+if [[ -f $here/build.txt ]]; then
+    : # the package ships rl-wallpaper-engine in /usr/bin
+elif command -v cargo >/dev/null && command -v git >/dev/null && command -v cc >/dev/null; then
+    rlwe_src=${RLWE_SRC:-${XDG_CACHE_HOME:-$HOME/.cache}/voidline/rl-wallpaper-engine}
+    if [[ -z ${RLWE_SRC:-} ]]; then
+        if [[ -d $rlwe_src/.git ]]; then
+            git -C "$rlwe_src" pull --ff-only --quiet || warn "rl-wallpaper-engine: could not update, building the copy there is"
+        else
+            mkdir -p "$(dirname "$rlwe_src")"
+            git clone --quiet --depth 1 "$rlwe_repo" "$rlwe_src" || warn "rl-wallpaper-engine: could not fetch $rlwe_repo"
+        fi
+    fi
+    if [[ -f $rlwe_src/Cargo.toml ]]; then
+        say "Building rl-wallpaper-engine (Wallpaper Engine scenes)"
+        if pkg-config --exists webkitgtk-6.0 gtk4-layer-shell-0 2>/dev/null \
+            && cargo build --release --manifest-path "$rlwe_src/Cargo.toml" --quiet; then
+            install -Dm755 "$rlwe_src/target/release/rl-wallpaper-engine" "$HOME/.local/bin/rl-wallpaper-engine"
+            install -Dm755 "$rlwe_src/target/release/rl-wallpaper-engine-web" "$HOME/.local/bin/rl-wallpaper-engine-web"
+            say "rl-wallpaper-engine installed to ~/.local/bin (scenes and web wallpapers)"
+        elif cargo build --release --no-default-features --manifest-path "$rlwe_src/Cargo.toml" --quiet; then
+            install -Dm755 "$rlwe_src/target/release/rl-wallpaper-engine" "$HOME/.local/bin/rl-wallpaper-engine"
+            rm -f "$HOME/.local/bin/rl-wallpaper-engine-web"
+            say "rl-wallpaper-engine installed to ~/.local/bin (scenes; web wallpapers need webkitgtk-6.0 and gtk4-layer-shell)"
+        else
+            warn "rl-wallpaper-engine did not build (it needs gstreamer with gst-plugins-base/-good/-bad, libpulse and dbus); Wallpaper Engine backgrounds show their preview."
+        fi
+    fi
+else
+    warn "Rust, git or a C compiler missing: skipping rl-wallpaper-engine (optional; Wallpaper Engine backgrounds show their preview)."
 fi
 
 # A running shell picks up the new files with a restart (it no longer

@@ -12,12 +12,16 @@ with tempfile.TemporaryDirectory() as tmp:
     env = dict(os.environ, HOME=tmp, PATH=tmp, XDG_CONFIG_HOME=tmp, XDG_STATE_HOME=str(path/'state'))
     fake = path/'gsettings'
     fake.write_text("""#!/bin/sh
-if [ "$1" = set ]; then printf '%s' "$4" > "$HOME/scheme"
-else /usr/bin/cat "$HOME/scheme"; fi
+f="$HOME/$3"; [ "$3" = color-scheme ] && f="$HOME/scheme"
+if [ "$1" = set ]; then printf '%s' "$4" > "$f"
+elif [ -f "$f" ]; then /usr/bin/cat "$f"; else echo "''"; fi
 """)
     fake.chmod(0o700)
     scheme = path/'scheme'
     scheme.write_text("'default'")
+    theme = path/'gtk-theme'
+    theme.write_text("'Adwaita'")
+    live = path/'.local/share/themes/Voidline/gtk-3.0/gtk.css'
     def apply(mode='dark', palette='on', gtk4='on', content=css):
         subprocess.run([sys.executable, writer, mode, palette, gtk4, content, content],
                        env=env, check=True)
@@ -38,11 +42,18 @@ else /usr/bin/cat "$HOME/scheme"; fi
     assert 'dark-theme=1' in ini.read_text()
     apply(gtk4='off')
     assert main.read_text() == '/* user */' and not (gtk4/'voidline.css').exists()
-    assert (gtk3/'voidline.css').exists()
+    # GTK 3 colours live in the Voidline theme, switched on.
+    assert not (gtk3/'voidline.css').exists() and live.read_text().startswith(css.split('\n')[0])
+    assert 'gtk-contained-dark.css' in live.read_text() and theme.read_text().strip("'") == 'Voidline'
+    apply(gtk4='off', content=css+' recoloured')
+    assert theme.read_text().strip("'") == 'Voidline-reload' and 'recoloured' in live.read_text()
+    apply(gtk4='off', content=css+' recoloured')
+    assert theme.read_text().strip("'") == 'Voidline-reload'
     apply(content=css+' changed')
     main.write_text(main.read_text()+' edited')
     apply('off','off')
     assert ini.read_bytes() == original and scheme.read_text() == "'default'"
+    assert theme.read_text().strip("'") == 'Adwaita' and not live.exists()
     assert main.read_text() == '/* user */ edited'
     assert not (gtk3/'gtk.css').exists()
     assert (backup/'gtk-4.0/gtk.css').read_text() == '/* user */'

@@ -1,5 +1,6 @@
 import QtQuick
 import qs.core
+import qs.m3 as M3
 import qs.widgets
 
 // A panel body placed inside the full-screen PanelHost. In attached styles
@@ -13,6 +14,8 @@ Item {
     property int panelWidth: 400
     property int panelHeight: 400
     default property alias content: body.data
+    // The panel's card, for the screenshot picker (Capture.panelRegions).
+    readonly property Item cardItem: card
     readonly property bool showing: progress > 0.001
     readonly property bool attached: Style.attachedPanels && anchor.startsWith("top")
     // Where the thing that opened it sits (x in this host, -1: nowhere in
@@ -26,8 +29,14 @@ Item {
     readonly property bool isRight: aimed ? aimedX >= width - panelWidth - edge - 0.5 : anchor.endsWith("right")
     readonly property bool isLeft: aimed ? aimedX <= edge + 0.5 : anchor.endsWith("left")
     readonly property bool isTop: anchor.startsWith("top")
-    readonly property color fill: attached && !Style.protectBar ? Style.barColor : Theme.surfaceContainerLow
-    readonly property int r: Style.frameRadius
+    // An attached panel is part of the bar: the bar's colour (Settings >
+    // Styles > Desktop). A floating one is a surface of its own, a little
+    // see-through when the bar is glass.
+    readonly property color fill: attached ? (M3.Md.barProtect ? Theme.surfaceContainerLow : M3.Md.barColor)
+        : M3.Md.alpha(M3.Md.surfaceContainer, M3.Md.barTone === "glass" ? 0.86 : 1)
+    // Chips and fields on it.
+    readonly property color chip: attached ? M3.Md.barPal.chip : M3.Md.surfaceContainerHighest
+    readonly property real r: Style.frameRadius
 
     property real progress: open ? 1 : 0
     Behavior on progress {
@@ -62,10 +71,10 @@ Item {
 
     Rectangle {
         id: card
-        x: root.px
-        y: root.py + (root.attached ? 0 : (root.isTop || root.anchor === "center" ? -1 : 1) * 24 * (1 - root.progress))
-        width: root.panelWidth
-        height: root.attached ? root.panelHeight * Math.min(1.04, root.progress) : root.panelHeight
+        x: Style.snap(root.px)
+        y: Style.snap(root.py) + (root.attached ? 0 : (root.isTop || root.anchor === "center" ? -1 : 1) * 24 * (1 - root.progress))
+        width: Style.snap(root.panelWidth)
+        height: Style.snap(root.attached ? root.panelHeight * Math.min(1.04, root.progress) : root.panelHeight)
         color: root.fill
         clip: true
         opacity: root.attached ? 1 : Math.min(1, root.progress * 1.6)
@@ -78,7 +87,7 @@ Item {
         bottomLeftRadius: root.attached && root.isLeft ? 0 : Theme.cornerXL
         bottomRightRadius: root.attached && root.isRight ? 0 : Theme.cornerXL
         border.width: root.attached ? 0 : 1
-        border.color: Theme.alpha(Theme.outlineVariant, 0.5)
+        border.color: M3.Md.alpha(M3.Md.outlineVariant, 0.6)
 
         // Swallow clicks so they do not close the panel.
         MouseArea { anchors.fill: parent }

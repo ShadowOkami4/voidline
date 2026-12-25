@@ -80,12 +80,16 @@ ShellRoot {
     LazyLoader { active: root.settled; AuthDialog {} }
     LazyLoader { active: root.settled; PairDialog {} }
     LazyLoader { active: root.settled; OpenWithDialog {} }
+    // The game screen (Super + G): its own full-screen window.
+    LazyLoader { active: root.settled; GameScreen {} }
     LazyLoader { active: root.settled; SharePicker {} }
     LazyLoader { active: root.settled; Keyboard {} }
     LazyLoader { active: root.settled; Osd {} }
+    // Picking part of the screen for a screenshot (windows only while picking).
+    ScreenshotPicker {}
 
     LazyLoader {
-        active: Config.loaded && !Config.welcomed
+        active: Config.loaded && (!Config.welcomed || Shell.welcomeAgain)
         Welcome {}
     }
 
@@ -158,6 +162,8 @@ ShellRoot {
         function lock(): void { Shell.lock() }
         // The lock screen as a preview (nothing locked, no password check) – for demos and screenshots.
         function lockPreview(): void { Shell.lockPreview() }
+        // The welcome screen with its logo intro, as on the first start.
+        function welcome(): void { Shell.welcome() }
         // Put the active window somewhere, for scripts and own shortcuts:
         //   snap left | right | top-left | top-right | bottom-left | bottom-right | centre | fill | tile
         function snap(where: string): string {
@@ -252,13 +258,14 @@ ShellRoot {
         // volume up | down | mute (for keys on a Stream Deck and the like)
         function volume(how: string): void {
             if (how === "mute") Audio.toggleMute()
-            else Audio.setVolume(Audio.volume + (how === "down" ? -0.05 : 0.05))
+            else { Audio.setVolume(Audio.volume + (how === "down" ? -0.05 : 0.05)); Audio.chime("audio-volume-change") }
         }
         function mic(): void { Audio.toggleMic() }
         function showDesktop(): void { Compositor.showDesktop() }
         function toggleMinimize(): void { Compositor.toggleMinimize() }
         function minimize(): void { Compositor.minimizeFocused() }
         function restore(): void { Compositor.restoreLast() }
+        function restoreFullscreen(): void { Compositor.ensureFullscreen() }
         function compositor(): string { return Compositor.name }
     }
 }

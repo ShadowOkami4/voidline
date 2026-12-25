@@ -1,6 +1,7 @@
 import Quickshell
 import QtQuick
 import qs.core
+import qs.m3 as M3
 import qs.compositor
 import qs.widgets
 
@@ -17,7 +18,7 @@ Item {
     readonly property int current: list.findIndex(w => w.active)
     // A named workspace shows its name while it is the active one.
     readonly property string name: list[current] ? (Config.workspaceName(list[current].index) || list[current].nativeName || (Config.workspaceNumbers ? String(list[current].index) : "")) : ""
-    readonly property real pill: name.length > 0 ? caption.implicitWidth + 16 : 26
+    readonly property real pill: name.length > 0 ? caption.implicitWidth + 16 : 22
     readonly property int step: Math.max(12, Math.min(28, Config.workspaceStep))
     onStepChanged: place()
     implicitWidth: Math.max(0, list.length - 1) * step + pill + 16
@@ -26,7 +27,7 @@ Item {
     // The pill's two edges, set by hand so the direction is known first.
     property int way: 1
     property real head: 0
-    property real tail: 26
+    property real tail: 22
     function place() {
         const left = Math.max(0, current) * step
         way = left >= head ? 1 : -1
@@ -39,11 +40,6 @@ Item {
     Behavior on head { NumberAnimation { duration: root.way > 0 ? Motion.spatial : Motion.effects; easing.type: Easing.BezierSpline; easing.bezierCurve: root.way > 0 ? Motion.spatialCurve : Motion.effectsCurve } }
     Behavior on tail { NumberAnimation { duration: root.way > 0 ? Motion.effects : Motion.spatial; easing.type: Easing.BezierSpline; easing.bezierCurve: root.way > 0 ? Motion.effectsCurve : Motion.spatialCurve } }
 
-    Rectangle {
-        anchors.fill: parent
-        radius: height / 2
-        color: Theme.surfaceContainerHigh
-    }
 
     MouseArea {
         anchors.fill: parent
@@ -77,7 +73,7 @@ Item {
                 width: 8
                 height: 8
                 radius: 4
-                color: dot.modelData.occupied ? Theme.inkMuted : Theme.alpha(Theme.inkMuted, 0.65)
+                color: M3.Md.alpha(M3.Md.barPal.inkVar, dot.modelData.occupied ? 0.75 : 0.5)
                 opacity: dot.active ? 0 : 1
                 // Grows under the pointer, and pops when a window arrives.
                 scale: reach.pressed ? 0.8 : (reach.containsMouse ? 1.6 : (dot.modelData.occupied ? 1 : 0.85))
@@ -109,7 +105,7 @@ Item {
         height: root.name.length > 0 ? 18 : 8
         anchors.verticalCenter: parent.verticalCenter
         radius: height / 2
-        color: Theme.primary
+        color: M3.Md.primary
         Behavior on height { Spring {} }
         clip: true
         Label {
@@ -119,7 +115,7 @@ Item {
             opacity: root.name.length > 0 && runner.width >= implicitWidth + 10 ? 1 : 0
             font.pixelSize: 11
             font.weight: Font.Bold
-            color: Theme.inkOnPrimary
+            color: M3.Md.primaryInk
             Behavior on opacity { Fade {} }
         }
     }

@@ -3,14 +3,18 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 import qs.core
+import qs.m3 as M3
 import qs.services
 import qs.widgets
 
-// Which app opens what. Reads and writes the standard desktop defaults
-// (mimeapps.list) through gio and xdg-mime, so every app honours them.
+// Default apps (Starlight): which app opens what, as a grid of tiles; a
+// tile opens the apps that can do it right below. Reads and writes the
+// standard desktop defaults (mimeapps.list) through gio and xdg-mime, so
+// every app honours them. The terminal is Voidline's own setting.
 ColumnLayout {
     id: page
     spacing: 24
+    readonly property bool wide: width >= 860
 
     // `probe` is the file type asked about; `types` are all set together.
     readonly property var kinds: [
@@ -78,44 +82,6 @@ ColumnLayout {
     function base(cmd) { return String(cmd).split("/").pop() }
     readonly property var terminalEntry: terminals.find(e => base(e.command[0]) === base(Config.terminal)) ?? null
 
-    component AppRow: Pressable {
-        id: appRow
-        property string name: ""
-        property string iconName: ""
-        property bool current: false
-        Layout.fillWidth: true
-        implicitHeight: 52
-        color: current ? Theme.secondaryContainer : Theme.surfaceContainerHighest
-        restRadius: current ? Theme.cornerFull : Theme.cornerM
-        pressedRadius: Theme.cornerS
-        Behavior on color { Tint {} }
-        AppIcon { id: appIcon; x: 14; anchors.verticalCenter: parent.verticalCenter; size: 28; icon: appRow.iconName; name: appRow.name }
-        Label {
-            anchors.left: appIcon.right
-            anchors.leftMargin: 14
-            anchors.verticalCenter: parent.verticalCenter
-            text: appRow.name
-            font.weight: appRow.current ? Font.Bold : Font.Normal
-            color: appRow.current ? Theme.inkOnSecondaryContainer : Theme.ink
-        }
-        MIcon {
-            visible: appRow.current
-            anchors.right: parent.right
-            anchors.rightMargin: 18
-            anchors.verticalCenter: parent.verticalCenter
-            icon: "check"
-            size: 20
-            color: Theme.inkOnSecondaryContainer
-        }
-    }
-
-    // The four you meet every day, big; click one to change it below.
-    readonly property var everyday: [
-        { id: "browser", label: Lang.t("Browser"), lobes: 8 },
-        { id: "files", label: Lang.t("Files"), lobes: 4 },
-        { id: "terminal", label: "Terminal", lobes: 5 },
-        { id: "mail", label: Lang.t("Email"), lobes: 0 }
-    ]
     function fileOf(id) { return id === "terminal" ? "" : ((found[id] ?? {}).current || "") }
     function iconOf(id) {
         if (id === "terminal") return terminalEntry ? terminalEntry.icon : "utilities-terminal"
@@ -123,177 +89,129 @@ ColumnLayout {
         return e ? e.icon : ""
     }
     function appOf(id) { return id === "terminal" ? (terminalEntry ? terminalEntry.name : Config.terminal) : nameOf(fileOf(id)) }
+    readonly property var tiles: kinds.concat([{ id: "terminal", icon: "terminal", lobes: 8, label: "Terminal" }])
+    readonly property var openKind: kinds.find(k => k.id === open) ?? null
+    readonly property var openInfo: openKind ? (found[openKind.id] ?? { current: "", apps: [] }) : null
 
-    HeroCard {
+    M3.Txt {
         Layout.fillWidth: true
-        icon: "apps"
-        lobes: 8
-        title: Lang.t("Your apps")
-        subtitle: Lang.t("What opens links, folders, mail and files. Every app on the system follows this.")
-        extra: GridLayout {
-            Layout.fillWidth: true
-            columns: 4
-            columnSpacing: 8
-            Repeater {
-                model: page.everyday
-                Pressable {
-                    id: big
-                    required property var modelData
-                    required property int index
-                    readonly property bool chosen: page.open === modelData.id
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 1
-                    implicitHeight: 128
-                    restRadius: chosen ? Theme.cornerL : Theme.cornerXL
-                    pressedRadius: Theme.cornerM
-                    color: chosen ? Theme.surfaceContainerLow : Theme.alpha(Theme.surfaceContainerLow, 0.55)
-                    label: modelData.label + ": " + page.appOf(modelData.id)
-                    Behavior on color { Tint {} }
-                    onClicked: page.open = chosen ? "" : modelData.id
-                    Column {
-                        anchors.centerIn: parent
-                        width: parent.width - 20
-                        spacing: 6
-                        Item {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            width: 56
-                            height: 56
-                            Blob { anchors.fill: parent; lobes: big.modelData.lobes; fill: Theme.hueContainer(big.index + 1) }
-                            AppIcon {
-                                anchors.centerIn: parent
-                                size: 34
-                                icon: page.iconOf(big.modelData.id)
-                                name: page.appOf(big.modelData.id)
-                            }
-                        }
-                        Label {
-                            width: parent.width
-                            horizontalAlignment: Text.AlignHCenter
-                            elide: Text.ElideRight
-                            text: page.appOf(big.modelData.id) || Lang.t("Not set")
-                            font.weight: Font.Bold
-                        }
-                        Label {
-                            width: parent.width
-                            horizontalAlignment: Text.AlignHCenter
-                            text: big.modelData.label
-                            font.pixelSize: Theme.textLabelS
-                            color: Theme.inkMuted
-                        }
-                    }
-                }
-            }
-        }
+        Layout.leftMargin: 4
+        wrapMode: Text.WordWrap
+        role: "bodyMedium"; color: M3.Md.surfaceVariantInk
+        text: Lang.t("What opens links, folders, mail and files. Every app on the system follows this.")
     }
 
-    SegGroup {
-        title: Lang.t("Open with")
+    Grid {
+        id: defs
+        Layout.fillWidth: true
+        columns: page.wide ? 3 : 2
+        spacing: 8
         Repeater {
-            model: page.kinds
-            SegItem {
-                id: item
+            model: page.tiles
+            M3.Interactive {
+                id: da
                 required property var modelData
                 required property int index
-                readonly property var info: page.found[modelData.id] ?? { current: "", apps: [] }
-                readonly property bool expanded: page.open === modelData.id
-                icon: modelData.icon
-                hue: index
-                lobes: modelData.lobes
-                title: modelData.label
-                description: info.apps.length === 0 ? Lang.t("No app installed for this") : page.nameOf(info.current)
-                clickable: info.apps.length > 0
-                onClicked: page.open = expanded ? "" : modelData.id
-                MIcon { visible: item.info.apps.length > 0; icon: item.expanded ? "expand_less" : "expand_more"; size: 24; color: Theme.inkMuted }
-
-                extra: ColumnLayout {
-                    visible: item.expanded
-                    Layout.fillWidth: true
-                    spacing: 4
-                    Repeater {
-                        model: item.expanded ? item.info.apps : []
-                        AppRow {
-                            required property string modelData
-                            readonly property var app: page.entry(modelData)
-                            name: page.nameOf(modelData)
-                            iconName: app ? app.icon : ""
-                            current: modelData === item.info.current
-                            onClicked: page.choose(item.modelData, modelData)
-                        }
-                    }
+                readonly property bool chosen: page.open === modelData.id
+                readonly property bool none: modelData.id !== "terminal" && ((page.found[modelData.id] ?? { apps: [] }).apps.length === 0)
+                width: (defs.width - defs.spacing * (defs.columns - 1)) / defs.columns
+                height: 104
+                restRadius: chosen ? M3.Md.cornerXL : M3.Md.cornerL
+                pressedRadius: M3.Md.cornerM
+                color: chosen ? M3.Md.secondaryContainer : M3.Md.surfaceContainer
+                ink: chosen ? M3.Md.secondaryContainerInk : M3.Md.surfaceInk
+                interactive: !none
+                onClicked: page.open = chosen ? "" : modelData.id
+                Row {
+                    x: 16; y: 14
+                    spacing: 6
+                    M3.Icon { anchors.verticalCenter: parent.verticalCenter; name: da.modelData.icon; size: 16; color: da.chosen ? da.ink : M3.Md.primary }
+                    M3.Txt { anchors.verticalCenter: parent.verticalCenter; role: "labelMedium"; text: da.modelData.label; color: da.chosen ? da.ink : M3.Md.primary }
                 }
+                AppIcon { id: daIcon; x: 16; y: 48; size: 36; icon: page.iconOf(da.modelData.id); name: page.appOf(da.modelData.id) }
+                M3.Txt {
+                    anchors { left: daIcon.right; leftMargin: 12; right: parent.right; rightMargin: 44; verticalCenter: daIcon.verticalCenter }
+                    elide: Text.ElideRight
+                    role: "titleMedium"; color: da.ink
+                    text: da.none ? Lang.t("No app installed for this") : (page.appOf(da.modelData.id) || Lang.t("Not set"))
+                }
+                M3.Icon { visible: !da.none; anchors { right: parent.right; rightMargin: 14; verticalCenter: daIcon.verticalCenter } name: da.chosen ? "unfold_less" : "unfold_more"; color: da.chosen ? da.ink : M3.Md.surfaceVariantInk }
             }
         }
     }
 
-    SegGroup {
-        title: "Voidline"
-        SegItem {
-            id: term
-            readonly property bool expanded: page.open === "terminal"
-            icon: "terminal"
-            hue: 2
-            lobes: 8
-            title: "Terminal"
-            description: (page.terminalEntry ? page.terminalEntry.name : Config.terminal) + Lang.t(". Used for apps that run in a terminal.")
-            clickable: true
-            onClicked: page.open = expanded ? "" : "terminal"
-            MIcon { icon: term.expanded ? "expand_less" : "expand_more"; size: 24; color: Theme.inkMuted }
-
-            extra: ColumnLayout {
-                visible: term.expanded
-                Layout.fillWidth: true
-                spacing: 4
-                Repeater {
-                    model: term.expanded ? page.terminals : []
-                    AppRow {
-                        required property var modelData
-                        name: modelData.name
-                        iconName: modelData.icon
-                        current: modelData === page.terminalEntry
-                        onClicked: Config.terminal = page.base(modelData.command[0])
-                    }
-                }
-                // Anything not in the list can be typed in.
-                Rectangle {
-                    Layout.fillWidth: true
-                    implicitHeight: 48
-                    radius: custom.activeFocus ? Theme.cornerM : height / 2
-                    color: Theme.surfaceContainerHighest
-                    border.width: custom.activeFocus ? 2 : 0
-                    border.color: Theme.primary
-                    Behavior on radius { Spring {} }
-                    MIcon { id: pen; x: 16; anchors.verticalCenter: parent.verticalCenter; icon: "edit"; size: 20; color: Theme.inkMuted }
-                    TextInput {
-                        id: custom
-                        anchors.left: pen.right
-                        anchors.leftMargin: 12
-                        anchors.right: parent.right
-                        anchors.rightMargin: 16
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: Config.terminal
-                        color: Theme.ink
-                        selectionColor: Theme.primaryContainer
-                        font.family: Theme.font
-                        font.features: ({ "liga": 0, "clig": 0 })
-                        font.pixelSize: Theme.textBody
-                        clip: true
-                        onEditingFinished: if (text.trim().length > 0) Config.terminal = text.trim()
-                    }
-                }
+    // The apps that can open the chosen kind.
+    M3.ListGroup {
+        visible: !!page.openKind && !!page.openInfo
+        Layout.fillWidth: true
+        title: page.openKind ? Lang.t("Open with") + " · " + page.openKind.label : ""
+        Repeater {
+            model: page.openInfo ? page.openInfo.apps : []
+            M3.ListItem {
+                required property string modelData
+                readonly property var app: page.entry(modelData)
+                readonly property bool current: modelData === page.openInfo.current
+                color: current ? M3.Md.secondaryContainer : M3.Md.surfaceContainer
+                headline: page.nameOf(modelData)
+                textInset: 48
+                trailing: Component { Row {
+                    spacing: 8
+                    M3.Icon { anchors.verticalCenter: parent.verticalCenter; visible: current; name: "check"; color: M3.Md.secondaryContainerInk }
+                } }
+                onClicked: page.choose(page.openKind, modelData)
+                AppIcon { x: 16; anchors.verticalCenter: parent.verticalCenter; size: 32; icon: app ? app.icon : ""; name: page.nameOf(modelData) }
             }
         }
     }
 
-    SegGroup {
+    // Terminals: Voidline's own setting; anything not listed can be typed in.
+    M3.ListGroup {
+        visible: page.open === "terminal"
+        Layout.fillWidth: true
+        title: Lang.t("Terminal for apps that run in one")
+        Repeater {
+            model: page.open === "terminal" ? page.terminals : []
+            M3.ListItem {
+                required property var modelData
+                readonly property bool current: modelData === page.terminalEntry
+                color: current ? M3.Md.secondaryContainer : M3.Md.surfaceContainer
+                headline: modelData.name
+                textInset: 48
+                trailing: Component { M3.Icon { visible: current; name: "check"; color: M3.Md.secondaryContainerInk } }
+                onClicked: Config.terminal = page.base(modelData.command[0])
+                AppIcon { x: 16; anchors.verticalCenter: parent.verticalCenter; size: 32; icon: modelData.icon; name: modelData.name }
+            }
+        }
+        Rectangle {
+            property bool first: false
+            property bool last: true
+            width: parent.width
+            height: 72
+            topLeftRadius: M3.Md.cornerXS; topRightRadius: M3.Md.cornerXS
+            bottomLeftRadius: M3.Md.cornerL; bottomRightRadius: M3.Md.cornerL
+            color: M3.Md.surfaceContainer
+            SettingsField {
+                x: 16; width: parent.width - 32
+                anchors.verticalCenter: parent.verticalCenter
+                icon: "edit"
+                hint: "Terminal"
+                text: Config.terminal
+                onAccepted: if (text.trim().length > 0) Config.terminal = text.trim()
+            }
+        }
+    }
+
+    M3.ListGroup {
+        Layout.fillWidth: true
         title: Lang.t("Launcher")
-        SegItem {
-            icon: "travel_explore"
-            hue: 2
-            lobes: 8
-            title: Lang.t("Web search")
-            description: Lang.t("Where \"search the web\" in the launcher goes. Nothing is sent until you choose that line.")
-            Dropdown {
-                width: 230
+        M3.ListItem {
+            icon: "travel_explore"; accent: 2; lobes: 8
+            headline: Lang.t("Web search")
+            supporting: Lang.t("Where \"search the web\" in the launcher goes. Nothing is sent until you choose that line.")
+            implicitHeight: 88
+            interactive: false
+            trailing: Component { Dropdown {
+                width: 200
                 value: Config.webSearch
                 options: [
                     { value: "https://duckduckgo.com/?q=%s", label: "DuckDuckGo" },
@@ -305,7 +223,7 @@ ColumnLayout {
                     { value: "", label: Lang.t("Off") }
                 ]
                 onPicked: v => Config.webSearch = v
-            }
+            } }
         }
     }
 }

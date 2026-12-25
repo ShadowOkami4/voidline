@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import qs.core
+import qs.m3 as M3
 import qs.compositor
 import qs.widgets
 
@@ -23,7 +24,7 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: mockBar.y + mockBar.height + 14 + noteBox.height + 28
         radius: Theme.cornerXXL
-        color: Theme.surfaceContainer
+        color: M3.Md.surfaceContainerLow
         clip: true
 
         Rectangle {
@@ -33,7 +34,7 @@ ColumnLayout {
             width: parent.width - 48
             height: 44 * page.k
             radius: height / 2
-            color: Theme.surface
+            color: M3.Md.surface
             Behavior on height { Spring {} }
 
             Row {
@@ -43,8 +44,8 @@ ColumnLayout {
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 30 * page.k; height: 30 * page.k; radius: width / 2
-                    color: Theme.primaryContainer
-                    MIcon { anchors.centerIn: parent; icon: "apps"; size: 18 * page.k; color: Theme.inkOnPrimaryContainer }
+                    color: M3.Md.primaryContainer
+                    MIcon { anchors.centerIn: parent; icon: "apps"; size: 18 * page.k; color: M3.Md.primaryContainerInk }
                 }
                 Repeater {
                     model: Config.workspaceCount
@@ -54,7 +55,7 @@ ColumnLayout {
                         width: (index === 0 ? 30 : 11) * page.k
                         height: 11 * page.k
                         radius: height / 2
-                        color: index === 0 ? Theme.primary : (index < 3 ? Theme.inkMuted : Theme.outlineVariant)
+                        color: index === 0 ? M3.Md.primary : (index < 3 ? M3.Md.surfaceVariantInk : M3.Md.outlineVariant)
                         Behavior on width { Spring {} }
                     }
                 }
@@ -80,8 +81,8 @@ ColumnLayout {
                         Rectangle {
                             required property string modelData
                             width: 26 * page.k; height: 26 * page.k; radius: width / 2
-                            color: Theme.surfaceContainerHighest
-                            MIcon { anchors.centerIn: parent; icon: parent.modelData; size: 15 * page.k; color: Theme.ink }
+                            color: M3.Md.surfaceContainerHigh
+                            MIcon { anchors.centerIn: parent; icon: parent.modelData; size: 15 * page.k; color: M3.Md.surfaceInk }
                         }
                     }
                 }
@@ -89,11 +90,11 @@ ColumnLayout {
                     visible: Config.windowButtons && Compositor.supported
                     anchors.verticalCenter: parent.verticalCenter
                     width: 1; height: 22 * page.k
-                    color: Theme.outlineVariant
+                    color: M3.Md.outlineVariant
                 }
                 Repeater {
                     model: ["wifi", "volume_up", "battery_full"]
-                    MIcon { required property string modelData; anchors.verticalCenter: parent.verticalCenter; icon: modelData; size: 19 * page.k; color: Theme.ink }
+                    MIcon { required property string modelData; anchors.verticalCenter: parent.verticalCenter; icon: modelData; size: 19 * page.k; color: M3.Md.surfaceInk }
                 }
             }
         }
@@ -107,7 +108,7 @@ ColumnLayout {
             width: Math.min(parent.width - 48, 340 * page.k)
             height: note.implicitHeight + 24 * page.k
             radius: Theme.cornerL
-            color: Theme.surfaceContainerHigh
+            color: M3.Md.surfaceContainer
             Behavior on height { Spring {} }
             Row {
                 id: note
@@ -117,12 +118,12 @@ ColumnLayout {
                 Blob {
                     width: 34 * page.k; height: 34 * page.k
                     lobes: 8
-                    fill: Theme.primaryContainer
-                    MIcon { anchors.centerIn: parent; icon: "notifications"; size: 18 * page.k; color: Theme.inkOnPrimaryContainer }
+                    fill: M3.Md.primaryContainer
+                    MIcon { anchors.centerIn: parent; icon: "notifications"; size: 18 * page.k; color: M3.Md.primaryContainerInk }
                 }
                 Column {
                     Label { text: Lang.t("Voidline"); font.family: page.face; font.pixelSize: 14 * page.k; font.weight: Font.Bold }
-                    Label { text: Lang.t("This is how text looks."); font.family: page.face; font.pixelSize: 13 * page.k; color: Theme.inkMuted }
+                    Label { text: Lang.t("This is how text looks."); font.family: page.face; font.pixelSize: 13 * page.k; color: M3.Md.surfaceVariantInk }
                 }
             }
         }
@@ -155,8 +156,8 @@ ColumnLayout {
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
                         implicitHeight: 72
-                        color: current ? Theme.primary : Theme.surfaceContainerHighest
-                        tint: current ? Theme.inkOnPrimary : Theme.ink
+                        color: current ? M3.Md.primary : M3.Md.surfaceContainerHigh
+                        tint: current ? M3.Md.primaryInk : M3.Md.surfaceInk
                         restRadius: current ? Theme.cornerFull : Theme.cornerL
                         pressedRadius: Theme.cornerM
                         Behavior on color { Tint {} }
@@ -168,14 +169,14 @@ ColumnLayout {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: "Aa"
                                 font.pixelSize: size.modelData.px
-                                font.weight: Font.Black
-                                color: size.current ? Theme.inkOnPrimary : Theme.ink
+                                font.weight: Font.Bold
+                                color: size.current ? M3.Md.primaryInk : M3.Md.surfaceInk
                             }
                             Label {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: size.modelData.label
                                 font.pixelSize: Theme.textLabelS
-                                color: size.current ? Theme.inkOnPrimary : Theme.inkMuted
+                                color: size.current ? M3.Md.primaryInk : M3.Md.surfaceVariantInk
                             }
                         }
                     }
@@ -204,8 +205,8 @@ ColumnLayout {
                         readonly property bool current: Config.font === modelData
                         width: faceLabel.implicitWidth + 34
                         height: 42
-                        color: current ? Theme.primary : Theme.surfaceContainerHighest
-                        tint: current ? Theme.inkOnPrimary : Theme.ink
+                        color: current ? M3.Md.primary : M3.Md.surfaceContainerHigh
+                        tint: current ? M3.Md.primaryInk : M3.Md.surfaceInk
                         restRadius: current ? Theme.cornerFull : Theme.cornerM
                         Behavior on color { Tint {} }
                         onClicked: Config.font = modelData
@@ -215,7 +216,7 @@ ColumnLayout {
                             text: face.modelData || Lang.t("Automatic")
                             font.family: face.modelData || Theme.font
                             font.weight: Font.DemiBold
-                            color: face.current ? Theme.inkOnPrimary : Theme.ink
+                            color: face.current ? M3.Md.primaryInk : M3.Md.surfaceInk
                         }
                     }
                 }
@@ -250,10 +251,10 @@ ColumnLayout {
                 spacing: 10
                 Rectangle {
                     width: 130; height: 40; radius: 20
-                    color: Theme.surfaceContainerHighest
+                    color: M3.Md.surfaceContainerHigh
                     TextInput {
                         anchors.centerIn: parent
-                        color: Theme.ink
+                        color: M3.Md.surfaceInk
                         text: Config.barTint || String(Style.barBase)
                         selectByMouse: true
                         maximumLength: 7
@@ -384,15 +385,15 @@ ColumnLayout {
             Row {
                 spacing: 8
                 Repeater {
-                    model: [Theme.error, Theme.tertiary, Theme.primary]
+                    model: [M3.Md.error, M3.Md.tertiary, M3.Md.primary]
                     Rectangle {
                         required property int index
                         required property color modelData
                         width: 102; height: 40; radius: 20
-                        color: Theme.surfaceContainerHighest
+                        color: M3.Md.surfaceContainerHigh
                         TextInput {
                             anchors.centerIn: parent
-                            color: Theme.ink
+                            color: M3.Md.surfaceInk
                             text: Config.windowTones[parent.index] || String(parent.modelData)
                             maximumLength: 7
                             selectByMouse: true
@@ -424,7 +425,7 @@ ColumnLayout {
                     horizontalAlignment: Text.AlignHCenter
                     text: Config.workspaceCount
                     font.pixelSize: Theme.textTitle + 2
-                    font.weight: Font.Black
+                    font.weight: Font.Bold
                 }
                 IconBtn { icon: "add"; size: 40; tonal: true; onClicked: Config.workspaceCount = Math.min(20, Config.workspaceCount + 1) }
             }
@@ -449,7 +450,7 @@ ColumnLayout {
             description: Lang.t("24-hour time, seconds and more are on the Date & time page.")
             clickable: true
             onClicked: Shell.openSettings("datetime")
-            MIcon { icon: "chevron_right"; size: 22; color: Theme.inkMuted }
+            MIcon { icon: "chevron_right"; size: 22; color: M3.Md.surfaceVariantInk }
         }
     }
 

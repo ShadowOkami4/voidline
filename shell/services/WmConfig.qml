@@ -161,7 +161,7 @@ Singleton {
     }
     function hyprAnimations() {
         const h = Config.hyprland
-        if (!animStyles.includes(h.animStyle) || !d.animations || Config.gameMode) return ""
+        if (!animStyles.includes(h.animStyle) || !d.animations || GamingMode.active) return ""
         const k = ({ slow: 1.6, fast: 0.6 })[h.animSpeed] ?? 1
         const t = animTable(h.animStyle)
         let out = animCurves
@@ -213,9 +213,9 @@ Singleton {
         return header + monitors + "hl.config({\n"
             + `    general = { ${general.join(", ")} },\n`
             + `    decoration = { rounding = ${clamp(d.rounding, 0, 40)}, inactive_opacity = ${h.dimInactive ? "0.88" : "1.0"}, `
-            + `blur = { enabled = ${h.blur && !Config.gameMode} }, shadow = { enabled = ${h.shadows && !Config.gameMode} }, `
+            + `blur = { enabled = ${h.blur && !GamingMode.active} }, shadow = { enabled = ${h.shadows && !GamingMode.active} }, `
             + `screen_shader = "${Access.filterPath}" },\n`
-            + `    animations = { enabled = ${d.animations && !Config.gameMode} },\n`
+            + `    animations = { enabled = ${d.animations && !GamingMode.active} },\n`
             + `    input = { ${input.join(", ")} },\n`
             // A screen that was switched off wakes on any key or pointer move.
             + `    misc = { vrr = ${h.vrr ? 1 : 0}, key_press_enables_dpms = true, mouse_move_enables_dpms = true, allow_session_lock_restore = true },\n`
@@ -224,6 +224,10 @@ Singleton {
             // Hyprland's own animation would also fly the bar across the
             // screen when it moves from the top edge to the bottom.
             + 'hl.layer_rule({ name = "voidline-bars", match = { namespace = "^voidline-(bar|frame|dock)$" }, no_anim = true })\n'
+            // The game screen slides by itself, as frosted glass until it is there.
+            + 'hl.layer_rule({ name = "voidline-games", match = { namespace = "^voidline-games$" }, no_anim = true, blur = true, ignore_alpha = 0.02 })\n'
+            // Kept out of screen shares when asked (Share dialog > Hide notifications).
+            + (Config.shareHidesNotes ? 'hl.layer_rule({ name = "voidline-private", match = { namespace = "^voidline-(notifications|osd|reload)$" }, no_screen_share = true })\n' : "")
             + hyprAnimations()
     }
 
@@ -275,7 +279,7 @@ Singleton {
             + `    geometry-corner-radius ${clamp(d.rounding, 0, 40)}\n`
             + "    clip-to-geometry true\n"
             + "}\n"
-        if (!d.animations || Config.gameMode) out += "animations {\n    off\n}\n"
+        if (!d.animations || GamingMode.active) out += "animations {\n    off\n}\n"
         let input = ""
         if (word(d.kbLayout).length > 0)
             input += `    keyboard {\n        xkb {\n            layout "${word(d.kbLayout)}"\n        }\n    }\n`

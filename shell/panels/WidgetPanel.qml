@@ -22,7 +22,9 @@ PanelSurface {
         y: 22
         width: root.panelWidth - 44
         kind: Shell.widgetKind
-        options: Widgets.barOptions(Shell.widgetKind)
+        // Media: the card has its own line and lyrics (the chip's are its own).
+        readonly property var bar: Widgets.barOptions(Shell.widgetKind)
+        options: Shell.widgetKind === "media" ? Object.assign({}, bar, { line: bar.cardLine, lyrics: bar.cardLyrics }) : bar
         live: root.open
         opacity: root.shown(0)
     }

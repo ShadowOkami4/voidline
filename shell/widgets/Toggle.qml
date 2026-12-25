@@ -27,12 +27,20 @@ Item {
     implicitWidth: 52
     implicitHeight: 32
 
+    // On glass (Theme.glassContext): a see-through track.
+    property Item glassContext: null
+    function findGlass() { glassContext = Theme.glassContext(this) }
+    Component.onCompleted: findGlass()
+    onParentChanged: findGlass()
+    readonly property bool glass: !!glassContext && glassContext.widgetGlass.length > 0
+
     Rectangle {
         anchors.fill: parent
         radius: height / 2
-        color: root.checked ? Theme.primary : Theme.surfaceContainerHighest
-        border.width: root.checked ? 0 : 2
-        border.color: Theme.outline
+        color: root.checked ? (root.glass ? Theme.alpha(Theme.primary, 0.8) : Theme.primary)
+            : (root.glass ? Theme.alpha(Theme.ink, 0.1) : Theme.surfaceContainerHighest)
+        border.width: root.checked ? (root.glass ? 1 : 0) : (root.glass ? 1 : 2)
+        border.color: root.glass ? Theme.alpha("#ffffff", 0.3) : Theme.outline
         Behavior on color { Tint {} }
     }
 

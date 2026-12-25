@@ -144,6 +144,48 @@ apply_user() {
         publish "$work/$dir/$hookfile" "$config/$dir/$hookfile"
         publish "$work/$dir/$main" "$config/$dir/$main"
     done
+    # The zsh prompt in the shell's colours, for Oh My Zsh. Oh My Zsh itself is
+    # not fetched here; a ~/.zshrc is only written where there is none.
+    local omz=${ZSH:-$HOME/.oh-my-zsh}
+    if [[ -d $omz/custom ]]; then
+        publish "$here/config/zsh/voidline.zsh-theme" "${ZSH_CUSTOM:-$omz/custom}/themes/voidline.zsh-theme"
+        [[ -e $HOME/.zshrc ]] || publish "$here/config/zsh/zshrc" "$HOME/.zshrc"
+    fi
+    # Thunar: Voidline's right-click entries (the same scripts as for Files),
+    # unless you have custom actions of your own.
+    publish "$here/assets/nautilus/scripts" "$data/voidline/file-actions"
+    # Thunar writes a stock file with only "Open Terminal Here" on first
+    # start; that one is replaced, anything else is yours.
+    if [[ ! -e $config/Thunar/uca.xml ]] || { grep -c '<unique-id>' "$config/Thunar/uca.xml" | grep -qx 1 && grep -q 'exo-open --working-directory %f --launch TerminalEmulator' "$config/Thunar/uca.xml"; }; then
+        mkdir -p "$work/thunar"
+        sed "s|@ACTIONS@|$data/voidline/file-actions|g" "$here/config/thunar/uca.xml" > "$work/thunar/uca.xml"
+        publish "$work/thunar/uca.xml" "$config/Thunar/uca.xml"
+    fi
+    # Thunar without the old menu bar (its menu button takes its place),
+    # unless you chose otherwise.
+    # Also, once: no frames around thumbnails, folders first, larger side
+    # pane icons, thumbnails for every file, and the location as path buttons.
+    if command -v xfconf-query >/dev/null; then
+        local prop type value
+        while read -r prop type value; do
+            xfconf-query -c thunar -p "$prop" >/dev/null 2>&1 ||
+                xfconf-query -c thunar -p "$prop" -n -t "$type" -s "$value" || :
+        done <<'EOF'
+/last-menubar-visible bool false
+/misc-thumbnail-draw-frames bool false
+/misc-folders-first bool true
+/shortcuts-icon-size string THUNAR_ICON_SIZE_24
+/tree-icon-size string THUNAR_ICON_SIZE_16
+/misc-thumbnail-mode string THUNAR_THUMBNAIL_MODE_ALWAYS
+/last-location-bar string ThunarLocationButtons
+/misc-full-path-in-tab-title bool false
+/misc-show-delete-action bool true
+EOF
+    fi
+    # fastfetch in Voidline's look, unless there is a config of your own.
+    if [[ ! -e $config/fastfetch/config.jsonc && ! -e $config/fastfetch/config.json ]]; then
+        publish "$here/config/fastfetch" "$config/fastfetch"
+    fi
     for f in "$here"/assets/wallpapers/{16x9,16x10,live}/*; do
         [[ -e $f ]] || continue
         local dest=$data/voidline/wallpapers/${f#*assets/wallpapers/}

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.core
 import qs.widgets
+import qs.m3 as M3
 
 // The large card at the top of a settings page: what the page is about and
 // its state at a glance (Sound, Bluetooth, Network, Battery).
@@ -22,13 +23,13 @@ Rectangle {
     default property alias control: slot.data
     property alias extra: below.data
 
-    readonly property color ink: active ? Theme.inkOnPrimaryContainer : Theme.ink
-    readonly property color muted: active ? Theme.alpha(Theme.inkOnPrimaryContainer, 0.78) : Theme.inkMuted
+    readonly property color ink: active ? M3.Md.primaryContainerInk : M3.Md.surfaceInk
+    readonly property color muted: active ? M3.Md.alpha(M3.Md.primaryContainerInk, 0.8) : M3.Md.surfaceVariantInk
 
     Layout.fillWidth: true
     implicitHeight: layout.implicitHeight + 48
-    radius: Theme.cornerXXL
-    color: active ? Theme.primaryContainer : Theme.surfaceContainerHigh
+    radius: M3.Md.cornerXXL
+    color: active ? M3.Md.primaryContainer : M3.Md.surfaceContainerHigh
     Behavior on color { ColorAnimation { duration: Motion.effects } }
 
     ColumnLayout {
@@ -49,7 +50,7 @@ Rectangle {
                     id: shape
                     anchors.fill: parent
                     lobes: root.lobes
-                    fill: root.active ? Theme.primary : Theme.surfaceContainerHighest
+                    fill: root.active ? M3.Md.primary : M3.Md.surfaceContainerHighest
                     RotationAnimator on rotation {
                         running: root.busy
                         from: 0
@@ -63,7 +64,7 @@ Rectangle {
                     icon: root.icon
                     size: 36
                     filled: true
-                    color: root.active ? Theme.inkOnPrimary : Theme.inkMuted
+                    color: root.active ? M3.Md.primaryInk : M3.Md.surfaceVariantInk
                 }
             }
 
@@ -75,8 +76,8 @@ Rectangle {
                     text: root.title
                     elide: Text.ElideRight
                     font.pixelSize: root.titleSize
-                    font.weight: Font.Black
-                    font.letterSpacing: root.titleSize > 40 ? -2 : -0.5
+                    font.weight: Font.DemiBold
+                    font.letterSpacing: root.titleSize > 40 ? -1 : 0
                     color: root.ink
                 }
                 Label {

@@ -1,0 +1,47 @@
+# ~/.zshrc, Voidline's starting point. Yours to change: Voidline installs
+# it only where no ~/.zshrc exists yet.
+
+export ZSH="$HOME/.oh-my-zsh"
+ZSH_THEME="voidline"
+
+# Oh My Zsh updates itself when asked (omz update), not on its own.
+zstyle ':omz:update' mode reminder
+
+plugins=(git sudo colored-man-pages command-not-found)
+
+# More completions (zsh-completions from the Arch repos).
+[[ -d /usr/share/zsh/site-functions ]] && fpath=(/usr/share/zsh/site-functions $fpath)
+
+source "$ZSH/oh-my-zsh.sh"
+
+# History: large, shared between windows, no duplicates.
+HISTSIZE=50000
+SAVEHIST=50000
+setopt share_history hist_ignore_all_dups hist_reduce_blanks
+
+# Suggestions from history in a muted colour (Tab-free: → accepts them).
+if [[ -r /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh ]]; then
+  ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE="fg=8"
+  source /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
+fi
+
+# Colours for what you type: has to come last.
+if [[ -r /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ]]; then
+  source /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+  ZSH_HIGHLIGHT_STYLES[path]="fg=4,underline"
+  ZSH_HIGHLIGHT_STYLES[command]="fg=2"
+  ZSH_HIGHLIGHT_STYLES[builtin]="fg=2"
+  ZSH_HIGHLIGHT_STYLES[alias]="fg=2"
+  ZSH_HIGHLIGHT_STYLES[unknown-token]="fg=1"
+  ZSH_HIGHLIGHT_STYLES[single-quoted-argument]="fg=3"
+  ZSH_HIGHLIGHT_STYLES[double-quoted-argument]="fg=3"
+fi
+
+alias ls='ls --color=auto'
+alias grep='grep --color=auto'
+
+# System overview when a terminal opens (not in nested shells or scripts).
+# Set VOIDLINE_NO_FETCH=1 to leave it out.
+if [[ -o interactive && $SHLVL -le 1 && -z $VOIDLINE_NO_FETCH ]] && (( $+commands[fastfetch] )); then
+  fastfetch
+fi

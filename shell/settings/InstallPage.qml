@@ -2,6 +2,7 @@ import Quickshell
 import QtQuick
 import QtQuick.Layouts
 import qs.core
+import qs.m3 as M3
 import qs.services
 import qs.widgets
 
@@ -11,6 +12,9 @@ ColumnLayout {
     id: page
     spacing: 24
 
+    // Inside the Apps page, the search and the updates sit in its hero.
+    property bool embedded: false
+    function setQuery(t) { field.text = t; if (t.trim().length < 2) typed.stop(); else typed.restart() }
     // Removing needs a second click within three seconds.
     property string armed: ""
     Timer { id: disarm; interval: 3000; onTriggered: page.armed = "" }
@@ -28,7 +32,7 @@ ColumnLayout {
         Backup.refresh()
         Packages.countUpdates()
         if (Shell.installQuery.length > 0) { field.text = Shell.installQuery; Shell.installQuery = ""; Packages.search(field.text) }
-        field.forceActiveFocus()
+        if (!embedded) field.forceActiveFocus()
     }
     Connections {
         target: Shell
@@ -66,7 +70,7 @@ ColumnLayout {
         visible: !Packages.available
         wrapMode: Text.Wrap
         text: Lang.t("Installing apps from here needs pacman or Flatpak, and neither was found.")
-        color: Theme.inkMuted
+        color: M3.Md.surfaceVariantInk
     }
 
     // ---- at a glance: updates, firmware, snapshot; the running job lives here too -------
@@ -112,15 +116,15 @@ ColumnLayout {
             Pressable {
                 width: action.implicitWidth + 40
                 height: 48
-                color: Theme.primary
+                color: M3.Md.primary
                 label: Lang.t("Install selected")
                 onClicked: Packages.installSelected()
                 Row {
                     id: action
                     anchors.centerIn: parent
                     spacing: 8
-                    MIcon { anchors.verticalCenter: parent.verticalCenter; icon: "download"; size: 20; color: Theme.inkOnPrimary }
-                    Label { anchors.verticalCenter: parent.verticalCenter; text: Lang.t("Install selected"); font.weight: Font.Bold; color: Theme.inkOnPrimary }
+                    MIcon { anchors.verticalCenter: parent.verticalCenter; icon: "download"; size: 20; color: M3.Md.primaryInk }
+                    Label { anchors.verticalCenter: parent.verticalCenter; text: Lang.t("Install selected"); font.weight: Font.Bold; color: M3.Md.primaryInk }
                 }
             }
         }
@@ -144,7 +148,7 @@ ColumnLayout {
                         Layout.preferredWidth: 1
                         implicitHeight: 104
                         radius: Theme.cornerXL
-                        color: Theme.surfaceContainerHighest
+                        color: M3.Md.surfaceContainerHigh
                         RowLayout {
                             anchors.fill: parent
                             anchors.leftMargin: 16
@@ -158,12 +162,12 @@ ColumnLayout {
                                     anchors.fill: parent
                                     visible: !picked.logo
                                     lobes: [8, 0, 4, 5][picked.index % 4]
-                                    fill: Theme.hueContainer(picked.index % 6)
+                                    fill: M3.Md.accent(picked.index % 6)
                                     MIcon {
                                         anchors.centerIn: parent
                                         icon: picked.modelData.source === "flatpak" ? "deployed_code" : picked.modelData.source === "aur" ? "construction" : "package_2"
                                         size: 22
-                                        color: Theme.hueInk(picked.index % 6)
+                                        color: M3.Md.accentInk(picked.index % 6)
                                     }
                                 }
                             }
@@ -176,7 +180,7 @@ ColumnLayout {
                                     text: picked.modelData.source === "flatpak" ? "Flathub" : picked.modelData.repo
                                     elide: Text.ElideRight
                                     font.pixelSize: Theme.textLabel
-                                    color: Theme.inkMuted
+                                    color: M3.Md.surfaceVariantInk
                                 }
                             }
                             IconBtn {
@@ -192,7 +196,7 @@ ColumnLayout {
     }
 
     HeroCard {
-        visible: Packages.available && !page.reviewing
+        visible: Packages.available && !page.reviewing && !page.embedded
         icon: page.working ? "downloading" : (Packages.updates > 0 ? "system_update_alt" : "verified")
         lobes: 9
         busy: page.working
@@ -208,10 +212,10 @@ ColumnLayout {
             visible: !page.working
             width: go.implicitWidth + 40
             height: 48
-            color: Theme.primary
+            color: M3.Md.primary
             restRadius: Theme.cornerFull
             onClicked: Packages.updateAll()
-            Label { id: go; anchors.centerIn: parent; text: Lang.t("Update"); font.weight: Font.Bold; color: Theme.inkOnPrimary }
+            Label { id: go; anchors.centerIn: parent; text: Lang.t("Update"); font.weight: Font.Bold; color: M3.Md.primaryInk }
         }
 
         extra: ColumnLayout {
@@ -227,12 +231,12 @@ ColumnLayout {
                     visible: Packages.fraction >= 0
                     implicitHeight: 8
                     radius: 4
-                    color: Theme.alpha(Theme.inkOnPrimaryContainer, 0.15)
+                    color: Theme.alpha(M3.Md.primaryContainerInk, 0.15)
                     Rectangle {
                         width: parent.width * Math.max(0, Packages.fraction)
                         height: parent.height
                         radius: 4
-                        color: Theme.primary
+                        color: M3.Md.primary
                         Behavior on width { NumberAnimation { duration: 600; easing.type: Easing.OutCubic } }
                     }
                 }
@@ -242,24 +246,24 @@ ColumnLayout {
                     elide: Text.ElideRight
                     text: Packages.progress
                     font.pixelSize: Theme.textLabelS
-                    color: Theme.alpha(Theme.inkOnPrimaryContainer, 0.6)
+                    color: Theme.alpha(M3.Md.primaryContainerInk, 0.6)
                 }
             }
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 10
                 StatTile {
-                    icon: "package_2"; hue: 2; color: Theme.surfaceContainerHighest
+                    icon: "package_2"; hue: 2; color: M3.Md.surfaceContainerHigh
                     value: Packages.updates > 0 ? String(Packages.updates) : (Packages.updates === 0 ? Lang.t("None") : "–")
                     label: Lang.t("Updates")
                 }
                 StatTile {
-                    icon: "memory"; hue: 1; color: Theme.surfaceContainerHighest
+                    icon: "memory"; hue: 1; color: M3.Md.surfaceContainerHigh
                     value: !Firmware.installed ? Lang.t("Not set up") : (Firmware.updates.length > 0 ? String(Firmware.updates.length) : Lang.t("Current"))
                     label: Lang.t("Firmware")
                 }
                 StatTile {
-                    icon: "settings_backup_restore"; hue: 3; color: Theme.surfaceContainerHighest
+                    icon: "settings_backup_restore"; hue: 3; color: M3.Md.surfaceContainerHigh
                     value: !Backup.ready ? Lang.t("Not set up") : (page.lastSnapshotText || Lang.t("None yet"))
                     label: Lang.t("Last snapshot")
                 }
@@ -273,20 +277,20 @@ ColumnLayout {
         visible: !page.working && Packages.problem.length > 0
         implicitHeight: problemRow.implicitHeight + 28
         radius: Theme.cornerXL
-        color: Theme.errorContainer
+        color: M3.Md.errorContainer
         RowLayout {
             id: problemRow
             x: 18
             width: parent.width - 36
             anchors.verticalCenter: parent.verticalCenter
             spacing: 14
-            MIcon { icon: "error"; size: 26; color: Theme.inkOnErrorContainer }
+            MIcon { icon: "error"; size: 26; color: M3.Md.errorContainerInk }
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 text: Packages.problem
                 font.weight: Font.DemiBold
-                color: Theme.inkOnErrorContainer
+                color: M3.Md.errorContainerInk
             }
         }
     }
@@ -294,15 +298,15 @@ ColumnLayout {
     // Search
     Rectangle {
         Layout.fillWidth: true
-        visible: Packages.available
+        visible: Packages.available && !page.embedded
         implicitHeight: 58
         radius: field.activeFocus ? Theme.cornerL : height / 2
-        color: Theme.surfaceContainerHigh
+        color: M3.Md.surfaceContainer
         border.width: field.activeFocus ? 2 : 0
-        border.color: Theme.primary
+        border.color: M3.Md.primary
         Behavior on radius { Spring {} }
 
-        MIcon { id: glass; x: 20; anchors.verticalCenter: parent.verticalCenter; icon: "search"; size: 24; color: Theme.inkMuted }
+        MIcon { id: glass; x: 20; anchors.verticalCenter: parent.verticalCenter; icon: "search"; size: 24; color: M3.Md.surfaceVariantInk }
         TextInput {
             id: field
             anchors.left: glass.right
@@ -312,8 +316,8 @@ ColumnLayout {
             height: parent.height
             verticalAlignment: TextInput.AlignVCenter
             maximumLength: 60
-            color: Theme.ink
-            selectionColor: Theme.primaryContainer
+            color: M3.Md.surfaceInk
+            selectionColor: M3.Md.primaryContainer
             font.family: Theme.font
             font.features: ({ "liga": 0, "clig": 0 })
             font.pixelSize: Theme.textTitle
@@ -326,7 +330,7 @@ ColumnLayout {
                 anchors.verticalCenter: parent.verticalCenter
                 text: Lang.t("Which app are you looking for?")
                 font.pixelSize: Theme.textTitle
-                color: Theme.inkMuted
+                color: M3.Md.surfaceVariantInk
             }
         }
         MIcon {
@@ -336,7 +340,7 @@ ColumnLayout {
             anchors.verticalCenter: parent.verticalCenter
             icon: "progress_activity"
             size: 22
-            color: Theme.primary
+            color: M3.Md.primary
             opacity: Packages.searching ? 1 : 0
             Behavior on opacity { Fade {} }
             RotationAnimation on rotation { from: 0; to: 360; duration: 900; loops: Animation.Infinite; running: Packages.searching }
@@ -359,11 +363,63 @@ ColumnLayout {
         { name: "Discord", query: "discord", icon: "discord", ids: ["discord", "com.discordapp.discord"] },
         { name: "VS Code", query: "code", icon: "visual-studio-code", ids: ["code", "code-oss", "visual-studio-code"] }
     ]
+    // Groups shown as large cards; a click lists their apps below.
+    readonly property var groups: [
+        { id: "games", name: Lang.t("For gaming"), icon: "sports_esports", tone: 2, apps: [
+            { name: "Heroic", query: "heroic-games-launcher", icon: "com.heroicgameslauncher.hgl", ids: ["heroic", "com.heroicgameslauncher.hgl"] },
+            { name: "Lutris", query: "lutris", icon: "lutris", ids: ["net.lutris.lutris", "lutris"] },
+            { name: "ProtonUp-Qt", query: "protonup-qt", icon: "net.davidotek.pupgui2", ids: ["net.davidotek.pupgui2", "protonup-qt"] },
+            { name: "Bottles", query: "bottles", icon: "com.usebottles.bottles", ids: ["com.usebottles.bottles"] }] },
+        { id: "creative", name: Lang.t("Creative"), icon: "brush", tone: 1, apps: [
+            { name: "Krita", query: "krita", icon: "krita", ids: ["org.kde.krita", "krita"] },
+            { name: "Blender", query: "blender", icon: "blender", ids: ["blender", "org.blender.blender"] },
+            { name: "Kdenlive", query: "kdenlive", icon: "kdenlive", ids: ["org.kde.kdenlive", "kdenlive"] },
+            { name: "Aseprite", query: "aseprite", icon: "aseprite", ids: ["aseprite"] }] },
+        { id: "office", name: Lang.t("Office"), icon: "work", tone: 0, apps: [
+            { name: "LibreOffice", query: "libreoffice-fresh", icon: "libreoffice-main", ids: ["libreoffice-startcenter", "startcenter"] },
+            { name: "Obsidian", query: "obsidian", icon: "obsidian", ids: ["obsidian", "md.obsidian.obsidian"] },
+            { name: "Thunderbird", query: "thunderbird", icon: "thunderbird", ids: ["thunderbird", "org.mozilla.thunderbird"] }] }
+    ]
+    property string group: ""
+    readonly property var shownApps: group ? groups.find(g => g.id === group).apps : popular
+    function groupFill(t) { return t === 2 ? M3.Md.tertiaryContainer : t === 1 ? M3.Md.secondaryContainer : M3.Md.primaryContainer }
+    function groupInk(t) { return t === 2 ? M3.Md.tertiaryContainerInk : t === 1 ? M3.Md.secondaryContainerInk : M3.Md.primaryContainerInk }
     function hasApp(ids) {
         return DesktopEntries.applications.values.some(e => ids.includes(String(e.id).toLowerCase().replace(/\.desktop$/, "")))
     }
     function find(text) { field.text = text; typed.stop(); Packages.search(text) }
     readonly property int cols: width > 900 ? 4 : (width > 620 ? 3 : 2)
+
+    GridLayout {
+        Layout.fillWidth: true
+        visible: Packages.available && field.text.trim().length < 2
+        columns: page.width > 700 ? 3 : 1
+        columnSpacing: 12; rowSpacing: 12
+        Repeater {
+            model: page.groups
+            Pressable {
+                id: grpCard
+                required property var modelData
+                readonly property bool open: page.group === modelData.id
+                readonly property color ink: page.groupInk(modelData.tone)
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                implicitHeight: 168
+                color: page.groupFill(modelData.tone)
+                restRadius: Theme.cornerXL
+                pressedRadius: Theme.cornerL
+                onClicked: page.group = open ? "" : modelData.id
+                Blob { x: 20; y: 20; size: 56; lobes: 9; fill: M3.Md.alpha(grpCard.ink, 0.15)
+                    M3.Icon { anchors.centerIn: parent; size: 28; name: grpCard.modelData.icon; filled: true; color: grpCard.ink } }
+                M3.Icon { visible: grpCard.open; x: parent.width - 44; y: 20; name: "check_circle"; filled: true; color: grpCard.ink }
+                Column {
+                    x: 20; anchors.bottom: parent.bottom; anchors.bottomMargin: 20; width: parent.width - 40
+                    M3.Txt { role: "titleLarge"; emphasized: true; text: grpCard.modelData.name; color: grpCard.ink }
+                    M3.Txt { width: parent.width; role: "bodyMedium"; text: grpCard.modelData.apps.map(a => a.name).join(", "); color: grpCard.ink; opacity: 0.85; elide: Text.ElideRight }
+                }
+            }
+        }
+    }
 
     ColumnLayout {
         Layout.fillWidth: true
@@ -371,10 +427,10 @@ ColumnLayout {
         spacing: 10
         Label {
             Layout.leftMargin: 4
-            text: Lang.t("Popular apps")
+            text: page.group ? page.groups.find(g => g.id === page.group).name : Lang.t("Popular apps")
             font.pixelSize: Theme.textLabel + 1
             font.weight: Font.Bold
-            color: Theme.inkMuted
+            color: M3.Md.surfaceVariantInk
         }
         GridLayout {
             Layout.fillWidth: true
@@ -382,7 +438,7 @@ ColumnLayout {
             columnSpacing: 10
             rowSpacing: 10
             Repeater {
-                model: page.popular
+                model: page.shownApps
                 Pressable {
                     id: pop
                     required property var modelData
@@ -390,7 +446,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
                     implicitHeight: 76
-                    color: Theme.surfaceContainerHigh
+                    color: M3.Md.surfaceContainer
                     restRadius: Theme.cornerXL
                     pressedRadius: Theme.cornerL
                     onClicked: page.find(modelData.query)
@@ -409,7 +465,7 @@ ColumnLayout {
                                 text: pop.have ? Lang.t("Installed") : Lang.t("Get")
                                 elide: Text.ElideRight
                                 font.pixelSize: Theme.textLabel
-                                color: pop.have ? Theme.primary : Theme.inkMuted
+                                color: pop.have ? M3.Md.primary : M3.Md.surfaceVariantInk
                             }
                         }
                     }
@@ -418,16 +474,16 @@ ColumnLayout {
         }
     }
 
-    SegGroup {
+    M3.ListGroup {
         visible: Packages.available && field.text.trim().length < 2
+        Layout.fillWidth: true
         title: Lang.t("Updates")
         // ---- firmware -------------------------------------------------------------------
-        SegItem {
-            icon: "memory"
-            hue: 1
-            lobes: 0
-            title: Firmware.updates.length > 0 ? Lang.t("Firmware updates") : Lang.t("Firmware")
-            description: !Firmware.read ? ""
+        M3.ListItem {
+            width: parent?.width ?? 0
+            icon: "memory"; accent: 1; lobes: 0
+            headline: Firmware.updates.length > 0 ? Lang.t("Firmware updates") : Lang.t("Firmware")
+            supporting: !Firmware.read ? ""
                 : !Firmware.installed ? Lang.t("Updates for the BIOS, SSD, dock and other devices, straight from their makers. Needs fwupd.")
                 : Firmware.needsRestart ? Lang.t("Restart the computer to finish the firmware update.")
                 : Firmware.updates.length > 0 ? Firmware.updates.map(u => u.name + "  " + u.from + " → " + u.to).join("\n")
@@ -435,71 +491,73 @@ ColumnLayout {
                 : (Firmware.devices > 0 ? Lang.t("Up to date. %1 devices here get firmware this way.", Firmware.devices)
                     : Lang.t("No device here gets firmware this way."))
                     + (Firmware.checkedAt.length > 0 ? " " + Lang.t("Checked at %1.", Firmware.checkedAt) : "")
-            Btn {
-                visible: Firmware.read
-                filled: !Firmware.installed || Firmware.updates.length > 0
-                text: !Firmware.installed ? Lang.t("Install")
-                    : Firmware.updates.length > 0 ? Lang.t("Update")
-                    : (Firmware.checking ? Lang.t("Checking…") : Lang.t("Check"))
-                enabledInput: Packages.busy.length === 0 && !Firmware.checking
-                onClicked: !Firmware.installed ? Packages.install({ source: "pacman", id: "fwupd", name: "fwupd" })
-                    : (Firmware.updates.length > 0 ? Firmware.updateAll() : Firmware.check())
+            trailing: Component {
+                M3.Button {
+                    visible: Firmware.read
+                    variant: !Firmware.installed || Firmware.updates.length > 0 ? "filled" : "tonal"
+                    text: !Firmware.installed ? Lang.t("Install")
+                        : Firmware.updates.length > 0 ? Lang.t("Update")
+                        : (Firmware.checking ? Lang.t("Checking…") : Lang.t("Check"))
+                    interactive: Packages.busy.length === 0 && !Firmware.checking
+                    opacity: interactive ? 1 : 0.5
+                    onClicked: !Firmware.installed ? Packages.install({ source: "pacman", id: "fwupd", name: "fwupd" })
+                        : (Firmware.updates.length > 0 ? Firmware.updateAll() : Firmware.check())
+                }
             }
         }
 
         // ---- snapshots ------------------------------------------------------------------
-        SegItem {
-            icon: "settings_backup_restore"
-            hue: 3
-            lobes: 4
-            title: Lang.t("Snapshot before updating")
-            description: !Backup.read ? ""
+        M3.ListItem {
+            width: parent?.width ?? 0
+            icon: "settings_backup_restore"; accent: 3; lobes: 4
+            headline: Lang.t("Snapshot before updating")
+            supporting: !Backup.read ? ""
                 : !Backup.installed ? Lang.t("Saves the system before each update, so a broken update can be undone. Your own files are not touched. Needs Timeshift.")
                 : !Backup.ready ? Lang.t("Timeshift cannot make snapshots of this file system (%1).", Backup.fs)
                 : page.lastSnapshotText.length > 0 ? Lang.t("Last snapshot: %1. The newest three are kept.", page.lastSnapshotText)
                 : Backup.fs === "btrfs" ? Lang.t("Takes a moment and hardly needs space. The newest three are kept.")
                 : Lang.t("The first one copies the system (about %1 GB, %2 GB are free); later ones only store what changed. The newest three are kept.", Backup.systemGb, Backup.freeGb)
-            Btn {
-                visible: Backup.read && !Backup.installed
-                filled: true
-                text: Lang.t("Install")
-                enabledInput: Packages.busy.length === 0
-                onClicked: Packages.install({ source: "pacman", id: "timeshift", name: "Timeshift" })
-            }
-            Toggle {
-                visible: Backup.ready
-                checked: Config.snapshotBeforeUpdate
-                onToggled: v => Config.snapshotBeforeUpdate = v
-            }
-        }
-        SegItem {
-            visible: Backup.ready
-            icon: "history"
-            hue: 5
-            lobes: 8
-            title: Lang.t("Snapshots")
-            description: Lang.t("See, restore or delete them in Timeshift. If the computer no longer starts, Timeshift on a live USB stick restores them too.")
-            clickable: true
-            onClicked: Backup.openTimeshift()
-            Row {
-                spacing: 10
-                Btn {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: Lang.t("Snapshot now")
-                    enabledInput: Packages.busy.length === 0
-                    onClicked: Backup.snapshotNow()
+            toggle: Backup.ready
+            checked: Config.snapshotBeforeUpdate
+            interactive: Backup.ready
+            onClicked: Config.snapshotBeforeUpdate = !Config.snapshotBeforeUpdate
+            trailing: Component {
+                M3.Button {
+                    visible: Backup.read && !Backup.installed
+                    text: Lang.t("Install")
+                    interactive: Packages.busy.length === 0
+                    onClicked: Packages.install({ source: "pacman", id: "timeshift", name: "Timeshift" })
                 }
-                MIcon { anchors.verticalCenter: parent.verticalCenter; icon: "arrow_outward"; size: 22; color: Theme.inkMuted }
             }
         }
-
-        SegItem {
-            icon: "notifications"
-            hue: 4
-            lobes: 5
-            title: Lang.t("Tell me about updates")
-            description: Lang.t("Looks twice a day and notifies you once when updates are waiting.")
-            Toggle { checked: Config.updateNotify; onToggled: v => Config.updateNotify = v }
+        M3.ListItem {
+            width: parent?.width ?? 0
+            visible: Backup.ready
+            icon: "history"; accent: 5; lobes: 8
+            headline: Lang.t("Snapshots")
+            supporting: Lang.t("See, restore or delete them in Timeshift. If the computer no longer starts, Timeshift on a live USB stick restores them too.")
+            onClicked: Backup.openTimeshift()
+            trailing: Component {
+                Row {
+                    spacing: 8
+                    M3.Button {
+                        anchors.verticalCenter: parent.verticalCenter
+                        variant: "tonal"
+                        text: Lang.t("Snapshot now")
+                        interactive: Packages.busy.length === 0
+                        onClicked: Backup.snapshotNow()
+                    }
+                    M3.Icon { anchors.verticalCenter: parent.verticalCenter; name: "arrow_outward"; size: 22; color: M3.Md.surfaceVariantInk }
+                }
+            }
+        }
+        M3.ListItem {
+            width: parent?.width ?? 0
+            icon: "notifications"; accent: 4; lobes: 5
+            headline: Lang.t("Tell me about updates")
+            supporting: Lang.t("Looks twice a day and notifies you once when updates are waiting.")
+            toggle: true; checked: Config.updateNotify
+            onClicked: Config.updateNotify = !Config.updateNotify
         }
     }
 
@@ -509,7 +567,7 @@ ColumnLayout {
         visible: Packages.available && field.text.trim().length >= 2 && !Packages.searching && Packages.results.length === 0 && Packages.query === field.text.trim()
         horizontalAlignment: Text.AlignHCenter
         text: Lang.t("Nothing found for \"%1\".", field.text.trim())
-        color: Theme.inkMuted
+        color: M3.Md.surfaceVariantInk
     }
 
     // ---- results: cards with the app's logo ----------------------------------------------
@@ -535,8 +593,8 @@ ColumnLayout {
                 Layout.alignment: Qt.AlignTop
                 implicitHeight: Math.max(132, card.implicitHeight + 36)
                 radius: Theme.cornerXL
-                color: modelData.installed ? Theme.alpha(Theme.secondaryContainer, 0.55)
-                    : mark.selected ? Theme.secondaryContainer : Theme.surfaceContainerHigh
+                color: modelData.installed ? Theme.alpha(M3.Md.secondaryContainer, 0.55)
+                    : mark.selected ? M3.Md.secondaryContainer : M3.Md.surfaceContainer
                 Behavior on color { Tint {} }
                 // Cards arrive one after the other.
                 NumberAnimation on opacity { from: 0; to: 1; duration: Motion.effectsSlow }
@@ -560,12 +618,12 @@ ColumnLayout {
                                 anchors.fill: parent
                                 visible: row.logo.length === 0
                                 lobes: [8, 0, 4, 5][row.index % 4]
-                                fill: Theme.hueContainer(row.index % 6)
+                                fill: M3.Md.accent(row.index % 6)
                                 MIcon {
                                     anchors.centerIn: parent
                                     icon: row.modelData.source === "flatpak" ? "deployed_code" : (row.modelData.source === "aur" ? "construction" : "package_2")
                                     size: 24
-                                    color: Theme.hueInk(row.index % 6)
+                                    color: M3.Md.accentInk(row.index % 6)
                                 }
                             }
                         }
@@ -579,7 +637,7 @@ ColumnLayout {
                                     + (row.modelData.source === "aur" ? "  ·  " + Lang.t("%1 votes", row.modelData.votes) : "")
                                 elide: Text.ElideRight
                                 font.pixelSize: Theme.textLabel
-                                color: Theme.inkMuted
+                                color: M3.Md.surfaceVariantInk
                             }
                         }
                         Pressable {
@@ -599,15 +657,15 @@ ColumnLayout {
                                 width: 24
                                 height: width
                                 radius: width / 2
-                                color: mark.selected ? Theme.primary : "transparent"
+                                color: mark.selected ? M3.Md.primary : "transparent"
                                 border.width: 2
-                                border.color: mark.selected || mark.hovered ? Theme.primary : Theme.alpha(Theme.inkMuted, 0.75)
+                                border.color: mark.selected || mark.hovered ? M3.Md.primary : Theme.alpha(M3.Md.surfaceVariantInk, 0.75)
                                 MIcon {
                                     anchors.centerIn: parent
                                     visible: mark.selected
                                     icon: "check"
                                     size: 18
-                                    color: Theme.inkOnPrimary
+                                    color: M3.Md.primaryInk
                                 }
                             }
                         }
@@ -620,7 +678,7 @@ ColumnLayout {
                         maximumLineCount: 2
                         elide: Text.ElideRight
                         font.pixelSize: Theme.textLabel + 1
-                        color: Theme.inkMuted
+                        color: M3.Md.surfaceVariantInk
                     }
                     RowLayout {
                         Layout.fillWidth: true
@@ -631,7 +689,7 @@ ColumnLayout {
                             text: "✓ " + Lang.t("Installed")
                             font.pixelSize: Theme.textLabel
                             font.weight: Font.Bold
-                            color: Theme.primary
+                            color: M3.Md.primary
                         }
                         Item { Layout.fillWidth: true; visible: !row.modelData.installed }
                         // AUR: look at the package's page (and its build script) first.
@@ -648,7 +706,7 @@ ColumnLayout {
                             implicitHeight: 42
                             enabledInput: Packages.busy.length === 0
                             opacity: enabledInput || row.working ? 1 : 0.5
-                            color: row.modelData.installed ? (row.hot ? Theme.errorContainer : Theme.surfaceContainerHighest) : Theme.primary
+                            color: row.modelData.installed ? (row.hot ? M3.Md.errorContainer : M3.Md.surfaceContainerHigh) : M3.Md.primary
                             restRadius: row.hot ? Theme.cornerM : Theme.cornerFull
                             Behavior on color { Tint {} }
                             onClicked: {
@@ -662,7 +720,7 @@ ColumnLayout {
                                 anchors.centerIn: parent
                                 text: row.working ? "…" : (!row.modelData.installed ? Lang.t("Install") : (row.hot ? Lang.t("Really remove?") : Lang.t("Remove")))
                                 font.weight: Font.Bold
-                                color: row.modelData.installed ? (row.hot ? Theme.inkOnErrorContainer : Theme.ink) : Theme.inkOnPrimary
+                                color: row.modelData.installed ? (row.hot ? M3.Md.errorContainerInk : M3.Md.surfaceInk) : M3.Md.primaryInk
                             }
                         }
                     }
@@ -671,34 +729,32 @@ ColumnLayout {
         }
     }
 
-    SegGroup {
+    M3.ListGroup {
         visible: Packages.hasPacman
+        Layout.fillWidth: true
         title: "AUR"
-        SegItem {
-            icon: "construction"
-            hue: 5
-            lobes: 4
-            title: Lang.t("Also search the AUR")
-            description: Lang.t("Packages that other Arch users made. Nobody checks them, and building one runs its script on your computer, so only install ones you trust. Each has a page to look at first.")
+        M3.ListItem {
+            width: parent?.width ?? 0
+            icon: "construction"; accent: 5; lobes: 4
+            headline: Lang.t("Also search the AUR")
+            supporting: Lang.t("Packages that other Arch users made. Nobody checks them, and building one runs its script on your computer, so only install ones you trust. Each has a page to look at first.")
                 + (Packages.aurHelper.length > 0 ? " " + Lang.t("Installed with %1.", Packages.aurHelper) : " " + Lang.t("Voidline builds them itself; updates for them come with an AUR helper such as paru."))
-            Toggle { checked: Config.aurSearch; onToggled: v => { Config.aurSearch = v; if (field.text.trim().length > 1) Packages.search(field.text) } }
+            toggle: true; checked: Config.aurSearch
+            onClicked: { Config.aurSearch = !Config.aurSearch; if (field.text.trim().length > 1) Packages.search(field.text) }
         }
-        SegItem {
+        M3.ListItem {
+            width: parent?.width ?? 0
             visible: Packages.aurHelper.length === 0
-            icon: "handyman"
-            hue: 2
-            lobes: 8
-            title: Lang.t("Set up an AUR helper")
-            description: Lang.t("Installs paru, the helper most Arch users use. AUR packages then also get updates with \"Update everything\", and ones that need other AUR packages work too.")
-            Pressable {
-                width: setupLabel.implicitWidth + 36
-                height: 44
-                enabledInput: Packages.busy.length === 0
-                opacity: enabledInput ? 1 : 0.5
-                color: Theme.primary
-                restRadius: Theme.cornerFull
-                onClicked: Packages.setupAurHelper()
-                Label { id: setupLabel; anchors.centerIn: parent; text: Lang.t("Set up"); font.weight: Font.Bold; color: Theme.inkOnPrimary }
+            icon: "handyman"; accent: 2; lobes: 8
+            headline: Lang.t("Set up an AUR helper")
+            supporting: Lang.t("Installs paru, the helper most Arch users use. AUR packages then also get updates with \"Update everything\", and ones that need other AUR packages work too.")
+            trailing: Component {
+                M3.Button {
+                    text: Lang.t("Set up")
+                    interactive: Packages.busy.length === 0
+                    opacity: interactive ? 1 : 0.5
+                    onClicked: Packages.setupAurHelper()
+                }
             }
         }
     }
@@ -708,28 +764,10 @@ ColumnLayout {
         visible: Packages.available
         wrapMode: Text.Wrap
         font.pixelSize: Theme.textLabel
-        color: Theme.inkMuted
+        color: M3.Md.surfaceVariantInk
         text: Packages.hasFlatpak ? Lang.t("Searches the system's packages and Flathub. System packages ask for your password.")
             : Lang.t("Searches the system's packages; installing asks for your password. Install the package flatpak to search Flathub as well.")
     }
 
     // A text button: tonal or filled.
-    component Btn: Pressable {
-        id: btn
-        property string text: ""
-        property bool filled: false
-        width: Math.max(92, btnLabel.implicitWidth + 36)
-        height: 40
-        opacity: enabledInput ? 1 : 0.5
-        color: filled ? Theme.primary : Theme.surfaceContainerHighest
-        tint: filled ? Theme.inkOnPrimary : Theme.ink
-        Label {
-            id: btnLabel
-            anchors.centerIn: parent
-            text: btn.text
-            font.pixelSize: Theme.textLabel + 1
-            font.weight: Font.DemiBold
-            color: btn.filled ? Theme.inkOnPrimary : Theme.ink
-        }
-    }
 }

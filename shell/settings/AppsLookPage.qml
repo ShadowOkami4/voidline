@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls as QQC
 import QtQuick.Layouts
 import qs.core
+import qs.m3 as M3
 import qs.services
 import qs.widgets
 
@@ -22,7 +23,7 @@ ColumnLayout {
         property bool current: false
         Layout.fillWidth: true
         implicitHeight: 46
-        color: current ? Theme.secondaryContainer : Theme.surfaceContainerHighest
+        color: current ? M3.Md.secondaryContainer : M3.Md.surfaceContainerHigh
         restRadius: current ? Theme.cornerFull : Theme.cornerM
         pressedRadius: Theme.cornerS
         Behavior on color { Tint {} }
@@ -31,7 +32,7 @@ ColumnLayout {
             anchors.verticalCenter: parent.verticalCenter
             text: pick.label
             font.weight: pick.current ? Font.Bold : Font.Normal
-            color: pick.current ? Theme.inkOnSecondaryContainer : Theme.ink
+            color: pick.current ? M3.Md.secondaryContainerInk : M3.Md.surfaceInk
         }
         MIcon {
             visible: pick.current
@@ -40,7 +41,7 @@ ColumnLayout {
             anchors.verticalCenter: parent.verticalCenter
             icon: "check"
             size: 20
-            color: Theme.inkOnSecondaryContainer
+            color: M3.Md.secondaryContainerInk
         }
     }
 
@@ -63,7 +64,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 implicitHeight: 76
                 radius: Theme.cornerXL
-                color: Theme.alpha(Theme.inkOnPrimaryContainer, 0.08)
+                color: Theme.alpha(M3.Md.primaryContainerInk, 0.08)
                 Row {
                     anchors.centerIn: parent
                     spacing: 18
@@ -92,14 +93,6 @@ ColumnLayout {
     SegGroup {
         title: Lang.t("Look")
         SegItem {
-            icon: "format_paint"
-            title: Lang.t("External apps")
-            description: Lang.t("Theme backup, GTK, Nautilus")
-            clickable: true
-            onClicked: Shell.openSettings("externalapps")
-            MIcon { icon: "chevron_right"; color: Theme.inkMuted }
-        }
-        SegItem {
             icon: "routine"
             hue: 5
             lobes: 5
@@ -118,7 +111,7 @@ ColumnLayout {
             description: Appearance.iconTheme || Lang.t("Default")
             clickable: true
             onClicked: page.open = expanded ? "" : "icons"
-            MIcon { icon: icons.expanded ? "expand_less" : "expand_more"; size: 24; color: Theme.inkMuted }
+            MIcon { icon: icons.expanded ? "expand_less" : "expand_more"; size: 24; color: M3.Md.surfaceVariantInk }
             extra: ColumnLayout {
                 visible: icons.expanded
                 Layout.fillWidth: true
@@ -145,7 +138,7 @@ ColumnLayout {
             description: (Appearance.cursorTheme || Lang.t("Default")) + Lang.t(", size ") + Appearance.cursorSize
             clickable: true
             onClicked: page.open = expanded ? "" : "cursor"
-            MIcon { icon: pointer.expanded ? "expand_less" : "expand_more"; size: 24; color: Theme.inkMuted }
+            MIcon { icon: pointer.expanded ? "expand_less" : "expand_more"; size: 24; color: M3.Md.surfaceVariantInk }
             extra: ColumnLayout {
                 visible: pointer.expanded
                 Layout.fillWidth: true
@@ -251,7 +244,7 @@ ColumnLayout {
             description: Autostart.entries.length === 0 ? Lang.t("Nothing starts on its own yet.") : ""
             clickable: true
             onClicked: page.adding = !page.adding
-            MIcon { icon: page.adding ? "expand_less" : "expand_more"; size: 24; color: Theme.inkMuted }
+            MIcon { icon: page.adding ? "expand_less" : "expand_more"; size: 24; color: M3.Md.surfaceVariantInk }
             extra: ListView {
                 id: appList
                 visible: page.adding
@@ -277,4 +270,6 @@ ColumnLayout {
             }
         }
     }
+
+    ExternalAppsPage { Layout.fillWidth: true }
 }

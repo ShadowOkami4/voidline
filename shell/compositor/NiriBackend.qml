@@ -23,10 +23,19 @@ Item {
         appId: w.app_id || "",
         title: w.title || "",
         focused: !!w.is_focused,
+        fullscreen: (typeof w.is_fullscreen === "boolean" ? w.is_fullscreen
+            : Tasks.preview(w, rawWindows, ToplevelManager.toplevels.values)?.fullscreen === true) && !w.is_windowed_fullscreen,
         handle: Tasks.preview(w, rawWindows, ToplevelManager.toplevels.values),
         minimized: !!root.stashWs && w.workspace_id === root.stashWs.id,
-        workspace: w.workspace_id
+        workspace: w.workspace_id,
+        floating: !!w.is_floating
     }))
+
+    // The workspace on screen `output` holds a window that is not floating.
+    function covered(output) {
+        const ws = rawWorkspaces.find(w => w.output === output && w.is_active)
+        return !!ws && windows.some(w => w.workspace === ws.id && !w.minimized && !w.floating)
+    }
 
     readonly property var workspaces: workspacesFor(focusedOutput)
     function workspacesFor(output) {
@@ -111,6 +120,7 @@ Item {
     // Niri lays windows out in scrolling columns; a snapped window floats on
     // top of them, like on Hyprland.
     function tile(id) { act(["move-window-to-tiling", "--id", String(id)]) }
+    function ensureFullscreen(id) { act(["fullscreen-window"]) }
     function toggleMaximize(id) {
         Quickshell.execDetached(["sh", "-c", `niri msg action move-window-to-tiling --id ${Number(id)}; niri msg action maximize-window-to-edges --id ${Number(id)}`])
     }
@@ -175,6 +185,9 @@ niri msg --json windows`]
     property var casts: ({})
     readonly property bool sharing: Object.keys(casts).some(k => casts[k])
 
+    function moveToScreen(id, output) {
+        if (/^[\w.-]+$/.test(String(output))) send({MoveWindowToMonitor: {id: Number(id), output: String(output)}})
+    }
     function moveToWorkspace(id, ws) {
         if (ws && rawWorkspaces.some(w => w.id === ws.id && w.name !== Compositor.stash))
             send({MoveWindowToWorkspace: {window_id: id, reference: {Id: ws.id}, focus: false}})

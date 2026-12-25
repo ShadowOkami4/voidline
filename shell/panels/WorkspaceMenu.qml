@@ -1,20 +1,21 @@
 import Quickshell
 import QtQuick
-import QtQuick.Layouts
 import qs.core
+import qs.m3 as M3
 import qs.compositor
 import qs.services
 import qs.widgets
 
-// Right click on a workspace dot: name the workspace, bring the active
-// window over, or jump to one of the windows that live there.
+// Right click on a workspace dot, as the prototype draws it (MenusMock):
+// the number and its name (typed in place), bring the active window over,
+// or jump to one of the windows that live there.
 PanelSurface {
     id: root
 
     open: Shell.panel === "workspace" && !!Shell.workspaceTarget
     anchor: Style.workspaceAnchor
-    panelWidth: 340
-    panelHeight: column.implicitHeight + 32
+    panelWidth: 380
+    panelHeight: column.implicitHeight + 28
     Behavior on panelHeight { Spring { duration: Motion.spatial; easing.bezierCurve: Motion.spatialCurve } }
 
     // The workspace as the compositor lists it now (the one that was clicked
@@ -29,119 +30,87 @@ PanelSurface {
 
     onOpenChanged: if (open && space) name.text = Config.workspaceName(space.index)
 
-    ColumnLayout {
+    Column {
         id: column
-        x: 16
-        y: 16
-        width: parent.width - 32
-        spacing: 10
+        x: 12
+        y: 12
+        width: parent.width - 24
+        spacing: 2
 
-        Label {
-            leftPadding: 6
-            text: root.space ? Lang.t("Workspace %1", root.space.index) : ""
-            font.pixelSize: Theme.textTitle
-            font.weight: Font.Black
+        // the number, and the name (saved as you type)
+        Item {
+            width: parent.width; height: 72
             opacity: root.shown(0)
-        }
-
-        // The name is saved as you type.
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: 46
-            radius: name.activeFocus ? Theme.cornerM : height / 2
-            color: Theme.surfaceContainerHighest
-            border.width: name.activeFocus ? 2 : 0
-            border.color: Theme.primary
-            opacity: root.shown(0.8)
-            Behavior on radius { Spring {} }
-            MIcon { id: pen; x: 14; anchors.verticalCenter: parent.verticalCenter; icon: "edit"; size: 18; color: Theme.inkMuted }
-            TextInput {
-                id: name
-                anchors.left: pen.right
-                anchors.leftMargin: 8
-                anchors.right: parent.right
-                anchors.rightMargin: 14
-                height: parent.height
-                verticalAlignment: TextInput.AlignVCenter
-                maximumLength: 24
-                color: Theme.ink
-                selectionColor: Theme.primaryContainer
-                font.family: Theme.font
-                font.features: ({ "liga": 0, "clig": 0 })
-                font.pixelSize: Theme.textBody
-                clip: true
-                onTextEdited: if (root.space) Config.setWorkspaceName(root.space.index, text)
-                Keys.onReturnPressed: Shell.close()
-                Keys.onEnterPressed: Shell.close()
-                Keys.onEscapePressed: Shell.close()
-                Label {
-                    visible: name.text.length === 0
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: Lang.t("Give it a name")
-                    color: Theme.inkMuted
+            Rectangle {
+                x: 8; anchors.verticalCenter: parent.verticalCenter
+                width: 44; height: 44; radius: 22
+                color: root.space && root.space.active ? M3.Md.primary : M3.Md.surfaceContainerHighest
+                M3.Txt { anchors.centerIn: parent; role: "titleMedium"; text: root.space ? String(root.space.index) : ""
+                    color: root.space && root.space.active ? M3.Md.primaryInk : M3.Md.surfaceInk }
+            }
+            Rectangle {
+                x: 64; anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - 72; height: 52; radius: 14
+                color: "transparent"
+                border.width: name.activeFocus ? 2 : 1
+                border.color: name.activeFocus ? M3.Md.primary : M3.Md.outline
+                TextInput {
+                    id: name
+                    x: 16
+                    width: parent.width - 16 - 44
+                    height: parent.height
+                    verticalAlignment: TextInput.AlignVCenter
+                    maximumLength: 24
+                    color: M3.Md.surfaceInk
+                    selectionColor: M3.Md.primaryContainer
+                    font.family: M3.Md.font
+                    font.features: ({ "liga": 0, "clig": 0 })
+                    font.pixelSize: 16
+                    clip: true
+                    onTextEdited: if (root.space) Config.setWorkspaceName(root.space.index, text)
+                    Keys.onReturnPressed: Shell.close()
+                    Keys.onEnterPressed: Shell.close()
+                    Keys.onEscapePressed: Shell.close()
+                    M3.Txt {
+                        visible: name.text.length === 0
+                        anchors.verticalCenter: parent.verticalCenter
+                        role: "bodyLarge"; color: M3.Md.surfaceVariantInk
+                        text: Lang.t("Give it a name")
+                    }
                 }
+                M3.Icon { anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
+                    name: "edit"; size: 20; color: name.activeFocus ? M3.Md.primary : M3.Md.surfaceVariantInk }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.IBeamCursor; onPressed: mouse => { name.forceActiveFocus(); mouse.accepted = false } }
             }
         }
 
-        Pressable {
-            Layout.fillWidth: true
-            implicitHeight: 46
-            enabledInput: root.canBring
-            opacity: (root.canBring ? 1 : 0.45) * root.shown(1.6)
-            color: Theme.primary
-            restRadius: Theme.cornerFull
+        MenuRow {
+            icon: "move_down"
+            text: Lang.t("Move the active window here")
+            on: root.canBring
+            enabled: root.canBring
+            opacity: (root.canBring ? 1 : 0.38) * root.shown(1)
             onClicked: { Compositor.moveToWorkspace(root.active.id, root.space); Shell.close() }
-            Row {
-                anchors.centerIn: parent
-                spacing: 8
-                MIcon { anchors.verticalCenter: parent.verticalCenter; icon: "move_item"; size: 20; color: Theme.inkOnPrimary }
-                Label { anchors.verticalCenter: parent.verticalCenter; text: Lang.t("Move the active window here"); font.weight: Font.Bold; color: Theme.inkOnPrimary }
-            }
         }
-
-        Label {
-            Layout.topMargin: 4
-            leftPadding: 6
+        MenuSep { opacity: root.shown(1.5) }
+        MenuHead {
             text: root.windows.length > 0 ? Lang.t("Windows here") : Lang.t("No windows here")
-            font.pixelSize: Theme.textLabel
-            font.weight: Font.Bold
-            color: Theme.inkMuted
-            opacity: root.shown(2.4)
+            color: root.windows.length > 0 ? M3.Md.primary : M3.Md.surfaceVariantInk
+            opacity: root.shown(2)
         }
-
         Repeater {
             model: root.windows.slice(0, 8)
-            Pressable {
+            MenuRow {
                 id: row
                 required property var modelData
                 required property int index
-                readonly property real arrived: root.shown(3 + index * 0.5)
-                Layout.fillWidth: true
-                implicitHeight: 46
-                color: Theme.surfaceContainerHigh
-                restRadius: Theme.cornerL
+                readonly property real arrived: root.shown(2.5 + index * 0.5)
+                image: Quickshell.iconPath(Apps.iconNameFor(modelData.appId), true)
+                text: modelData.title || modelData.appId
+                trail: modelData.focused ? Lang.t("active") : ""
                 opacity: arrived
                 transform: Translate { y: (1 - row.arrived) * 14 }
                 onClicked: { Shell.close(); Compositor.activate(modelData) }
-
-                AppIcon {
-                    id: face
-                    x: 12
-                    anchors.verticalCenter: parent.verticalCenter
-                    size: 26
-                    icon: Apps.iconNameFor(row.modelData.appId)
-                    name: row.modelData.appId
-                }
-                Label {
-                    anchors.left: face.right
-                    anchors.leftMargin: 10
-                    anchors.right: parent.right
-                    anchors.rightMargin: 12
-                    anchors.verticalCenter: parent.verticalCenter
-                    elide: Text.ElideRight
-                    text: row.modelData.title || row.modelData.appId
-                    font.weight: row.modelData.focused ? Font.Bold : Font.Medium
-                }
             }
         }
     }

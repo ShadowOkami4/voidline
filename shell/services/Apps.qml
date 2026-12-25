@@ -29,10 +29,15 @@ Singleton {
             property list<string> counts: []      // "firefox=12"
             property list<string> pinned: []
             property list<string> hiddenGames: []  // "steam:123", "app:id"
+            property list<string> favGames: []     // the same keys, marked on the game screen
         }
     }
     readonly property var pinned: store.pinned
     readonly property var hiddenGames: store.hiddenGames
+    readonly property var favGames: store.favGames
+    function toggleFavGame(key) {
+        store.favGames = favGames.includes(key) ? store.favGames.filter(k => k !== key) : store.favGames.concat([key])
+    }
     function toggleGame(key) {
         store.hiddenGames = hiddenGames.includes(key) ? store.hiddenGames.filter(k => k !== key) : store.hiddenGames.concat([key])
     }
@@ -105,6 +110,10 @@ Singleton {
         .concat(Appearance.cursorTheme.length > 0 && Appearance.cursorTheme !== "default"
             ? ["XCURSOR_THEME=" + Appearance.cursorTheme, "XCURSOR_SIZE=" + Appearance.cursorSize] : [])
 
+    // Every app Voidline starts gets this in front of its command: without
+    // the shell's own scaling and allocator settings, with the app environment.
+    readonly property var cleanEnv: ["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...appEnv]
+
     // The terminal to start: the one from Settings > Default apps when it is
     // installed, otherwise the first one found, so apps that need a terminal
     // never open nothing (an older config may still name kitty).
@@ -124,11 +133,11 @@ Singleton {
     function openTerminal() {
         const t = String(root.terminal || "").trim()
         if (t.length === 0) return
-        Quickshell.execDetached({ command: ["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...root.appEnv, t], workingDirectory: Quickshell.env("HOME") })
+        Quickshell.execDetached({ command: [...root.cleanEnv, t], workingDirectory: Quickshell.env("HOME") })
     }
 
     function openUrl(url) {
-        Quickshell.execDetached(["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...root.appEnv, "xdg-open", url])
+        Quickshell.execDetached([...root.cleanEnv, "xdg-open", url])
     }
 
     // Started apps must not inherit the shell's own UI scale, and entries
@@ -137,7 +146,7 @@ Singleton {
         let cmd = entry.command.slice()
         if (cmd.length === 0) { entry.execute(); return }
         if (entry.runInTerminal) cmd = [root.terminal, "-e"].concat(cmd)
-        const context = { command: ["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...root.appEnv].concat(cmd) }
+        const context = { command: [...root.cleanEnv].concat(cmd) }
         if (entry.workingDirectory) context.workingDirectory = entry.workingDirectory
         Quickshell.execDetached(context)
     }

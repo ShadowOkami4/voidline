@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import qs.core
+import qs.m3 as M3
 import qs.widgets
 
 // A SegItem with a value read-out and a full-width slider underneath.
@@ -18,8 +19,8 @@ SegItem {
     Label {
         text: root.value.toFixed(root.decimals) + root.suffix
         font.pixelSize: Theme.textTitle + 2
-        font.weight: Font.Black
-        color: Theme.primary
+        font.weight: Font.Bold
+        color: M3.Md.primary
     }
 
     extra: ExpSlider {

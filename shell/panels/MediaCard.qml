@@ -162,7 +162,10 @@ Rectangle {
                     icon: Media.playing ? "pause" : "play_arrow"
                     filled: true
                     size: 30
-                    color: root.onAccent
+                    // On glass (its own or a glass widget's) the theme's ink.
+                    color: parent.glassy || !!root.playSurface ? Theme.ink : root.onAccent
+                    scale: parent.pressed ? 0.88 : (parent.hovered ? 1.06 : 1)
+                    Behavior on scale { Spring {} }
                 }
             }
             IconBtn {

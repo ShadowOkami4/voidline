@@ -36,7 +36,7 @@ ShellRoot {
     Component.onCompleted: {
         for (const f of ["Entry", "settings/WmPage", "settings/SettingsWindow", "settings/ColoursPage",
             "settings/AppsLookPage", "settings/DateTimePage", "settings/InterfacePage", "settings/NetworkPage", "settings/BluetoothPage", "settings/SoundPage", "settings/TabletPage",
-            "settings/AboutPage", "compositor/HyprlandBackend", "compositor/NiriBackend", "bar/Bar", "bar/Tray", "panels/AuthDialog", "panels/WorkspaceMenu", "panels/Switcher"]) {
+            "settings/AboutPage", "settings/GamesPage", "settings/DisplayPage", "settings/GameLaunch", "services/GamingMode", "settings/DrivesPage", "services/Bt", "panels/ReloadNotice", "panels/LockScreen", "panels/QuickMenu", "bar/WindowButtons", "compositor/HyprlandBackend", "compositor/NiriBackend", "bar/Bar", "bar/Tray", "panels/AuthDialog", "panels/WorkspaceMenu", "panels/Switcher", "settings/PowerPage", "settings/PrintersPage", "settings/StylePage", "settings/DesktopChrome", "widgets/WallpaperView", "panels/Wallpaper", "services/Wallpapers", "services/EngineRenderer", "widgets/WallpaperVideo"]) {
             const c = Qt.createComponent(Qt.resolvedUrl(f+".qml"))
             if (c.status !== Component.Ready) result += f + " " + c.errorString()
         }

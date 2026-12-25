@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Thunar right-click entries from Voidline, in one "Voidline" submenu.
+     @ACTIONS@ is replaced with the folder of Voidline's file actions
+     (~/.local/share/voidline/file-actions) when it is installed. Edit
+     Edit > Configure custom actions in Thunar to change them. -->
+<actions>
+<action>
+	<icon>utilities-terminal</icon>
+	<name>Open terminal here</name>
+	<submenu>Voidline</submenu>
+	<unique-id>voidline-terminal</unique-id>
+	<command>'@ACTIONS@/Open terminal here' %f</command>
+	<description>In the terminal chosen in Voidline Settings</description>
+	<range></range>
+	<patterns>*</patterns>
+	<startup-notify/>
+	<directories/>
+</action>
+<action>
+	<icon>document-open</icon>
+	<name>Open with…</name>
+	<submenu>Voidline</submenu>
+	<unique-id>voidline-open-with</unique-id>
+	<command>'@ACTIONS@/Open with…' %f</command>
+	<description>Voidline's own "Open with" dialog</description>
+	<range>1</range>
+	<patterns>*</patterns>
+	<audio-files/>
+	<image-files/>
+	<other-files/>
+	<text-files/>
+	<video-files/>
+</action>
+<action>
+	<icon>preferences-desktop-wallpaper</icon>
+	<name>Set as wallpaper</name>
+	<submenu>Voidline</submenu>
+	<unique-id>voidline-wallpaper</unique-id>
+	<command>'@ACTIONS@/Set as Voidline wallpaper' %f</command>
+	<description>Make this picture the Voidline wallpaper</description>
+	<range>1</range>
+	<patterns>*</patterns>
+	<image-files/>
+</action>
+<action>
+	<icon>edit-copy</icon>
+	<name>Copy path</name>
+	<submenu>Voidline</submenu>
+	<unique-id>voidline-copy-path</unique-id>
+	<command>'@ACTIONS@/Copy path' %F</command>
+	<description>Copy the full path to the clipboard</description>
+	<range></range>
+	<patterns>*</patterns>
+	<directories/>
+	<audio-files/>
+	<image-files/>
+	<other-files/>
+	<text-files/>
+	<video-files/>
+</action>
+<action>
+	<icon>yazi</icon>
+	<name>Open in yazi</name>
+	<submenu>Voidline</submenu>
+	<unique-id>voidline-yazi</unique-id>
+	<command>'@ACTIONS@/Open in yazi' %f</command>
+	<description>The folder in yazi, in your terminal</description>
+	<range>1</range>
+	<patterns>*</patterns>
+	<directories/>
+	<audio-files/>
+	<image-files/>
+	<other-files/>
+	<text-files/>
+	<video-files/>
+</action>
+</actions>

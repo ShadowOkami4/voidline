@@ -54,6 +54,31 @@ Rectangle {
     radius: Math.min(height / 2, pressed ? pressedRadius : restRadius)
     Behavior on radius { Spring {} }
 
+    // Inside a glass widget (Theme.glassContext) a filled control is glass
+    // tinted with its own colour: GlassSlab under its content, its fill
+    // cleared (a gradient wins over the colour). `glassable: false` keeps it
+    // as it is.
+    property bool glassable: true
+    property Item glassContext: null
+    function findGlass() { glassContext = Theme.glassContext(this) }
+    Component.onCompleted: findGlass()
+    onParentChanged: findGlass()
+    readonly property bool glassy: glassable && !!glassContext && glassContext.widgetGlass.length > 0 && color.a > 0.02
+    gradient: glassy ? clearFill : null
+    Gradient { id: clearFill; GradientStop { position: 0; color: "transparent" } }
+    Loader {
+        anchors.fill: parent
+        active: root.glassy
+        sourceComponent: GlassSlab {
+            context: root.glassContext
+            tint: root.color
+            radius: root.radius
+            hot: root.hovered
+            down: root.pressed
+            strength: root.selected ? 1.5 : 1
+        }
+    }
+
     Rectangle {
         anchors.fill: parent
         radius: parent.radius

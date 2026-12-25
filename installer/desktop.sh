@@ -14,7 +14,7 @@ case $action in
 ./install.sh --refresh               update user files only
 ./install.sh --rollback              revert latest user file transaction
 ./install.sh --uninstall             revert managed user files, keep system packages
-Legacy options: --install-deps, --sddm, --plymouth (assets only)
+Legacy options: --install-deps, --sddm, --plymouth (linux-zen GRUB activation)
 HELP
         return ;;
     --rollback|--uninstall) rollback; return ;;
@@ -49,15 +49,17 @@ done
 # Detection uses the current pacman databases only. Never sync during preview.
 if [[ ! -r /etc/arch-release ]] || ! command -v pacman >/dev/null; then die "An Arch installation with pacman is required."; fi
 priv=none
+priv_status=unavailable
 if command -v sudo >/dev/null; then priv=sudo
 elif command -v doas >/dev/null; then priv=doas; fi
+if [[ $priv != none ]]; then priv_status="authorization checked at apply"; fi
 manager=$(basename "$(readlink /etc/systemd/system/display-manager.service || echo unknown)")
 for service in gdm lightdm sddm greetd ly; do
     if systemctl is-active --quiet "$service.service" 2>/dev/null; then manager=$service.service; break; fi
 done
 firmware=unknown; boot=unknown; windows=unknown; secure=unknown; crypto=unknown
 [[ -d /sys/firmware/efi ]] && firmware=UEFI
-[[ -r /boot/grub/grub.cfg ]] && boot="GRUB files present (active loader unverified)"
+[[ -s /boot/grub/grub.cfg ]] && boot="GRUB files present (active loader unverified)"
 [[ -d /boot/loader/entries ]] && boot="loader entries present (active loader unverified)"
 if [[ -d /boot/efi/EFI/Microsoft || -d /efi/EFI/Microsoft || -d /boot/EFI/Microsoft ]] || grep -qi 'Windows Boot Manager' /boot/grub/grub.cfg 2>/dev/null; then windows=detected; fi
 if lsblk -nr -o TYPE | grep -qw crypt; then crypto=detected; fi
@@ -71,8 +73,19 @@ scenario=fresh
 [[ -e $hypr_main || -e $niri_main ]] && scenario=merge
 [[ -e $shell_dir ]] && scenario=repair
 [[ -e $state/session ]] && scenario=update
-say "Arch • $scenario • $source_type • privilege tool $priv • display manager $manager"
+say "Arch • $scenario • $source_type • privilege tool $priv ($priv_status) • display manager $manager"
 say "$firmware • $boot • Windows $windows • encrypted storage $crypto • Secure Boot $secure"
+if [[ -r /proc/cmdline ]]; then
+    if grep -Eq '(^|[[:space:]])splash([[:space:]]|$)' /proc/cmdline; then
+        say "Current kernel has the splash option."
+    else
+        say "Current kernel has no splash option."
+    fi
+fi
+if systemctl cat plymouth-quit-wait.service >/dev/null 2>&1; then
+    say "Plymouth quit-wait unit is installed. Its configuration is retained."
+fi
+
 for bin in Hyprland niri qs mkinitcpio dracut; do printf '%s %s\n' "$bin" "$(command -v "$bin" || echo absent)"; done
 for unit in NetworkManager systemd-networkd iwd bluetooth cups; do
     printf '%s %s\n' "$unit" "$(systemctl is-active "$unit" 2>/dev/null || :)"
@@ -104,7 +117,7 @@ if [[ $choice == both && $dry == no ]]; then
     [[ $preferred == hyprland || $preferred == niri ]] || die "Invalid session"
 fi
 if [[ $preset == full ]] && ! ask "Recommended full desktop? Choose no to customise." y; then preset=custom; fi
-packages=(quickshell python ttf-material-symbols-variable polkit qt6-declarative qt6-svg xdg-user-dirs xdg-utils xdg-desktop-portal xdg-desktop-portal-gtk libnotify ghostty)
+packages=(quickshell python ttf-material-symbols-variable polkit fontconfig qt6-declarative qt6-svg xdg-user-dirs xdg-utils xdg-desktop-portal xdg-desktop-portal-gtk libnotify ghostty)
 services=()
 skipped=()
 for wm in "${sessions[@]}"; do
@@ -124,9 +137,10 @@ fi
 if feature "Bluetooth via BlueZ"; then packages+=(bluez bluez-utils); services+=(bluetooth); fi
 if feature "PipeWire sound, WirePlumber and profile controls"; then
     if pacman -Qq pulseaudio &>/dev/null; then skipped+=("PipeWire replacement (PulseAudio present)")
-    else packages+=(pipewire pipewire-audio pipewire-alsa pipewire-pulse wireplumber pavucontrol); fi
+    else packages+=(pipewire pipewire-audio pipewire-alsa pipewire-pulse pipewire-jack wireplumber pavucontrol cava); fi
 fi
-if feature "Inter, emoji and Papirus icons"; then packages+=(inter-font noto-fonts-emoji papirus-icon-theme); fi
+if feature "Inter, emoji and Papirus icons"; then packages+=(inter-font noto-fonts noto-fonts-emoji papirus-icon-theme); fi
+if feature "Drive discovery, mounting and desktop trash"; then packages+=(udisks2 gvfs); fi
 if feature "Files and web browser"; then packages+=(nautilus firefox); fi
 if feature "Clipboard, screenshots, colour sampling and recording"; then packages+=(wl-clipboard cliphist grim slurp wf-recorder swappy python-gobject python-cairo gtk4-layer-shell); fi
 if feature "Keyring and power controls"; then packages+=(gnome-keyring upower brightnessctl); fi
@@ -141,15 +155,32 @@ if [[ $preset != minimal ]]; then
         fi
     else skipped+=("SDDM conflicts with $manager"); fi
     if ask "Install Plymouth and stage splash assets (no boot changes)" n; then splash=yes; packages+=(plymouth); fi
-    if [[ -r /boot/grub/grub.cfg ]] && ask "Stage the GRUB artwork only (no boot changes)" n; then grub=yes; fi
+    if [[ -s /boot/grub/grub.cfg ]] && ask "Stage the GRUB artwork only (no boot changes)" n; then grub=yes; fi
+fi
+boot_activation=
+if [[ $dry == no && $(systemd-detect-virt --vm 2>/dev/null || :) =~ ^(kvm|qemu)$ && -s /boot/grub/grub.cfg ]]; then
+    if [[ $splash == yes ]] && ask "Activate Plymouth in this GRUB/mkinitcpio guest" n; then
+        boot_activation=plymouth
+    fi
+    if [[ $grub == yes ]] && ask "Activate the Voidline GRUB theme in this guest" n; then
+        if [[ $boot_activation == plymouth ]]; then boot_activation=both
+        else boot_activation=grub; fi
+    fi
 fi
 if [[ $gaming == yes ]] || ask "Gaming options (large downloads, no automatic driver or repository changes)" n; then
-    if ask "Steam and controller rules (requires multilib)" y; then
-        if pacman -Si steam &>/dev/null; then packages+=(steam steam-devices)
+    if ask "Steam (requires multilib)" y; then
+        if pacman -Si steam &>/dev/null; then packages+=(steam)
         else skipped+=("Steam unavailable. Review multilib manually."); fi
     fi
-    if ask "GameMode and MangoHud" y; then packages+=(gamemode mangohud); fi
-    if ask "Wine and Lutris" n; then packages+=(wine lutris); fi
+    if ask "Controller permissions for Steam and other games" y; then
+        if pacman -Qq steam-devices &>/dev/null || pacman -Si steam-devices &>/dev/null; then
+            packages+=(steam-devices)
+        else skipped+=("Controller rules package steam-devices unavailable"); fi
+    fi
+    if ask "GameMode" y; then packages+=(gamemode); fi
+    if ask "MangoHud" y; then packages+=(mangohud); fi
+    if ask "Wine" n; then packages+=(wine); fi
+    if ask "Lutris" n; then packages+=(lutris); fi
     if pacman -Si lib32-vulkan-icd-loader &>/dev/null && ask "32-bit Vulkan libraries for a recognised GPU" y; then
         case $gpu in
             0x1002) packages+=(vulkan-radeon lib32-vulkan-radeon) ;;
@@ -160,17 +191,36 @@ if [[ $gaming == yes ]] || ask "Gaming options (large downloads, no automatic dr
     fi
 fi
 existing=(); new=(); unavailable=()
+declare -A seen_packages=()
 for p in "${packages[@]}"; do
+    [[ ! -v seen_packages[$p] ]] || continue
+    seen_packages[$p]=1
     if pacman -Qq "$p" &>/dev/null; then existing+=("$p")
     elif pacman -Si "$p" &>/dev/null; then new+=("$p")
     else unavailable+=("$p"); fi
 done
 say "Plan: $choice, preferred $preferred. Terminal ghostty, authentication and notifications by Voidline."
+if [[ $login == yes ]]; then
+    say "Change: install SDDM theme and theme override with backups."
+    if [[ $(systemctl get-default 2>/dev/null || :) != graphical.target ]]; then
+        warn "The current default target may not start a graphical login. It will be kept."
+    fi
+fi
+for wm in "${sessions[@]}"; do
+    portal="$config/xdg-desktop-portal/$wm-portals.conf"
+    if [[ -r $portal ]]; then
+        say "$wm portal preferences: existing user override $portal"
+    elif [[ $wm == hyprland ]]; then
+        say "Hyprland capture backend: xdg-desktop-portal-hyprland"
+    else
+        say "Niri capture backend: xdg-desktop-portal-gnome"
+    fi
+done
 say "Existing: ${existing[*]}"
 say "New: ${new[*]}"
 say "Skipped: ${skipped[*]}  Unavailable: ${unavailable[*]}"
 say "Enable on next boot: ${services[*]} (no restarts)"
-say "SDDM theme $login, Plymouth assets $splash, GRUB artwork $grub. Boot activation skipped. No repository edits."
+say "SDDM theme $login, Plymouth assets $splash, GRUB artwork $grub. Boot activation: ${boot_activation:-skipped}. No repository edits."
 say "Journal $state/runs. Install $shell_dir, settings launcher, wallpapers, icons, chosen compositor hooks."
 say "Managed shell and icons are replaced with journal backups. Plymouth and GRUB activation require verified recovery, loader and signing details."
 say "Existing main configs are merged. Review binds before login. Reboot after system upgrades or login manager changes."
@@ -187,8 +237,15 @@ if (( ${#new[@]} )); then "$priv" pacman -Syu --needed -- "${new[@]}"; fi
 stage=user
 apply_user
 stage=validation
-command -v qs >/dev/null
-command -v ghostty >/dev/null
+command -v qs >/dev/null || die "Quickshell executable missing"
+command -v ghostty >/dev/null || die "Ghostty executable missing"
+for wm in "${sessions[@]}"; do
+    executable=$wm
+    [[ $wm != hyprland ]] || executable=Hyprland
+    command -v "$executable" >/dev/null || die "Missing executable: $executable"
+    entry=/usr/share/wayland-sessions/$wm.desktop
+    [[ -s $entry ]] && grep -q '^Exec=.' "$entry" || die "Invalid session file: $entry"
+done
 fc-match -f '%{family}\n' 'Material Symbols Rounded' | grep -i 'Material Symbols' || die "Check ttf-material-symbols-variable and refresh fontconfig."
 for p in "${packages[@]}"; do pacman -Qq "$p" >/dev/null || die "Missing $p"; done
 stage=login
@@ -213,6 +270,10 @@ if [[ $splash == yes || $grub == yes ]]; then
     if [[ $splash == yes ]]; then cp -R "$here/plymouth/voidline" "$art/plymouth"; fi
     if [[ $grub == yes ]]; then cp -R "$here/grub/voidline" "$art/grub"; fi
     say "Staged artwork in $art. No boot files changed. See docs/desktop.md."
+fi
+if [[ -n $boot_activation ]]; then
+    stage=boot
+    "$priv" bash "$here/installer/boot.sh" "$boot_activation"
 fi
 trap - ERR
 say "Desktop files validated. At login select $preferred, then check portals, audio, Bluetooth and shortcuts. No automatic reboot."

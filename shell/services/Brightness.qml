@@ -75,7 +75,36 @@ Singleton {
     function levelOf(bus) { const v = levels[bus]; return v === undefined ? 0 : v }
     property bool looking: false
 
-    function rescan() { if (!detect.running) { looking = true; detect.running = true } }
+    function rescan() {
+        if (detect.running || asking) return
+        looking = true
+        // Through voidlined when it is there: it talks to the monitors
+        // itself, without ddcutil.
+        asking = Backend.ask("displays", list => {
+            root.asking = false
+            if (list) root.takeDisplays(list)
+            else detect.running = true
+        })
+        if (!asking) detect.running = true
+    }
+    property bool asking: false
+    readonly property bool viaBackend: Backend.connected
+    // [{ bus, mfg, model, serial, max, now }]: matched to the screens by
+    // serial, else by model name.
+    function takeDisplays(list) {
+        looking = false
+        hasDdc = true
+        ddcProblem = ""
+        const out = [], read = {}
+        for (const d of list) {
+            const s = Quickshell.screens.find(x => d.serial && x.serialNumber === d.serial)
+                ?? Quickshell.screens.find(x => x.model && d.model && (x.model === d.model || x.model.endsWith(d.model) || d.model.endsWith(x.model)))
+            out.push({ bus: d.bus, connector: s ? s.name : "", name: d.model || (s ? s.name : String(d.bus)), max: d.max || 100 })
+            read[d.bus] = Math.max(0, Math.min(1, d.now / (d.max || 100)))
+        }
+        if (JSON.stringify(out) !== JSON.stringify(externals)) externals = out
+        if (Date.now() - lastExternal > 2000) levels = read
+    }
     // Screens come and go: look again a moment after the set changed.
     readonly property int screens: Compositor.outputs.length
     onScreensChanged: settle.restart()
@@ -133,6 +162,9 @@ true`]
         next[bus] = clamped
         levels = next
         lastExternal = Date.now()
+        // voidlined sends only the newest value per monitor itself.
+        const e = externals.find(x => x.bus === Number(bus))
+        if (viaBackend && e) { Backend.ddc(e.bus, clamped * e.max); return }
         waiting[bus] = clamped
         if (!push.running) pump.restart()
     }

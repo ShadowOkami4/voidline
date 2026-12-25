@@ -1,6 +1,7 @@
 import Quickshell.Widgets
 import QtQuick
 import qs.core
+import qs.m3 as M3
 import qs.compositor
 import qs.services
 import qs.widgets
@@ -8,6 +9,8 @@ import qs.widgets
 // Running windows as icons (Windows taskbar and macOS dock).
 // Click: focus, or minimise if already focused, or restore if minimised.
 // Middle click: close. Minimised windows are dimmed with a hollow indicator.
+// The focused window sits in a tonal cell; running ones carry a pill under
+// the icon, wide and in the primary colour for the focused one.
 Row {
     id: root
 
@@ -17,6 +20,35 @@ Row {
     property string indicator: "bar"
     spacing: 4
 
+    // Apps pinned in the launcher that have no window open come first, as
+    // cells that start them.
+    property bool pins: true
+    readonly property var idle: pins ? Apps.pinned.map(id => Apps.all.find(e => e.id === id))
+        .filter(e => !!e && !Compositor.taskWindows.some(w => Apps.forAppId(w.appId)?.id === e.id)) : []
+    Repeater {
+        model: root.idle
+        Pressable {
+            id: pin
+            required property var modelData
+            width: root.cell
+            height: root.cell
+            restRadius: Math.round(root.cell * 0.32)
+            pressedRadius: Theme.cornerS
+            tint: M3.Md.barPal.ink
+            label: modelData.name
+            onClicked: Apps.launch(modelData)
+            AppIcon {
+                anchors.centerIn: parent
+                anchors.verticalCenterOffset: root.indicator === "dot" ? 0 : -1
+                size: root.iconSize
+                icon: pin.modelData.icon || ""
+                name: pin.modelData.name
+                scale: pin.pressed ? 0.86 : 1
+                Behavior on scale { Spring {} }
+            }
+        }
+    }
+
     Repeater {
         model: Compositor.taskWindows
 
@@ -25,9 +57,10 @@ Row {
             required property var modelData
             width: root.cell
             height: root.cell
-            restRadius: Theme.cornerM
+            restRadius: Math.round(root.cell * 0.32)
             pressedRadius: Theme.cornerS
-            color: modelData.focused ? Theme.alpha(Theme.ink, 0.10) : "transparent"
+            tint: M3.Md.barPal.ink
+            color: modelData.focused ? M3.Md.alpha(M3.Md.barPal.ink, 0.10) : "transparent"
             acceptedButtons: Qt.LeftButton | Qt.MiddleButton
             label: (modelData.title || modelData.appId || "") + (modelData.minimized ? ", " + Lang.t("minimised") : "")
             selected: modelData.focused
@@ -42,7 +75,7 @@ Row {
 
             AppIcon {
                 anchors.centerIn: parent
-                anchors.verticalCenterOffset: -2
+                anchors.verticalCenterOffset: root.indicator === "dot" ? 0 : -1
                 size: root.iconSize
                 icon: Apps.iconNameFor(task.modelData.appId)
                 name: task.modelData.appId
@@ -54,15 +87,14 @@ Row {
 
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 3
-                height: root.indicator === "dot" ? 4 : 3
-                width: root.indicator === "dot" ? 4 : (task.modelData.focused ? 18 : 6)
+                y: root.indicator === "dot" ? parent.height + 1 : parent.height - 3
+                height: 4
+                width: root.indicator === "dot" ? (task.modelData.focused ? 14 : 5) : (task.modelData.focused ? 18 : 6)
                 radius: 2
-                color: task.modelData.focused ? Theme.primary
-                    : (task.modelData.minimized ? "transparent" : Theme.inkMuted)
+                color: task.modelData.focused ? M3.Md.primary
+                    : (task.modelData.minimized ? "transparent" : (root.indicator === "dot" ? M3.Md.barPal.ink : M3.Md.barPal.inkVar))
                 border.width: task.modelData.minimized ? 1 : 0
-                border.color: Theme.inkMuted
+                border.color: M3.Md.barPal.inkVar
                 Behavior on width { Spring {} }
                 Behavior on color { Tint {} }
             }

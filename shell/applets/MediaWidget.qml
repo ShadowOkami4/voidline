@@ -1,487 +1,172 @@
-import Quickshell.Widgets
 import QtQuick
-import QtQuick.Layouts
+import QtQuick.Window
 import qs.core
-import qs.panels
+import qs.m3 as M3
 import qs.services
 import qs.widgets
 
-// What is playing, with its buttons. Four styles (option "style"), for the
-// bar's popup and the desktop card alike:
-//   card      the card from quick settings
-//   wide      long: a big cover, the title, a bar to seek in, the buttons
-//   vinyl     a record that turns while it plays, the cover on its label
-//   terminal  monospace, a prompt, a progress bar made of blocks
+// Media (MPRIS): cover art that rounds while it plays, title and artist,
+// the play button as a shape that changes. Mix and match: every layout
+// takes every line and the lyrics.
+//  style   wide   – cover at the start, text and controls beside it.
+//          square – cover on top, text and controls under it.
+//          pill   – round cover, the title over the line, play.
+//          cover  – the art fills the widget, the controls on a scrim.
+//  line    wave (progress) | bars (live audio, cava) | off
+//  lyrics  the line being sung (LRCLIB); on the cover also the next one.
 Item {
-    id: root
-    // Its accent colour (option "accent"): the theme's or one of its own.
-    readonly property var pal: Widgets.palette(options.accent)
-    // On frosted glass, without a card or over the cover the styles drop
-    // their own background, so what is behind shows through.
-    readonly property bool clear: options.look === "glass" || options.look === "liquid" || options.look === "bare" || (options.artBack === true && Media.available && Media.art.length > 0)
-    readonly property color face: clear ? "transparent" : Theme.secondaryContainer
+    id: w
     property var options: ({})
-
     property bool live: true
-    readonly property string style: ["card", "wide", "vinyl", "terminal"].includes(options.style) ? options.style : "card"
+    property Item backdrop: null
+    readonly property string variant: ["wide", "square", "pill", "cover"].includes(options.style) ? options.style : "wide"
+    function on(k) { return options[k] !== false }
+    readonly property string line: ["wave", "bars", "off"].includes(options.line) ? options.line : "wave"
+    readonly property bool lyricsOn: options.lyrics === true
+    readonly property var pal: Widgets.palette(options.accent)
+    readonly property bool playing: Media.playing
+    readonly property string title: Media.available ? Media.title : Lang.t("Nothing playing")
+    readonly property string artist: Media.available ? Media.artist : Lang.t("Start music in any player")
+    readonly property bool hasArt: Media.available && Media.art.length > 0
+    implicitWidth: ({ square: 260, pill: 380, cover: 300 })[variant] || 440
+    implicitHeight: ({ square: 300, pill: 84, cover: 300 })[variant] || 150
+    readonly property real cardRadius: variant === "pill" ? height / 2 : M3.Md.cornerXXL
+
     readonly property var player: Media.player
     readonly property bool timed: !!player && player.positionSupported && player.lengthSupported && player.length > 0
     readonly property real progress: timed ? Math.max(0, Math.min(1, player.position / player.length)) : 0
-    readonly property bool canSeek: timed && player.canSeek
-    function clock(seconds) {
-        const s = Math.max(0, Math.floor(seconds))
-        return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0")
-    }
-    function seek(fraction) {
-        if (canSeek) player.position = Math.max(0, Math.min(1, fraction)) * player.length
-    }
-    // Players do not announce every second; ask while this is on screen.
+    // Players do not announce every second; ask while this is seen.
     Timer {
-        interval: 1000
-        repeat: true
-        running: root.live && root.visible && Media.playing && root.timed && root.style !== "card"
-        onTriggered: root.player.positionChanged()
+        interval: 1000; repeat: true
+        running: w.live && w.playing && w.timed && w.line === "wave"
+        onTriggered: w.player.positionChanged()
     }
+    readonly property bool moving: playing && live
 
-    implicitWidth: style === "wide" ? 560 : (style === "terminal" ? 440 : 380)
-    implicitHeight: view.active ? (view.item ? view.item.implicitHeight : 0) : idle.implicitHeight
+    // Counts itself in with Lyrics while it shows them.
+    property bool lyricsCounted: false
+    readonly property bool lyricsWanted: lyricsOn && live && visible && Media.available
+    onLyricsWantedChanged: countLyrics()
+    Component.onCompleted: countLyrics()
+    Component.onDestruction: if (lyricsCounted) Lyrics.users -= 1
+    function countLyrics() { if (lyricsWanted !== lyricsCounted) { Lyrics.users += lyricsWanted ? 1 : -1; lyricsCounted = lyricsWanted } }
+    // The line to show now (between verses the last one stays until the
+    // next). Empty when the track has no synced lyrics: the widget then
+    // looks as it does without them.
+    readonly property string sung: !lyricsOn ? ""
+        : Lyrics.status === "ready" ? (Lyrics.current || "♪")
+        : Lyrics.status === "instrumental" ? Lang.t("Instrumental") : ""
 
-    Loader {
-        id: view
-        active: Media.available
-        width: parent.width
-        sourceComponent: ({ card: card, wide: wide, vinyl: vinyl, terminal: terminal })[root.style]
-    }
-    Row {
-        id: idle
-        visible: !view.active
-        spacing: 12
-        MIcon { anchors.verticalCenter: parent.verticalCenter; icon: "music_off"; size: 24; color: Theme.inkMuted }
-        Label { anchors.verticalCenter: parent.verticalCenter; text: Lang.t("Nothing is playing"); color: Theme.inkMuted }
-    }
-
-    // ---- shared parts ---------------------------------------------------------------------------
-    // The cover, or a note while there is none.
-    component Cover: ClippingRectangle {
+    Rectangle {
         id: cover
-        property int glyph: 30
-        color: Theme.alpha(Theme.inkOnSecondaryContainer, 0.12)
-        MIcon {
-            anchors.centerIn: parent
-            visible: pic.status !== Image.Ready
-            icon: "music_note"
-            filled: true
-            size: cover.glyph
-            color: Theme.inkOnSecondaryContainer
-        }
-        Image {
-            id: pic
-            anchors.fill: parent
-            source: Media.art
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-            sourceSize: Qt.size(320, 320)
-        }
+        visible: w.variant === "wide" || w.variant === "square"
+        x: 16; y: 16
+        width: w.variant === "square" ? w.width - 32 : w.height - 32; height: w.variant === "square" ? 140 : width
+        radius: w.playing ? M3.Md.cornerXL : M3.Md.cornerM
+        color: M3.Md.tertiaryContainer
+        Behavior on radius { NumberAnimation { duration: M3.Md.long2; easing.type: Easing.BezierSpline; easing.bezierCurve: M3.Md.emphasized } }
+        layer.enabled: visible
+        layer.textureSize: Theme.layerSize(this, Screen.devicePixelRatio)
+        layer.effect: M3.RoundMask { radius: cover.radius }
+        M3.Icon { anchors.centerIn: parent; size: 40; name: "music_note"; filled: true; color: M3.Md.tertiaryContainerInk; visible: !w.hasArt }
+        Image { anchors.fill: parent; source: w.hasArt ? Media.art : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 300 * Theme.renderScale(this) }
     }
-    // A bar that shows how far the track is; a click or drag seeks.
-    component SeekBar: Item {
-        id: bar
-        property color fill: root.pal.accent
-        property color track: Theme.alpha(Theme.inkOnSecondaryContainer, 0.18)
-        implicitHeight: 16
-        Rectangle {
-            anchors.verticalCenter: parent.verticalCenter
-            width: parent.width
-            height: seekArea.containsMouse ? 8 : 6
-            radius: height / 2
-            color: bar.track
-            Behavior on height { NumberAnimation { duration: 120 } }
-            Rectangle {
-                width: Math.max(parent.height, parent.width * root.progress)
-                height: parent.height
-                radius: parent.radius
-                color: bar.fill
+    Item {
+        visible: w.variant === "wide" || w.variant === "square"
+        x: w.variant === "square" ? 16 : cover.x + cover.width + 18
+        y: w.variant === "square" ? cover.y + cover.height + 14 : 16
+        width: w.width - x - 16
+        height: w.height - y - 16
+        Column {
+            width: parent.width - 72
+            M3.Txt { width: parent.width; role: "titleLarge"; emphasized: true; text: w.title; elide: Text.ElideRight }
+            // The sung line takes the artist's place.
+            FreshText {
+                width: parent.width
+                role: "bodyMedium"
+                emphasized: w.sung.length > 0
+                color: w.sung.length > 0 ? w.pal.accent : M3.Md.surfaceVariantInk
+                text: w.sung || w.artist
+                elide: Text.ElideRight
             }
         }
-        MouseArea {
-            id: seekArea
-            anchors.fill: parent
-            enabled: root.canSeek
-            hoverEnabled: true
-            cursorShape: root.canSeek ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onPressed: mouse => root.seek(mouse.x / width)
-            onPositionChanged: mouse => { if (pressed) root.seek(mouse.x / width) }
-        }
-    }
-    // Back, play or pause (round while paused, squarer while playing), next.
-    component Transport: RowLayout {
-        property int big: 54
-        spacing: 10
-        IconBtn {
-            icon: "skip_previous"
-            size: Math.round(parent.big * 0.85)
-            iconSize: 26
-            enabledInput: !!root.player && root.player.canGoPrevious
-            opacity: enabledInput ? 1 : 0.4
-            label: Lang.t("Previous")
-            onClicked: Media.previous()
-        }
-        Pressable {
-            implicitWidth: Math.round(parent.big * 1.4)
-            implicitHeight: parent.big
-            enabledInput: !!root.player && root.player.canTogglePlaying
-            color: root.pal.accent
-            tint: root.pal.onAccent
-            restRadius: Media.playing ? Theme.cornerL : Theme.cornerFull
-            pressedRadius: Theme.cornerM
-            label: Media.playing ? Lang.t("Pause") : Lang.t("Play")
+        M3.Interactive {
+            anchors.right: parent.right; y: 0
+            width: 60; height: 60
+            restRadius: w.playing ? M3.Md.cornerL : width / 2
+            color: w.pal.accent; ink: w.pal.onAccent
+            tip: w.playing ? Lang.t("Pause") : Lang.t("Play")
             onClicked: Media.toggle()
-            Loader {
-                anchors.fill: parent
-                active: root.options.liquidGlass === true
-                property real buttonRadius: parent.radius
-                sourceComponent: playLens
-            }
-            MIcon {
-                anchors.centerIn: parent
-                icon: Media.playing ? "pause" : "play_arrow"
-                filled: true
-                size: 30
-                color: root.pal.onAccent
-            }
+            Behavior on restRadius { NumberAnimation { duration: M3.Md.medium4 } }
+            M3.Icon { anchors.centerIn: parent; size: parent.width / 2; filled: true; name: w.playing ? "pause" : "play_arrow"; color: w.pal.onAccent }
         }
-        IconBtn {
-            icon: "skip_next"
-            size: Math.round(parent.big * 0.85)
-            iconSize: 26
-            enabledInput: !!root.player && root.player.canGoNext
-            opacity: enabledInput ? 1 : 0.4
-            label: Lang.t("Next")
-            onClicked: Media.next()
+        Row {
+            anchors.bottom: parent.bottom
+            width: parent.width
+            spacing: 4
+            M3.Interactive { width: 32; height: 32; color: "transparent"; anchors.verticalCenter: parent.verticalCenter; tip: Lang.t("Previous"); onClicked: Media.previous()
+                M3.Icon { anchors.centerIn: parent; name: "skip_previous"; filled: true; color: M3.Md.surfaceVariantInk } }
+            MediaLine { host: w; width: parent.width - 72; height: implicitHeight; anchors.verticalCenter: parent.verticalCenter; visible: w.line !== "off" }
+            Item { visible: w.line === "off"; width: parent.width - 72; height: 1 }
+            M3.Interactive { width: 32; height: 32; color: "transparent"; anchors.verticalCenter: parent.verticalCenter; tip: Lang.t("Next"); onClicked: Media.next()
+                M3.Icon { anchors.centerIn: parent; name: "skip_next"; filled: true; color: M3.Md.surfaceVariantInk } }
         }
     }
-
-    // ---- card ---------------------------------------------------------------------------------
-    Component {
-        id: card
-        MediaCard {
-            face: root.face
-            accent: root.pal.accent
-            onAccent: root.pal.onAccent
-            playSurface: root.options.liquidGlass ? playLens : null
+    // pill
+    Item {
+        visible: w.variant === "pill"
+        anchors.fill: parent
+        Rectangle { x: 10; anchors.verticalCenter: parent.verticalCenter; width: 64; height: 64; radius: 32; color: M3.Md.tertiaryContainer
+            layer.enabled: w.variant === "pill"; layer.textureSize: Theme.layerSize(this, Screen.devicePixelRatio); layer.effect: M3.RoundMask { radius: 32 }
+            Image { anchors.fill: parent; source: w.hasArt ? Media.art : ""; fillMode: Image.PreserveAspectCrop; sourceSize.width: 128 * Theme.renderScale(this); asynchronous: true }
+            M3.Icon { visible: !w.hasArt; anchors.centerIn: parent; name: "music_note"; filled: true; color: M3.Md.tertiaryContainerInk } }
+        Column { x: 88; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 88 - 76; spacing: 4
+            M3.Txt { width: parent.width; role: "titleMedium"; emphasized: true; text: w.title; elide: Text.ElideRight }
+            // Second line: the sung line, else the line, else the artist.
+            FreshText { visible: w.sung.length > 0; width: parent.width; role: "bodySmall"; emphasized: true; color: w.pal.accent; text: w.sung; elide: Text.ElideRight }
+            MediaLine { host: w; visible: w.sung.length === 0 && w.line !== "off"; width: parent.width; height: w.line === "bars" ? 16 : 10; amp: 2 }
+            M3.Txt { visible: w.sung.length === 0 && w.line === "off"; width: parent.width; role: "bodySmall"; color: M3.Md.surfaceVariantInk; text: w.artist; elide: Text.ElideRight } }
+        M3.Interactive {
+            anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+            width: 56; height: 56; color: "transparent"; showLayer: false
+            tip: w.playing ? Lang.t("Pause") : Lang.t("Play")
+            onClicked: Media.toggle()
+            Blob { anchors.centerIn: parent; size: 56; lobes: w.playing ? 9 : 0; fill: w.pal.accent
+                M3.Icon { anchors.centerIn: parent; size: 28; filled: true; name: w.playing ? "pause" : "play_arrow"; color: w.pal.onAccent } }
         }
     }
-
-    // The existing button keeps its hit area, icon and play/pause shape.
-    Component {
-        id: playLens
-        WidgetCard {
-            id: lens
-            radius: Math.min(height / 2, parent?.buttonRadius ?? 0)
-            opts: ({ look: "liquid", outline: true, tone: root.options.accent })
-            refraction: 5
-            backdrop: texture
-            area: Qt.rect(12, 12, width, height)
-            Rectangle {
-                id: texture
-                visible: false
-                width: lens.width + 24
-                height: lens.height + 24
-                gradient: Gradient {
-                    GradientStop { position: 0; color: Theme.tertiary }
-                    GradientStop { position: 1; color: root.pal.accent }
-                }
-                Image {
-                    anchors.fill: parent
-                    source: Media.art
-                    sourceSize: Qt.size(120, 120)
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                }
-            }
-            Rectangle {
-                anchors.fill: parent
-                radius: lens.radius
-                color: Theme.alpha(root.pal.accent, ({clear: 0.42, balanced: 0.64, bold: 0.82})[root.options.glassTint] ?? 0.64)
-                border.color: Theme.alpha("#ffffff", 0.4)
-            }
-        }
-    }
-
-    // ---- wide ---------------------------------------------------------------------------------
-    Component {
-        id: wide
-        Rectangle {
-            implicitHeight: 168
-            radius: Theme.cornerXL
-            color: root.face
-            RowLayout {
-                anchors.fill: parent
-                anchors.margins: 14
-                spacing: 18
-                Cover {
-                    Layout.preferredWidth: 140
-                    Layout.preferredHeight: 140
-                    radius: Theme.cornerL
-                    glyph: 48
-                }
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    spacing: 2
-                    Label {
-                        Layout.fillWidth: true
-                        text: Media.title
-                        elide: Text.ElideRight
-                        font.pixelSize: Theme.textTitle + 4
-                        font.weight: Font.Bold
-                        color: Theme.inkOnSecondaryContainer
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        text: Media.artist || Media.source
-                        elide: Text.ElideRight
-                        font.pixelSize: Theme.textBody
-                        color: Theme.inkOnSecondaryContainer
-                        opacity: 0.8
-                    }
-                    Item { Layout.fillHeight: true }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        visible: root.timed
-                        spacing: 10
-                        Label { text: root.timed ? root.clock(root.player.position) : ""; font.pixelSize: Theme.textLabelS; font.features: ({ tnum: 1 }); color: Theme.inkOnSecondaryContainer; opacity: 0.7 }
-                        SeekBar { Layout.fillWidth: true }
-                        Label { text: root.timed ? root.clock(root.player.length) : ""; font.pixelSize: Theme.textLabelS; font.features: ({ tnum: 1 }); color: Theme.inkOnSecondaryContainer; opacity: 0.7 }
-                    }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Transport { big: 46 }
-                        Item { Layout.fillWidth: true }
-                        Label {
-                            text: Media.source
-                            elide: Text.ElideRight
-                            Layout.maximumWidth: 120
-                            font.pixelSize: Theme.textLabelS
-                            color: Theme.inkOnSecondaryContainer
-                            opacity: 0.6
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // ---- vinyl --------------------------------------------------------------------------------
-    Component {
-        id: vinyl
-        Rectangle {
-            implicitHeight: col.implicitHeight + 36
-            radius: Theme.cornerXL
-            color: root.face
-            ColumnLayout {
-                id: col
-                x: 18
-                y: 18
-                width: parent.width - 36
-                spacing: 12
-                // The record: dark grooves, a shine, the cover as its label.
-                Item {
-                    Layout.alignment: Qt.AlignHCenter
-                    implicitWidth: 210
-                    implicitHeight: 210
-                    Item {
-                        id: disc
-                        anchors.fill: parent
-                        RotationAnimation on rotation {
-                            from: 0; to: 360
-                            duration: 5000
-                            loops: Animation.Infinite
-                            running: true
-                            paused: !Media.playing
-                        }
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: width / 2
-                            color: "#121016"
-                            border.width: 1
-                            border.color: Theme.alpha("#FFFFFF", 0.06)
-                        }
-                        Repeater {
-                            model: 7
-                            Rectangle {
-                                required property int index
-                                anchors.centerIn: parent
-                                width: 196 - index * 14
-                                height: width
-                                radius: width / 2
-                                color: "transparent"
-                                border.width: 1
-                                border.color: Theme.alpha("#FFFFFF", 0.04 + (index % 2) * 0.03)
-                            }
-                        }
-                        Cover {
-                            anchors.centerIn: parent
-                            width: 92
-                            height: 92
-                            radius: 46
-                            glyph: 32
-                        }
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: 10
-                            height: 10
-                            radius: 5
-                            color: "#121016"
-                        }
-                    }
-                    // A light that does not turn with the record.
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: width / 2
-                        gradient: Gradient {
-                            orientation: Gradient.Horizontal
-                            GradientStop { position: 0.0; color: "transparent" }
-                            GradientStop { position: 0.35; color: Theme.alpha("#FFFFFF", 0.07) }
-                            GradientStop { position: 0.5; color: "transparent" }
-                        }
-                    }
-                }
-                Label {
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
-                    text: Media.title
-                    elide: Text.ElideRight
-                    font.pixelSize: Theme.textTitle + 2
-                    font.weight: Font.Bold
-                    color: Theme.inkOnSecondaryContainer
-                }
-                Label {
-                    Layout.fillWidth: true
-                    Layout.topMargin: -10
-                    horizontalAlignment: Text.AlignHCenter
-                    text: Media.artist || Media.source
-                    elide: Text.ElideRight
-                    font.pixelSize: Theme.textLabel + 1
-                    color: Theme.inkOnSecondaryContainer
-                    opacity: 0.8
-                }
-                SeekBar { Layout.fillWidth: true; visible: root.timed }
-                Transport { Layout.alignment: Qt.AlignHCenter; big: 50 }
-            }
-        }
-    }
-
-    // ---- terminal -----------------------------------------------------------------------------
-    Component {
-        id: terminal
-        Rectangle {
-            id: term
-            readonly property color text: root.clear ? Theme.ink : "#D9D4E6"
-            readonly property color dim: root.clear ? Theme.inkMuted : "#7D7690"
-            readonly property color accent: root.pal.accent
-            readonly property int cells: 30
-            implicitHeight: lines.implicitHeight + 32
-            radius: Theme.cornerM
-            color: root.clear ? "transparent" : "#0C0B10"
-            border.width: 1
-            border.color: Theme.alpha(root.pal.accent, 0.35)
-
-            component Mono: Text {
-                font.family: "monospace"
-                font.pixelSize: 13
-                color: term.text
-                textFormat: Text.PlainText
-            }
-            // A command, as a button: [ next ]
-            component Key: Pressable {
-                id: key
-                property string word: ""
-                implicitWidth: keyText.implicitWidth + 12
-                implicitHeight: 26
-                restRadius: 4
-                pressedRadius: 2
-                tint: term.accent
-                label: word
-                Mono { id: keyText; anchors.centerIn: parent; text: "[ " + key.word + " ]"; color: key.hovered ? term.accent : term.text }
-            }
-
-            ColumnLayout {
-                id: lines
-                x: 16
-                y: 16
-                width: parent.width - 32
-                spacing: 4
-                Row {
-                    Mono { text: "~ "; color: term.accent; font.bold: true }
-                    Mono { text: "now-playing --follow"; color: term.text }
-                    Mono {
-                        text: " █"
-                        color: term.accent
-                        SequentialAnimation on opacity {
-                            loops: Animation.Infinite
-                            NumberAnimation { to: 0; duration: 1; }
-                            PauseAnimation { duration: 530 }
-                            NumberAnimation { to: 1; duration: 1 }
-                            PauseAnimation { duration: 530 }
-                        }
-                    }
-                }
-                Item { implicitHeight: 4 }
-                Mono {
-                    Layout.fillWidth: true
-                    elide: Text.ElideRight
-                    text: (Media.playing ? "▶ " : "❚❚ ") + Media.title
-                    font.bold: true
-                }
-                Mono {
-                    Layout.fillWidth: true
-                    elide: Text.ElideRight
-                    text: "  " + (Media.artist || Media.source)
-                    color: term.dim
-                }
-                // [█████████░░░░░░░░] 2:25 / 3:56: done bright, the rest dim;
-                // a click on the blocks seeks.
-                Row {
-                    id: meter
-                    visible: root.timed
-                    readonly property int done: Math.round(root.progress * term.cells)
-                    Mono { text: "["; color: term.dim }
-                    Item {
-                        implicitWidth: blocks.implicitWidth
-                        implicitHeight: blocks.implicitHeight
-                        Row {
-                            id: blocks
-                            Mono { text: "█".repeat(meter.done); color: term.accent }
-                            Mono { text: "░".repeat(term.cells - meter.done); color: term.dim }
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            enabled: root.canSeek
-                            cursorShape: root.canSeek ? Qt.PointingHandCursor : Qt.ArrowCursor
-                            onPressed: mouse => root.seek(mouse.x / width)
-                        }
-                    }
-                    Mono {
-                        text: "] " + (root.timed ? root.clock(root.player.position) + " / " + root.clock(root.player.length) : "")
-                        color: term.dim
-                    }
-                }
-                Item { implicitHeight: 4 }
-                Row {
-                    spacing: 6
-                    Key { word: "prev"; onClicked: Media.previous() }
-                    Key { word: Media.playing ? "pause" : "play"; onClicked: Media.toggle() }
-                    Key { word: "next"; onClicked: Media.next() }
-                }
-                Mono {
-                    Layout.fillWidth: true
-                    elide: Text.ElideRight
-                    text: "# " + Media.source.toLowerCase() + (Media.playing ? " · playing" : " · paused")
-                    color: term.dim
-                    font.pixelSize: 11
-                }
-            }
+    // cover
+    Item {
+        visible: w.variant === "cover"
+        anchors.fill: parent
+        layer.enabled: visible
+        layer.textureSize: Theme.layerSize(this, Screen.devicePixelRatio)
+        layer.effect: M3.RoundMask { radius: w.cardRadius }
+        Rectangle { anchors.fill: parent; color: M3.Md.tertiaryContainer
+            M3.Icon { anchors.centerIn: parent; anchors.verticalCenterOffset: -40; size: 90; name: "album"; filled: true; color: M3.Md.tertiaryContainerInk; visible: !w.hasArt } }
+        Image { anchors.fill: parent; source: w.hasArt ? Media.art : ""; fillMode: Image.PreserveAspectCrop; sourceSize.width: 600 * Theme.renderScale(this); asynchronous: true }
+        // Darker and higher with lyrics, so the words read on any art.
+        Rectangle { anchors.fill: parent
+            gradient: Gradient {
+                GradientStop { position: w.sung.length > 0 ? 0 : 0.35; color: "transparent" }
+                GradientStop { position: 0.3; color: Qt.rgba(0, 0, 0, w.sung.length > 0 ? 0.5 : 0) }
+                GradientStop { position: 1; color: Qt.rgba(0, 0, 0, w.sung.length > 0 ? 0.9 : 0.75) } } }
+        Column { x: 20; anchors.bottom: parent.bottom; anchors.bottomMargin: 20; width: parent.width - 40; spacing: 8
+            FreshText { visible: w.sung.length > 0; width: parent.width; role: "titleLarge"; emphasized: true; color: "#FFFFFF"
+                text: w.sung; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight }
+            M3.Txt { visible: w.lyricsOn && Lyrics.status === "ready" && Lyrics.next.length > 0; width: parent.width - 70; role: "bodyMedium"; color: "#FFFFFF"; opacity: 0.55
+                text: Lyrics.next; elide: Text.ElideRight; bottomPadding: 6 }
+            M3.Txt { width: parent.width - 70; role: w.sung.length > 0 ? "titleSmall" : "titleLarge"; emphasized: true; text: w.title; color: "#FFFFFF"; elide: Text.ElideRight }
+            M3.Txt { width: parent.width - 70; role: "bodyMedium"; text: w.artist; color: "#FFFFFF"; opacity: 0.8; elide: Text.ElideRight }
+            MediaLine { host: w; visible: w.line !== "off"; width: parent.width; height: w.line === "bars" ? 36 : 12; amp: 3; mirror: false; ink: "#FFFFFF"; track: Qt.rgba(1, 1, 1, 0.3) } }
+        M3.Interactive {
+            // Beside the title and artist, whatever stands above them.
+            anchors { right: parent.right; rightMargin: 18; bottom: parent.bottom; bottomMargin: 20 + (w.line === "off" ? 0 : (w.line === "bars" ? 36 : 12) + 8) + 12 }
+            width: 60; height: 60; color: "transparent"; showLayer: false
+            tip: w.playing ? Lang.t("Pause") : Lang.t("Play")
+            onClicked: Media.toggle()
+            Blob { anchors.centerIn: parent; size: 60; lobes: 9; fill: w.pal.accent
+                M3.Icon { anchors.centerIn: parent; size: 30; filled: true; name: w.playing ? "pause" : "play_arrow"; color: w.pal.onAccent } }
         }
     }
 }

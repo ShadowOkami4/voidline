@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Effects
 import qs.core
+import qs.m3 as M3
 import qs.compositor
 import qs.services
 import qs.widgets
@@ -35,7 +36,7 @@ ColumnLayout {
         Label {
             Layout.preferredWidth: 150
             text: slim.name
-            color: Theme.inkMuted
+            color: M3.Md.surfaceVariantInk
             elide: Text.ElideRight
         }
         ExpSlider {
@@ -49,8 +50,8 @@ ColumnLayout {
             Layout.preferredWidth: 52
             horizontalAlignment: Text.AlignRight
             text: Math.round(slim.value) + slim.suffix
-            font.weight: Font.Black
-            color: Theme.primary
+            font.weight: Font.Bold
+            color: M3.Md.primary
         }
     }
 
@@ -58,7 +59,7 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: !Compositor.supported
         wrapMode: Text.Wrap
-        color: Theme.inkMuted
+        color: M3.Md.surfaceVariantInk
         text: Lang.t("No supported window manager is running. Start Voidline inside Hyprland or Niri to change these settings.")
     }
 
@@ -67,7 +68,7 @@ ColumnLayout {
         visible: Compositor.supported
         Layout.fillWidth: true
         implicitHeight: 72
-        color: page.live ? Theme.primaryContainer : Theme.surfaceContainerHigh
+        color: page.live ? M3.Md.primaryContainer : M3.Md.surfaceContainer
         restRadius: page.live ? Theme.cornerXXL : Theme.cornerXL
         pressedRadius: Theme.cornerL
         Behavior on color { Tint {} }
@@ -85,20 +86,36 @@ ColumnLayout {
                     Layout.fillWidth: true
                     text: Lang.t("Let Voidline manage ") + page.wmName
                     font.pixelSize: Theme.textTitle + 2
-                    font.weight: Font.Black
-                    color: page.live ? Theme.inkOnPrimaryContainer : Theme.ink
+                    font.weight: Font.Bold
+                    color: page.live ? M3.Md.primaryContainerInk : M3.Md.surfaceInk
                 }
                 Label {
                     Layout.fillWidth: true
                     elide: Text.ElideRight
                     font.pixelSize: Theme.textLabel
-                    color: page.live ? Theme.inkOnPrimaryContainer : Theme.inkMuted
+                    color: page.live ? M3.Md.primaryContainerInk : M3.Md.surfaceVariantInk
                     opacity: 0.85
                     text: page.live ? Lang.t("These settings override your own ") + (page.hypr ? "hyprland.lua" : "config.kdl") + "."
                         : Lang.t("Off: your own ") + (page.hypr ? "hyprland.lua" : "config.kdl") + Lang.t(" decides everything on this page.")
                 }
             }
             Toggle { checked: page.live; onToggled: v => page.d.managed = v }
+        }
+    }
+
+    SegGroup {
+        visible: Compositor.supported
+        title: Lang.t("Experimental")
+        SegItem {
+            icon: "minimize"
+            hue: 2
+            lobes: 5
+            title: Lang.t("Window minimizing")
+            description: Lang.t("Let Voidline minimize windows. You can still restore windows that are already minimized after turning this off.")
+            Toggle {
+                checked: Config.experimentalMinimize
+                onToggled: value => Config.experimentalMinimize = value
+            }
         }
     }
 
@@ -116,7 +133,7 @@ ColumnLayout {
             Layout.fillWidth: true
             implicitHeight: 220
             radius: Theme.cornerXL
-            color: Theme.surfaceContainer
+            color: M3.Md.surfaceContainerLow
             clip: true
 
             readonly property real k: 0.5
@@ -131,9 +148,9 @@ ColumnLayout {
                 const stops = page.niri && list.length > 2 ? [list[0], list[list.length-1]] : list
                 return stops.map(c => "#" + c)
             }
-            readonly property var focusedColours: page.borderMode === "theme" ? [Theme.primary]
+            readonly property var focusedColours: page.borderMode === "theme" ? [M3.Md.primary]
                 : (page.borderMode === "custom" ? previewColours(WmConfig.borderList) : ["#33ccff", "#00ff99"])
-            readonly property var otherColours: page.borderMode === "theme" ? [Theme.outlineVariant]
+            readonly property var otherColours: page.borderMode === "theme" ? [M3.Md.outlineVariant]
                 : (page.borderMode === "custom" ? previewColours(WmConfig.othersList) : ["#595959"])
 
             // The window animation: replayed on a change, and over and over
@@ -162,13 +179,13 @@ ColumnLayout {
             Rectangle {
                 width: parent.width
                 height: preview.barH
-                color: Style.barColor
+                color: M3.Md.barColor
                 Row {
                     anchors.centerIn: parent
                     spacing: 4
                     Repeater {
                         model: 5
-                        Rectangle { required property int index; width: index === 0 ? 12 : 4; height: 4; radius: 2; color: index === 0 ? Theme.primary : Theme.outlineVariant }
+                        Rectangle { required property int index; width: index === 0 ? 12 : 4; height: 4; radius: 2; color: index === 0 ? M3.Md.primary : M3.Md.outlineVariant }
                     }
                 }
             }
@@ -231,7 +248,7 @@ ColumnLayout {
                         anchors.fill: parent
                         anchors.margins: preview.line / 2
                         radius: Math.max(0, win.r - preview.line / 2)
-                        color: Theme.alpha(Theme.surfaceContainerHigh, 0.94)
+                        color: Theme.alpha(M3.Md.surfaceContainer, 0.94)
                         layer.enabled: preview.shadows
                         layer.effect: MultiEffect {
                             shadowEnabled: true
@@ -253,7 +270,7 @@ ColumnLayout {
                         y: 8 + preview.line
                         icon: win.modelData.icon
                         size: 16
-                        color: win.modelData.focused ? Theme.primary : Theme.inkMuted
+                        color: win.modelData.focused ? M3.Md.primary : M3.Md.surfaceVariantInk
                     }
                     Column {
                         x: 10 + preview.line
@@ -266,7 +283,7 @@ ColumnLayout {
                                 width: (win.width - 20 - 2 * preview.line) * [0.8, 0.55, 0.7, 0.4, 0.6][index]
                                 height: 5
                                 radius: 3
-                                color: Theme.alpha(Theme.ink, 0.12)
+                                color: Theme.alpha(M3.Md.surfaceInk, 0.12)
                             }
                         }
                     }
@@ -412,14 +429,7 @@ ColumnLayout {
                         title: Lang.t("Dim unfocused windows")
                         Toggle { checked: Config.hyprland.dimInactive; onToggled: v => Config.hyprland.dimInactive = v }
                     }
-                    SegItem {
-                        icon: "display_settings"
-                        hue: 2
-                        lobes: 8
-                        title: Lang.t("Adaptive sync (VRR)")
-                        description: Lang.t("Let the display follow the frame rate on screens that support it.")
-                        Toggle { checked: Config.hyprland.vrr; onToggled: v => Config.hyprland.vrr = v }
-                    }
+
                 }
             }
 
@@ -465,8 +475,8 @@ ColumnLayout {
                                     Layout.fillWidth: true
                                     Layout.preferredWidth: 1
                                     implicitHeight: 72
-                                    color: current ? Theme.primary : Theme.surfaceContainerHighest
-                                    tint: current ? Theme.inkOnPrimary : Theme.ink
+                                    color: current ? M3.Md.primary : M3.Md.surfaceContainerHigh
+                                    tint: current ? M3.Md.primaryInk : M3.Md.surfaceInk
                                     restRadius: current ? Theme.cornerXL : Theme.cornerM
                                     role: Accessible.RadioButton
                                     checkable: true
@@ -482,7 +492,7 @@ ColumnLayout {
                                             anchors.horizontalCenter: parent.horizontalCenter
                                             icon: tile.modelData.icon
                                             size: 22
-                                            color: tile.current ? Theme.inkOnPrimary : Theme.primary
+                                            color: tile.current ? M3.Md.primaryInk : M3.Md.primary
                                         }
                                         Label {
                                             width: parent.width
@@ -491,7 +501,7 @@ ColumnLayout {
                                             text: tile.modelData.label
                                             font.pixelSize: Theme.textLabel
                                             font.weight: Font.DemiBold
-                                            color: tile.current ? Theme.inkOnPrimary : Theme.ink
+                                            color: tile.current ? M3.Md.primaryInk : M3.Md.surfaceInk
                                         }
                                     }
                                 }
@@ -514,151 +524,9 @@ ColumnLayout {
                 }
             }
 
-            // ---- input -------------------------------------------------------------------
+            // ---- Niri's extras (keyboard, pointer and gestures moved to Keyboard & mouse) --------------------------------------
             ColumnLayout {
                 spacing: 18
-            SegGroup {
-                title: Lang.t("Keyboard and pointer")
-                SegItem {
-                    icon: "keyboard"
-                    hue: 5
-                    lobes: 4
-                    title: Lang.t("Keyboard layout")
-                    description: Lang.t("XKB layout code such as us, de or us,de. Empty keeps your current one.")
-                    Rectangle {
-                        width: 150
-                        height: 44
-                        radius: layoutField.activeFocus ? Theme.cornerM : height / 2
-                        color: Theme.surfaceContainerHighest
-                        border.width: layoutField.activeFocus ? 2 : 0
-                        border.color: Theme.primary
-                        Behavior on radius { Spring {} }
-                        TextInput {
-                            id: layoutField
-                            anchors.fill: parent
-                            anchors.leftMargin: 16
-                            anchors.rightMargin: 16
-                            verticalAlignment: TextInput.AlignVCenter
-                            text: page.d.kbLayout
-                            color: Theme.ink
-                            selectionColor: Theme.primaryContainer
-                            font.family: Theme.font
-                            font.features: ({ "liga": 0, "clig": 0 })
-                            font.pixelSize: Theme.textBody
-                            clip: true
-                            validator: RegularExpressionValidator { regularExpression: /[A-Za-z0-9_,]*/ }
-                            onEditingFinished: page.d.kbLayout = text.trim()
-                        }
-                    }
-                }
-                SliderItem {
-                    icon: "speed"
-                    hue: 0
-                    lobes: 0
-                    title: Lang.t("Pointer speed")
-                    from: -1; to: 1; step: 0.05; decimals: 2
-                    value: page.d.pointerSpeed
-                    onChanged: v => page.d.pointerSpeed = v
-                }
-                SegItem {
-                    icon: "touch_app"
-                    hue: 1
-                    lobes: 8
-                    title: Lang.t("Tap to click")
-                    description: page.niri ? Lang.t("Niri: can be switched on here, but not off if config.kdl enables it.") : ""
-                    Toggle { checked: page.d.tapToClick; onToggled: v => page.d.tapToClick = v }
-                }
-                SegItem {
-                    icon: "swipe_vertical"
-                    hue: 2
-                    lobes: 4
-                    title: Lang.t("Natural scrolling")
-                    description: page.niri ? Lang.t("Niri: can be switched on here, but not off if config.kdl enables it.") : Lang.t("Touchpad content follows your fingers.")
-                    Toggle { checked: page.d.naturalScroll; onToggled: v => page.d.naturalScroll = v }
-                }
-                SegItem {
-                    icon: "ads_click"
-                    hue: 3
-                    lobes: 5
-                    title: Lang.t("Focus follows the pointer")
-                    description: Lang.t("The window under the pointer gets keyboard focus.")
-                    Toggle { checked: page.d.focusFollowsMouse; onToggled: v => page.d.focusFollowsMouse = v }
-                }
-                SegItem {
-                    visible: page.niri && page.d.focusFollowsMouse
-                    title: Lang.t("Limit scrolling on focus")
-                    description: Lang.t("Limit how far Niri may scroll to focus a window. Turn off to use your configuration.")
-                    icon: "swap_horiz"
-                    Toggle { checked: Config.niri.focusScroll >= 0; onToggled: v => Config.niri.focusScroll = v ? 33 : -1 }
-                }
-                SliderItem {
-                    visible: page.niri && page.d.focusFollowsMouse && Config.niri.focusScroll >= 0
-                    title: Lang.t("Maximum scroll distance")
-                    description: Lang.t("At 0% only fully visible windows receive focus.")
-                    icon: "straighten"
-                    suffix: "%"
-                    value: Math.max(0, Math.min(100, Config.niri.focusScroll))
-                    onChanged: v => Config.niri.focusScroll = v
-                }
-            }
-
-            }
-
-            // ---- gestures (Hyprland) or Niri's extras --------------------------------------
-            ColumnLayout {
-                spacing: 18
-            SegGroup {
-                visible: page.hypr
-                title: Lang.t("Touchpad gestures")
-                SegItem {
-                    icon: "swipe"
-                    hue: 3
-                    lobes: 0
-                    title: Lang.t("Fingers")
-                    description: Lang.t("How many fingers a swipe needs.")
-                    Choice {
-                        value: Config.hyprland.gestureFingers
-                        options: [{ value: 3, label: Lang.t("Three") }, { value: 4, label: Lang.t("Four") }]
-                        onPicked: v => Config.hyprland.gestureFingers = v
-                    }
-                }
-                SegItem {
-                    icon: "swipe_left"
-                    hue: 4
-                    lobes: 4
-                    title: Lang.t("Swipe sideways")
-                    description: Keybinds.gestureTaken("horizontal") ? Lang.t("Set in your own hyprland.lua, which stays in charge.")
-                        : Lang.t("Moves between workspaces; the windows follow your fingers.")
-                    Toggle { enabled: !Keybinds.gestureTaken("horizontal"); opacity: enabled ? 1 : 0.5; checked: Config.hyprland.gestureWorkspaces; onToggled: v => Config.hyprland.gestureWorkspaces = v }
-                }
-                SegItem {
-                    icon: "swipe_up"
-                    hue: 5
-                    lobes: 8
-                    title: Lang.t("Swipe up")
-                    description: Keybinds.gestureTaken("up") ? Lang.t("Set in your own hyprland.lua, which stays in charge.") : ""
-                    Dropdown {
-                        width: 220
-                        value: Config.hyprland.gestureUp
-                        options: Keybinds.gestureActions
-                        onPicked: v => Config.hyprland.gestureUp = v
-                    }
-                }
-                SegItem {
-                    icon: "swipe_down"
-                    hue: 0
-                    lobes: 5
-                    title: Lang.t("Swipe down")
-                    description: Keybinds.gestureTaken("down") ? Lang.t("Set in your own hyprland.lua, which stays in charge.") : ""
-                    Dropdown {
-                        width: 220
-                        value: Config.hyprland.gestureDown
-                        options: Keybinds.gestureActions
-                        onPicked: v => Config.hyprland.gestureDown = v
-                    }
-                }
-            }
-
             SegGroup {
                 visible: page.niri
                 title: "Niri"

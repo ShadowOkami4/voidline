@@ -1,24 +1,35 @@
 import QtQuick
 import qs.core
 import qs.compositor
+import qs.m3 as M3
 import qs.services
 import qs.widgets
 
-// Network / volume / battery cluster. Opens quick settings.
+// Network / sound / Bluetooth / battery. Opens quick settings. Drawn as
+// each style draws it (Settings > Styles > Desktop):
+//   Windows  one tonal pill, as the quick-settings button
+//   macOS    the symbols, then the control centre: a small tonal pill
+//   Voidline the symbols on the bar
+// In the colours of the bar (Md.barPal).
 Pressable {
     id: root
 
     required property var screen
     property bool contained: true
+    readonly property string kind: Style.windows ? "pill" : Style.macos ? "mac" : "plain"
+    readonly property var pal: M3.Md.barPal
 
-    implicitWidth: row.implicitWidth + 22
-    implicitHeight: 30
+    implicitWidth: row.implicitWidth + (kind === "pill" ? 24 : kind === "mac" ? 8 : 22)
+    implicitHeight: kind === "pill" ? Math.max(28, Style.taskCell - 8) : 30
     selected: Shell.panel === "quick"
-    color: selected ? Theme.primaryContainer : (contained ? Theme.surfaceContainerHigh : "transparent")
-    restRadius: selected ? Theme.cornerM : Theme.cornerFull
+    color: selected && kind !== "mac" ? M3.Md.primaryContainer : kind === "pill" ? pal.chip : "transparent"
+    tint: ink
+    restRadius: height / 2
+    pressedRadius: height / 2
     Behavior on color { Tint {} }
 
-    readonly property color ink: selected ? Theme.inkOnPrimaryContainer : Theme.inkMuted
+    readonly property color ink: selected && kind !== "mac" ? M3.Md.primaryContainerInk : pal.ink
+    readonly property int glyph: kind === "pill" ? 19 : kind === "mac" ? 18 : 19
 
     wheelEnabled: true
     onClicked: Shell.toggle("quick", screen)
@@ -37,7 +48,7 @@ Pressable {
     Row {
         id: row
         anchors.centerIn: parent
-        spacing: 9
+        spacing: root.kind === "mac" ? 16 : 10
 
         // Keyboard layout, when there is more than one. Click for the next.
         Label {
@@ -93,25 +104,63 @@ Pressable {
                 NumberAnimation { to: 1; duration: 900; easing.type: Easing.InOutSine }
             }
         }
-        MIcon { icon: Network.icon; size: 17; color: root.ink; anchors.verticalCenter: parent.verticalCenter }
-        MIcon { icon: Audio.icon; size: 17; color: root.ink; anchors.verticalCenter: parent.verticalCenter }
+        // macOS: battery, network and search stand alone; the control
+        // centre follows as its own small pill.
         Row {
-            visible: Battery.available
+            visible: root.kind !== "mac" || Battery.available
             spacing: 3
             anchors.verticalCenter: parent.verticalCenter
             MIcon {
+                visible: Battery.available
                 icon: Battery.icon
-                size: 17
+                size: root.glyph
                 filled: true
                 color: Battery.percent <= 15 && !Battery.charging ? Theme.error : root.ink
                 anchors.verticalCenter: parent.verticalCenter
             }
-            Label {
+            M3.Txt {
+                visible: Battery.available && root.kind !== "mac"
+                role: "labelMedium"
                 text: Battery.percent + "%"
-                font.pixelSize: Theme.textLabel
-                font.weight: Font.DemiBold
                 color: root.ink
                 anchors.verticalCenter: parent.verticalCenter
+            }
+        }
+        MIcon { icon: Network.icon; size: root.glyph; filled: true; color: root.ink; anchors.verticalCenter: parent.verticalCenter }
+        MIcon { visible: root.kind !== "mac"; icon: Audio.icon; size: root.glyph; filled: true; color: root.ink; anchors.verticalCenter: parent.verticalCenter }
+        MIcon {
+            visible: root.kind !== "mac" && Bt.on
+            icon: Bt.connected.length > 0 ? "bluetooth_connected" : "bluetooth"
+            size: root.glyph
+            filled: true
+            color: root.ink
+            anchors.verticalCenter: parent.verticalCenter
+        }
+        MIcon {
+            visible: root.kind === "mac"
+            icon: "search"
+            size: root.glyph
+            color: root.ink
+            anchors.verticalCenter: parent.verticalCenter
+            MouseArea {
+                anchors.fill: parent
+                anchors.margins: -6
+                cursorShape: Qt.PointingHandCursor
+                onClicked: Shell.toggle("launcher", root.screen)
+            }
+        }
+        Rectangle {
+            visible: root.kind === "mac"
+            width: 34; height: 24; radius: 12
+            anchors.verticalCenter: parent.verticalCenter
+            color: root.selected ? M3.Md.primaryContainer : root.pal.chip
+            Behavior on color { Tint {} }
+            MIcon {
+                anchors.centerIn: parent
+                icon: "toggle_on"
+                size: 18
+                filled: true
+                color: root.selected ? M3.Md.primaryContainerInk : root.ink
             }
         }
     }

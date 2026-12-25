@@ -13,8 +13,10 @@ pkgrel=1
 pkgdesc='Material 3 Expressive desktop shell for Hyprland and Niri, built with Quickshell'
 arch=('x86_64' 'aarch64')
 url='https://github.com/ShadowOkami4/voidline'
-license=('MIT')
-depends=('quickshell' 'python' 'ttf-material-symbols-variable' 'bash')
+license=('MIT' 'GPL-3.0-or-later')
+depends=('quickshell' 'python' 'ttf-material-symbols-variable' 'bash' 'libpulse'
+    'gstreamer' 'gst-plugins-base' 'gst-plugins-good' 'gst-plugins-bad' 'dbus' 'curl'
+    'webkitgtk-6.0' 'gtk4-layer-shell')
 makedepends=('git' 'cargo')
 optdepends=(
     'python-gobject: magnified colour picker'
@@ -25,7 +27,7 @@ optdepends=(
     'papirus-icon-theme: app icons'
     'networkmanager: Wi-Fi and wired network'
     'bluez: Bluetooth'
-    'bluez-utils: Bluetooth pairing agent'
+    'bluez-utils: Bluetooth pairing agent when voidlined is not running'
     'brightnessctl: screen brightness'
     'upower: battery'
     'pipewire: sound'
@@ -40,6 +42,7 @@ optdepends=(
     'hyprsunset: night light on Hyprland'
     'gammastep: night light on Niri'
     'pacman-contrib: update check'
+    'qrencode: QR codes for sharing Wi-Fi when voidlined is not running'
     'wtype: on-screen keyboard and emoji typing'
     'cups: printing'
     'avahi: finding network printers'
@@ -52,13 +55,16 @@ optdepends=(
     'xdg-desktop-portal-gnome: screen sharing on Niri'
     'xwayland-satellite: run X11 applications such as Steam on Niri'
     'xdg-desktop-portal-gtk: file dialogs'
+    'gst-libav: Wallpaper Engine scenes with videos decoded on the processor'
 )
 provides=('voidline')
 conflicts=('voidline')
 options=('!debug')
 install=voidline.install
-source=('voidline::git+https://github.com/ShadowOkami4/voidline.git')
-sha256sums=('SKIP')
+# rl-wallpaper-engine (Wallpaper Engine scenes) has its own repository.
+source=('voidline::git+https://github.com/ShadowOkami4/voidline.git'
+        'rl-wallpaper-engine::git+https://github.com/ShadowOkami4/rl-wallpaper-engine.git')
+sha256sums=('SKIP' 'SKIP')
 
 pkgver() {
     cd voidline
@@ -68,7 +74,7 @@ pkgver() {
 prepare() {
     cd voidline
     export RUSTUP_TOOLCHAIN=stable
-    for d in helper portal; do
+    for d in helper portal daemon ../rl-wallpaper-engine; do
         cargo fetch --manifest-path "$d/Cargo.toml" --target "$(rustc -vV | sed -n 's/host: //p')"
     done
 }
@@ -76,7 +82,7 @@ prepare() {
 build() {
     cd voidline
     export RUSTUP_TOOLCHAIN=stable
-    for d in helper portal; do
+    for d in helper portal daemon ../rl-wallpaper-engine; do
         CARGO_TARGET_DIR=$d/target cargo build --frozen --release --manifest-path "$d/Cargo.toml"
     done
 }
@@ -90,6 +96,14 @@ package() {
     # Tells install.sh and Settings > About that this is a package, and which.
     printf '%s\n' "$pkgver-$pkgrel" > "$share/build.txt"
     install -Dm755 helper/target/release/voidlinectl "$pkgdir/usr/bin/voidlinectl"
+    # Draws Wallpaper Engine scenes (GPL-3.0-or-later, its own repository).
+    install -Dm755 ../rl-wallpaper-engine/target/release/rl-wallpaper-engine "$pkgdir/usr/bin/rl-wallpaper-engine"
+    install -Dm755 ../rl-wallpaper-engine/target/release/rl-wallpaper-engine-web "$pkgdir/usr/bin/rl-wallpaper-engine-web"
+    install -Dm644 ../rl-wallpaper-engine/LICENSE "$pkgdir/usr/share/licenses/$pkgname/rl-wallpaper-engine-LICENSE"
+    # voidlined, the background service; voidline-setup enables its socket.
+    install -Dm755 daemon/target/release/voidlined "$pkgdir/usr/bin/voidlined"
+    install -Dm644 daemon/systemd/voidlined.socket "$pkgdir/usr/lib/systemd/user/voidlined.socket"
+    install -Dm644 daemon/systemd/voidlined.service "$pkgdir/usr/lib/systemd/user/voidlined.service"
     # Voidline's question before remote control, in front of luminous.
     install -Dm755 portal/target/release/voidline-portal "$pkgdir/usr/bin/voidline-portal"
     install -Dm644 portal/voidline.portal "$pkgdir/usr/share/xdg-desktop-portal/portals/voidline.portal"

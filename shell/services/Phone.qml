@@ -50,7 +50,7 @@ Singleton {
     function ping(id) { call(dev(id) + "/ping", "org.kde.kdeconnect.device.ping", "sendPing") }
     function sendClipboard(id) { call(dev(id) + "/clipboard", "org.kde.kdeconnect.device.clipboard", "sendClipboard") }
     function openApp() {
-        Quickshell.execDetached(["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...Apps.appEnv, "kdeconnect-app"])
+        Quickshell.execDetached([...Apps.cleanEnv, "kdeconnect-app"])
     }
     // Opens the ports KDE Connect uses in ufw (asks for the password).
     function openFirewall() {

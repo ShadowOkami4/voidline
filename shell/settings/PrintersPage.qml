@@ -3,6 +3,7 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 import qs.core
+import qs.m3 as M3
 import qs.services
 import qs.widgets
 
@@ -27,7 +28,7 @@ ColumnLayout {
 
     function refresh() { if (!read.running) read.running = true }
     function app(command) {
-        Quickshell.execDetached(["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...Apps.appEnv].concat(command))
+        Quickshell.execDetached([...Apps.cleanEnv].concat(command))
     }
     // Runs a CUPS command; `done` is the note shown when it worked.
     function act(command, done) {
@@ -267,229 +268,293 @@ ColumnLayout {
     }
 
     // ---- the page -----------------------------------------------------------------------
-    // Without CUPS, or with CUPS switched off.
-    SegGroup {
-        visible: page.facts.cups !== undefined && (!page.hasCups || !page.running)
-        SegItem {
-            icon: "print_disabled"
-            hue: 0
-            lobes: 8
-            title: !page.hasCups ? Lang.t("Printing is not installed") : Lang.t("The print service is off")
-            description: !page.hasCups ? Lang.t("Install the package “cups” (Install apps, or ./install.sh --install-deps), then come back here.")
-                : Lang.t("Printers can only be used while CUPS runs. Switching it on asks for your password.")
-            Btn {
-                visible: page.hasCups
-                text: Lang.t("Switch on")
-                filled: true
-                onClicked: page.act(["systemctl", "enable", "--now", "cups.socket", "cups.service"], Lang.t("The print service is on."))
+    // The header says at a glance whether printing works, which printer is
+    // the default and what is waiting; its button leads to adding one.
+    readonly property bool known: page.facts.cups !== undefined
+    readonly property bool usable: page.hasCups && page.running
+    readonly property var defaultPrinter: page.printers.find(p => p.isDefault) ?? page.printers[0] ?? null
+    readonly property var troubled: page.printers.filter(p => p.alerts.length > 0 || p.state === "paused")
+    readonly property bool printingNow: page.printers.some(p => p.state === "printing")
+    function addPrinter() {
+        A11y.reveal(addGroup)
+        if (!page.searching && page.found.length === 0) page.startSearch()
+    }
+    // A row under a list item, for a field of its own.
+    component Below: Rectangle {
+        property bool first: false
+        property bool last: false
+        width: parent?.width ?? 0
+        topLeftRadius: first ? M3.Md.cornerL : M3.Md.cornerXS; topRightRadius: topLeftRadius
+        bottomLeftRadius: last ? M3.Md.cornerL : M3.Md.cornerXS; bottomRightRadius: bottomLeftRadius
+        color: M3.Md.surfaceContainer
+    }
+
+    M3.Hero {
+        Layout.fillWidth: true
+        readonly property bool good: page.usable && page.printers.length > 0 && page.troubled.length === 0
+        variant: good ? "primary" : "filled"
+        icon: !page.known ? "print" : !page.hasCups || !page.running ? "print_disabled"
+            : page.troubled.length > 0 ? "warning" : page.printingNow ? "print_connect" : "print"
+        label: Lang.t("Printers")
+        big: !page.known ? Lang.t("Looking for printers…")
+            : !page.hasCups ? Lang.t("Printing is not installed")
+            : !page.running ? Lang.t("The print service is off")
+            : page.printers.length === 0 ? Lang.t("No printers yet")
+            : page.defaultPrinter.info || page.defaultPrinter.name
+        text: !page.known ? ""
+            : !page.hasCups ? Lang.t("Install the package “cups” (Install apps, or ./install.sh --install-deps), then come back here.")
+            : !page.running ? Lang.t("Printers can only be used while CUPS runs. Switching it on asks for your password.")
+            : page.printers.length === 0 ? Lang.t("Add a USB or network printer to print from every app. Network printers often show up in print dialogs on their own, too.")
+            : (page.printingNow ? Lang.t("Printing now") : Lang.t("Default printer · ready"))
+                + page.troubled.map(t => "\n" + (t.info || t.name) + ": " + (page.alertText(t.alerts) || Lang.t("paused"))).join("")
+        sideWidth: 0.42
+        slotHeight: page.usable && page.printers.length > 0 ? 128 : 56
+        M3.Button {
+            visible: page.known && page.hasCups && !page.running
+            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+            size: "medium"; icon: "power_settings_new"
+            text: Lang.t("Switch on")
+            onClicked: page.act(["systemctl", "enable", "--now", "cups.socket", "cups.service"], Lang.t("The print service is on."))
+        }
+        M3.Button {
+            visible: page.usable && page.printers.length === 0
+            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+            size: "medium"; icon: "add"
+            text: Lang.t("Add printer")
+            onClicked: page.addPrinter()
+        }
+        Grid {
+            visible: page.usable && page.printers.length > 0
+            anchors.fill: parent
+            columns: 2; spacing: 8
+            Repeater {
+                model: [
+                    { i: "print", l: page.printers.length === 1 ? Lang.t("Printer") : Lang.t("Printers"), v: String(page.printers.length) },
+                    { i: "description", l: Lang.t("Jobs waiting"), v: String(page.jobs.length) },
+                    { i: page.troubled.length > 0 ? "warning" : "check_circle", l: page.troubled.length > 0 ? Lang.t("Need attention") : Lang.t("Status"),
+                      v: page.troubled.length > 0 ? String(page.troubled.length) : Lang.t("All ready") }
+                ]
+                Rectangle {
+                    required property var modelData
+                    width: (parent.width - 8) / 2; height: 60
+                    radius: M3.Md.cornerL
+                    color: M3.Md.alpha(M3.Md.primaryContainerInk, 0.12)
+                    M3.Icon { x: 12; anchors.verticalCenter: parent.verticalCenter; name: modelData.i; size: 20; color: M3.Md.primaryContainerInk }
+                    Column {
+                        x: 42; width: parent.width - 54; anchors.verticalCenter: parent.verticalCenter
+                        M3.Txt { role: "labelSmall"; text: modelData.l; color: M3.Md.primaryContainerInk; opacity: 0.8 }
+                        M3.Txt { width: parent.width; elide: Text.ElideRight; role: "titleMedium"; emphasized: true; text: modelData.v; color: M3.Md.primaryContainerInk }
+                    }
+                }
+            }
+            M3.Button {
+                width: (parent.width - 8) / 2; height: 60
+                icon: "add"; text: Lang.t("Add printer")
+                onClicked: page.addPrinter()
             }
         }
     }
 
-    SegGroup {
-        visible: page.hasCups && page.running
+    M3.ListGroup {
+        visible: page.usable && page.printers.length > 0
+        Layout.fillWidth: true
         title: Lang.t("Your printers")
-        Label {
-            Layout.margins: 18
-            visible: page.printers.length === 0
-            text: Lang.t("No printer added yet. Network printers in your Wi-Fi often show up in print dialogs on their own; to use one everywhere, add it below.")
-            wrapMode: Text.Wrap
-            Layout.fillWidth: true
-            color: Theme.inkMuted
-        }
         Repeater {
             model: page.printers
-            SegItem {
+            M3.ListItem {
                 id: pr
                 required property var modelData
                 readonly property bool asking: page.confirmRemove === modelData.name
                 readonly property string alert: page.alertText(modelData.alerts)
+                readonly property string label: modelData.info || modelData.name
+                width: parent?.width ?? 0
                 icon: alert.length > 0 ? "warning" : (modelData.state === "paused" ? "print_disabled" : "print")
-                hue: modelData.isDefault ? 0 : 2
+                accent: modelData.isDefault ? 0 : 2
                 lobes: modelData.isDefault ? 8 : 4
-                dimmed: modelData.state === "paused"
-                title: modelData.info || modelData.name
-                description: [
+                opacity: modelData.state === "paused" ? 0.7 : 1
+                headline: label
+                supporting: [
                     pr.alert,
                     modelData.state === "printing" ? Lang.t("Printing") : (modelData.state === "paused" ? Lang.t("Paused") + (modelData.reason && modelData.reason !== "Paused" ? ": " + modelData.reason : "") : Lang.t("Ready")),
                     modelData.isDefault ? Lang.t("default") : "",
                     modelData.jobs > 0 ? Lang.t("%1 waiting", modelData.jobs) : "",
                     modelData.uri.startsWith("usb:") ? "USB" : (modelData.uri.length > 0 ? Lang.t("network") : "")
                 ].filter(s => s.length > 0).join("  ·  ")
-
-                Row {
-                    spacing: 6
-                    IconBtn {
-                        icon: "star"
-                        size: 38
-                        selected: pr.modelData.isDefault
-                        visible: !pr.asking
-                        onClicked: if (!pr.modelData.isDefault) page.act(["lpoptions", "-d", pr.modelData.name], Lang.t("%1 is now the default printer.", pr.title))
-                    }
-                    IconBtn {
-                        icon: pr.modelData.state === "paused" ? "play_arrow" : "pause"
-                        size: 38
-                        visible: !pr.asking
-                        onClicked: page.act([pr.modelData.state === "paused" ? "cupsenable" : "cupsdisable", pr.modelData.name])
-                    }
-                    IconBtn {
-                        icon: "delete"
-                        size: 38
-                        visible: !pr.asking
-                        onClicked: page.confirmRemove = pr.modelData.name
-                    }
-                    Btn {
-                        visible: pr.asking
-                        text: Lang.t("Keep")
-                        onClicked: page.confirmRemove = ""
-                    }
-                    Btn {
-                        visible: pr.asking
-                        text: Lang.t("Remove")
-                        danger: true
-                        onClicked: {
-                            page.confirmRemove = ""
-                            page.act(["lpadmin", "-x", pr.modelData.name], Lang.t("%1 was removed.", pr.title))
+                trailing: Component {
+                    Row {
+                        spacing: 4
+                        M3.IconButton {
+                            visible: !pr.asking
+                            icon: "star"
+                            variant: pr.modelData.isDefault ? "tonal" : "standard"
+                            tip: Lang.t("Default printer")
+                            onClicked: if (!pr.modelData.isDefault) page.act(["lpoptions", "-d", pr.modelData.name], Lang.t("%1 is now the default printer.", pr.label))
                         }
-                    }
-                    Btn {
-                        visible: !pr.asking
-                        text: Lang.t("Test page")
-                        onClicked: page.act(["lp", "-d", pr.modelData.name, "-t", "Voidline test page", "/usr/share/cups/data/testprint"],
-                            Lang.t("Test page sent to %1.", pr.title))
+                        M3.IconButton {
+                            visible: !pr.asking
+                            icon: pr.modelData.state === "paused" ? "play_arrow" : "pause"
+                            tip: pr.modelData.state === "paused" ? Lang.t("Resume") : Lang.t("Pause")
+                            onClicked: page.act([pr.modelData.state === "paused" ? "cupsenable" : "cupsdisable", pr.modelData.name])
+                        }
+                        M3.IconButton {
+                            visible: !pr.asking
+                            icon: "delete"
+                            tip: Lang.t("Remove")
+                            onClicked: page.confirmRemove = pr.modelData.name
+                        }
+                        M3.Button {
+                            visible: !pr.asking
+                            variant: "tonal"
+                            text: Lang.t("Test page")
+                            onClicked: page.act(["lp", "-d", pr.modelData.name, "-t", "Voidline test page", "/usr/share/cups/data/testprint"],
+                                Lang.t("Test page sent to %1.", pr.label))
+                        }
+                        M3.Button { visible: pr.asking; variant: "text"; text: Lang.t("Keep"); onClicked: page.confirmRemove = "" }
+                        M3.Button {
+                            visible: pr.asking
+                            color: M3.Md.errorContainer; content: M3.Md.errorContainerInk
+                            text: Lang.t("Remove")
+                            onClicked: {
+                                page.confirmRemove = ""
+                                page.act(["lpadmin", "-x", pr.modelData.name], Lang.t("%1 was removed.", pr.label))
+                            }
+                        }
                     }
                 }
             }
         }
     }
 
-    SegGroup {
+    M3.ListGroup {
         visible: page.hasCups && page.running && page.jobs.length > 0
+        Layout.fillWidth: true
         title: Lang.t("Printing now")
         Repeater {
             model: page.jobs
-            SegItem {
+            M3.ListItem {
                 id: job
                 required property var modelData
-                icon: "description"
-                hue: 1
-                lobes: 0
-                title: Lang.t("Job %1", modelData.number)
-                description: (page.printers.find(p => p.name === modelData.printer) || { info: modelData.printer }).info
+                width: parent?.width ?? 0
+                icon: "description"; accent: 1; lobes: 0
+                headline: Lang.t("Job %1", modelData.number)
+                supporting: (page.printers.find(p => p.name === modelData.printer) || { info: modelData.printer }).info
                     + "  ·  " + page.human(modelData.size) + "  ·  " + modelData.user
-                Btn {
-                    text: Lang.t("Cancel")
-                    onClicked: page.act(["cancel", job.modelData.id], Lang.t("Job %1 cancelled.", job.modelData.number))
+                trailing: Component {
+                    M3.Button { variant: "tonal"; text: Lang.t("Cancel"); onClicked: page.act(["cancel", job.modelData.id], Lang.t("Job %1 cancelled.", job.modelData.number)) }
                 }
             }
         }
     }
 
-    SegGroup {
+    M3.ListGroup {
+        id: addGroup
         visible: page.hasCups && page.running
+        Layout.fillWidth: true
         title: Lang.t("Add a printer")
-        SegItem {
-            icon: "travel_explore"
-            hue: 3
-            lobes: 8
-            title: Lang.t("Search for printers")
+        M3.ListItem {
+            width: parent?.width ?? 0
+            icon: "travel_explore"; accent: 3; lobes: 8
+            headline: Lang.t("Search for printers")
             // Without Avahi only USB printers can be found; say so unless a search found some.
             readonly property string avahiHint: page.facts.avahi === ""
                 ? Lang.t("Finds USB printers. For network printers install the package “avahi”, or add them by address below.")
                 : Lang.t("Finds USB printers. Network printers are only found while Avahi runs; switching it on asks for your password.")
-            description: page.searching ? Lang.t("Searching the network and USB… this takes a few seconds.")
+            supporting: page.searching ? Lang.t("Searching the network and USB… this takes a few seconds.")
                 : (page.searched && page.found.length > 0 ? Lang.t("Found %1. Click Add.", page.found.length)
                     : (page.facts.avahi !== undefined && page.facts.avahi !== "active" ? avahiHint
                         : (page.searched ? Lang.t("Nothing new found. Try the address below, or the printer tool.")
                             : Lang.t("Switch the printer on, connect it to the same network or plug it in."))))
-            Row {
-                spacing: 6
-                Btn {
-                    visible: page.facts.avahi !== undefined && page.facts.avahi !== "" && page.facts.avahi !== "active"
-                    text: Lang.t("Switch on Avahi")
-                    onClicked: page.act(["systemctl", "enable", "--now", "avahi-daemon.service"], Lang.t("Avahi is on. Search again to find network printers."))
-                }
-                Btn {
-                    text: page.searching ? Lang.t("Searching…") : (page.searched ? Lang.t("Search again") : Lang.t("Search"))
-                    filled: !page.searched
-                    enabledInput: !page.searching
-                    onClicked: page.startSearch()
+            trailing: Component {
+                Row {
+                    spacing: 8
+                    M3.Button {
+                        visible: page.facts.avahi !== undefined && page.facts.avahi !== "" && page.facts.avahi !== "active"
+                        variant: "tonal"
+                        text: Lang.t("Switch on Avahi")
+                        onClicked: page.act(["systemctl", "enable", "--now", "avahi-daemon.service"], Lang.t("Avahi is on. Search again to find network printers."))
+                    }
+                    M3.Button {
+                        variant: page.searched ? "tonal" : "filled"
+                        interactive: !page.searching
+                        text: page.searching ? Lang.t("Searching…") : (page.searched ? Lang.t("Search again") : Lang.t("Search"))
+                        onClicked: page.startSearch()
+                    }
                 }
             }
         }
         Repeater {
             model: page.found
-            SegItem {
+            M3.ListItem {
                 id: dev
                 required property var modelData
-                icon: modelData.network ? "lan" : "usb"
-                hue: 4
-                lobes: 4
-                title: modelData.name
-                description: (modelData.network ? Lang.t("network") : "USB") + (modelData.model.length > 0 && modelData.model !== modelData.name ? "  ·  " + modelData.model : "")
-                Btn {
-                    text: Lang.t("Add")
-                    filled: true
-                    onClicked: page.add(dev.modelData.uri, dev.modelData.name)
-                }
+                width: parent?.width ?? 0
+                icon: modelData.network ? "lan" : "usb"; accent: 4; lobes: 4
+                headline: modelData.name
+                supporting: (modelData.network ? Lang.t("network") : "USB") + (modelData.model.length > 0 && modelData.model !== modelData.name ? "  ·  " + modelData.model : "")
+                trailing: Component { M3.Button { text: Lang.t("Add"); onClicked: page.add(dev.modelData.uri, dev.modelData.name) } }
             }
         }
         // A printer that does not announce itself: by its address.
-        SegItem {
-            icon: "router"
-            hue: 5
-            lobes: 5
-            title: Lang.t("Add by address")
-            description: Lang.t("The IP address or name of a network printer, as shown on its display or settings page.")
-            extra: RowLayout {
-                Layout.fillWidth: true
+        M3.ListItem {
+            width: parent?.width ?? 0
+            icon: "router"; accent: 5; lobes: 5
+            headline: Lang.t("Add by address")
+            supporting: Lang.t("The IP address or name of a network printer, as shown on its display or settings page.")
+        }
+        Below {
+            implicitHeight: 72
+            RowLayout {
+                x: 16; width: parent.width - 32
+                anchors.verticalCenter: parent.verticalCenter
                 spacing: 8
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: 48
-                    radius: address.activeFocus ? Theme.cornerM : height / 2
-                    color: Theme.surfaceContainerHighest
+                    radius: address.activeFocus ? M3.Md.cornerM : height / 2
+                    color: M3.Md.surfaceContainerHigh
                     border.width: address.activeFocus ? 2 : 0
-                    border.color: Theme.primary
-                    Behavior on radius { Spring {} }
+                    border.color: M3.Md.primary
+                    Behavior on radius { NumberAnimation { duration: M3.Md.medium2 } }
                     TextInput {
                         id: address
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.margins: 18
                         anchors.verticalCenter: parent.verticalCenter
-                        color: Theme.ink
-                        selectionColor: Theme.primaryContainer
+                        color: M3.Md.surfaceInk
+                        selectionColor: M3.Md.primaryContainer
                         font.family: Theme.font
                         font.features: ({ "liga": 0, "clig": 0 })
                         font.pixelSize: Theme.textBody
                         clip: true
                         onAccepted: if (text.trim().length > 0) { page.addAddress(text); text = "" }
-                        Label {
+                        M3.Txt {
                             visible: address.text.length === 0
                             anchors.verticalCenter: parent.verticalCenter
+                            role: "bodyLarge"
                             text: "192.168.1.20"
-                            color: Theme.inkMuted
+                            color: M3.Md.surfaceVariantInk
                         }
                     }
                 }
-                Btn {
+                M3.Button {
+                    variant: "tonal"
                     text: Lang.t("Add")
-                    enabledInput: address.text.trim().length > 0 && !page.busy
+                    interactive: address.text.trim().length > 0 && !page.busy
+                    opacity: interactive ? 1 : 0.5
                     onClicked: { page.addAddress(address.text); address.text = "" }
                 }
             }
         }
-        SegItem {
-            icon: "build"
-            hue: 0
-            lobes: 0
-            title: Lang.t("Printer tool")
-            description: page.facts.tool === "1" ? Lang.t("For printers that need a driver, and for paper size, trays and other options.")
+        M3.ListItem {
+            width: parent?.width ?? 0
+            icon: "build"; accent: 0; lobes: 0
+            headline: Lang.t("Printer tool")
+            supporting: page.facts.tool === "1" ? Lang.t("For printers that need a driver, and for paper size, trays and other options.")
                 : Lang.t("Needs the package “system-config-printer”. For printers that need a driver.")
-            clickable: page.facts.tool === "1"
+            interactive: page.facts.tool === "1"
             onClicked: page.app(["system-config-printer"])
-            MIcon { visible: page.facts.tool === "1"; icon: "arrow_outward"; size: 22; color: Theme.inkMuted }
+            trailing: Component { M3.Icon { visible: page.facts.tool === "1"; name: "arrow_outward"; size: 22; color: M3.Md.surfaceVariantInk } }
         }
     }
 
@@ -498,45 +563,26 @@ ColumnLayout {
         visible: page.problem.length > 0
         Layout.fillWidth: true
         implicitHeight: problemText.implicitHeight + 28
-        radius: Theme.cornerL
-        color: Theme.errorContainer
-        Label { id: problemText; anchors.verticalCenter: parent.verticalCenter; x: 20; width: parent.width - 40; text: page.problem; wrapMode: Text.Wrap; font.weight: Font.DemiBold; color: Theme.inkOnErrorContainer }
+        radius: M3.Md.cornerL
+        color: M3.Md.errorContainer
+        M3.Txt { id: problemText; anchors.verticalCenter: parent.verticalCenter; x: 20; width: parent.width - 40; role: "bodyMedium"; text: page.problem; wrapMode: Text.WordWrap; color: M3.Md.errorContainerInk }
     }
     Rectangle {
         visible: page.note.length > 0 && page.problem.length === 0
         Layout.fillWidth: true
         implicitHeight: 52
-        radius: Theme.cornerL
-        color: Theme.primaryContainer
-        Label { anchors.verticalCenter: parent.verticalCenter; x: 20; width: parent.width - 40; text: page.note; elide: Text.ElideRight; font.weight: Font.DemiBold; color: Theme.inkOnPrimaryContainer }
+        radius: M3.Md.cornerL
+        color: M3.Md.primaryContainer
+        M3.Txt { anchors.verticalCenter: parent.verticalCenter; x: 20; width: parent.width - 40; role: "bodyMedium"; text: page.note; elide: Text.ElideRight; color: M3.Md.primaryContainerInk }
     }
 
-    Label {
+    M3.Txt {
         visible: page.hasCups && page.running && !page.admin
         Layout.fillWidth: true
+        Layout.leftMargin: 16
+        role: "bodySmall"
         text: Lang.t("You are not an administrator, so CUPS may refuse to add, pause or remove printers. Printing and choosing the default works.")
-        wrapMode: Text.Wrap
-        color: Theme.inkMuted
-    }
-
-    // A text button: tonal, filled (primary) or danger.
-    component Btn: Pressable {
-        id: btn
-        property string text: ""
-        property bool filled: false
-        property bool danger: false
-        width: Math.max(92, btnLabel.implicitWidth + 36)
-        height: 40
-        opacity: enabledInput ? 1 : 0.5
-        color: danger ? Theme.errorContainer : (filled ? Theme.primary : Theme.surfaceContainerHighest)
-        tint: danger ? Theme.inkOnErrorContainer : (filled ? Theme.inkOnPrimary : Theme.ink)
-        Label {
-            id: btnLabel
-            anchors.centerIn: parent
-            text: btn.text
-            font.pixelSize: Theme.textLabel + 1
-            font.weight: Font.DemiBold
-            color: btn.danger ? Theme.inkOnErrorContainer : (btn.filled ? Theme.inkOnPrimary : Theme.ink)
-        }
+        wrapMode: Text.WordWrap
+        color: M3.Md.surfaceVariantInk
     }
 }

@@ -1,0 +1,96 @@
+// Voidline look for fastfetch (~/.config/fastfetch/config.jsonc), after
+// catnap: the Voidline logo, then the labels in a box with heavy lines and
+// the values beside it, in three groups (system, hardware, colours); ds is the desktop
+// shell, Voidline, with the version of the one installed. The logo
+// is an image in terminals that speak the Kitty graphics protocol (Ghostty,
+// Kitty, WezTerm); only its width is set, so it stays square at any line
+// height. Labels use the terminal colours, so they follow the palette
+// Voidline gives Ghostty. Every label cell is 15 wide.
+{
+    "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+    "logo": {
+        "type": "kitty-direct",
+        "source": "~/.config/fastfetch/voidline-logo.png",
+        "width": 24,
+        "padding": {
+            "top": 1,
+            "left": 1,
+            "right": 3
+        }
+    },
+    "display": {
+        "separator": " ",
+        "key": {
+            "width": 0
+        },
+        "color": {
+            "output": "default"
+        }
+    },
+    "modules": [
+        {
+            "type": "custom",
+            "format": "{#90}┏━━━━━━━━━━━━━━━┓"
+        },
+        {
+            "type": "uptime",
+            "key": "{#90}┃ {#1;34}󰅐 uptime      {#90}┃"
+        },
+        {
+            "type": "os",
+            "key": "{#90}┃ {#1;34} os          {#90}┃",
+            "format": "{name}"
+        },
+        {
+            "type": "terminal",
+            "key": "{#90}┃ {#1;35} term        {#90}┃",
+            "format": "{pretty-name}"
+        },
+        {
+            "type": "shell",
+            "key": "{#90}┃ {#1;35} shell       {#90}┃",
+            "format": "{pretty-name}"
+        },
+        {
+            "type": "wm",
+            "key": "{#90}┃ {#1;35} wm          {#90}┃",
+            "format": "{pretty-name}"
+        },
+        {
+            "type": "command",
+            "key": "{#90}┃ {#1;35} ds          {#90}┃",
+            "text": "v=$(sed -n 's/.*property string version: \"\\(.*\\)\".*/\\1/p' \"${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/voidline/core/Shell.qml\" 2>/dev/null); echo \"Voidline${v:+ $v}\""
+        },
+        {
+            "type": "custom",
+            "format": "{#90}┣━━━━━━━━━━━━━━━┫"
+        },
+        {
+            "type": "cpu",
+            "key": "{#90}┃ {#1;36} cpu         {#90}┃",
+            "format": "{name}"
+        },
+        {
+            "type": "gpu",
+            "key": "{#90}┃ {#1;36}󰢮 gpu         {#90}┃",
+            "format": "{name}"
+        },
+        {
+            "type": "board",
+            "key": "{#90}┃ {#1;36}󰍛 motherboard {#90}┃",
+            "format": "{name}"
+        },
+        {
+            "type": "custom",
+            "format": "{#90}┣━━━━━━━━━━━━━━━┫"
+        },
+        {
+            "type": "custom",
+            "format": "{#90}┃ {#1;33} colors      {#90}┃ {#90}● {#31}● {#32}● {#33}● {#34}● {#35}● {#36}● {#37}●"
+        },
+        {
+            "type": "custom",
+            "format": "{#90}┗━━━━━━━━━━━━━━━┛"
+        }
+    ]
+}

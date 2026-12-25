@@ -63,6 +63,14 @@ Use the shared components so the following dimensions track the theme.
   `WidgetView.qml` for the same rendering in previews and on the desktop.
   Reuse `WidgetCard` and `Widgets.palette`. Respect bare backgrounds, custom
   accents, scaling, alignment and the user's existing positions.
+- Glass cards publish a glass context (`widgetGlass`, `widgetBackdrop`,
+  `widgetLive`, `widgetTint`; `Theme.glassContext`). Inside one, build from
+  the shared controls and they follow: a filled `Pressable` or `IconBtn`
+  becomes a `GlassSlab` tinted with its colour (it bends more when hovered and
+  gives in when pressed), `Toggle`, `ExpSlider`, `Blob` and `Well` turn
+  see-through. Draw a moving or selected highlight as a `GlassSlab`, put
+  `Theme.ink` on glass instead of an "on accent" colour, and pass `live` to
+  anything that animates on its own.
 - Left/right alignment changes content placement. Preserve reading order
   for times, percentages, date grids and low-to-high scales. Check long city
   names, unavailable data, no battery, zero values and muted audio.

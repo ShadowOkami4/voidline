@@ -1,11 +1,13 @@
 import Quickshell
 import QtQuick
 import qs.core
+import qs.m3 as M3
 import qs.widgets
 
-// layout: "split" (bold time + small stacked date, Voidline),
+// layout: "split" (time | date on one line, Voidline),
 //         "stacked" (time over date, right aligned, Windows),
 //         "inline" (date and time on one line, macOS)
+// Coloured as the bar is (Md.barPal), so a tinted or accent bar keeps contrast.
 Item {
     id: root
 
@@ -34,31 +36,24 @@ Item {
         sourceComponent: root.layout === "split" ? split : (root.layout === "stacked" ? stacked : inline)
     }
 
+    readonly property var pal: M3.Md.barPal
+
     Component {
         id: split
         Row {
             spacing: 8
-            Label {
+            M3.Txt {
                 anchors.verticalCenter: parent.verticalCenter
+                role: "titleSmall"; emphasized: true
                 text: root.timeText
-                font.pixelSize: 17
-                font.weight: Font.Black
+                color: root.pal.ink
             }
-            Column {
+            Rectangle { width: 1.5; height: 16; color: root.pal.line; anchors.verticalCenter: parent.verticalCenter }
+            M3.Txt {
                 anchors.verticalCenter: parent.verticalCenter
-                Label {
-                    text: Lang.date(clock.date, "ddd").toUpperCase()
-                    font.pixelSize: 10
-                    font.weight: Font.Bold
-                    font.letterSpacing: 0.6
-                    color: Theme.primary
-                }
-                Label {
-                    text: Lang.date(clock.date, Lang.t("d MMM"))
-                    font.pixelSize: 11
-                    font.weight: Font.Medium
-                    color: Theme.inkMuted
-                }
+                role: "labelLarge"
+                text: Lang.date(clock.date, Lang.t("ddd dd.MM."))
+                color: root.pal.inkVar
             }
         }
     }
@@ -66,27 +61,28 @@ Item {
     Component {
         id: stacked
         Column {
-            Label {
-                anchors.right: parent.right
+            rightPadding: 4; leftPadding: 4
+            M3.Txt {
+                anchors.right: parent.right; anchors.rightMargin: 4
+                role: "labelLarge"; emphasized: true
                 text: root.timeText
-                font.pixelSize: Theme.textLabel
-                font.weight: Font.DemiBold
+                color: root.pal.ink
             }
-            Label {
-                anchors.right: parent.right
+            M3.Txt {
+                anchors.right: parent.right; anchors.rightMargin: 4
+                role: "labelMedium"
                 text: Qt.formatDateTime(clock.date, "dd.MM.yyyy")
-                font.pixelSize: Theme.textLabelS
-                color: Theme.inkMuted
+                color: root.pal.inkVar
             }
         }
     }
 
     Component {
         id: inline
-        Label {
-            text: Lang.date(clock.date, Lang.t("ddd d MMM")) + "   " + root.timeText
-            font.pixelSize: 13
-            font.weight: Font.DemiBold
+        M3.Txt {
+            role: "labelLarge"
+            text: Lang.date(clock.date, Lang.t("ddd d. MMM")) + "  " + root.timeText
+            color: root.pal.ink
         }
     }
 }

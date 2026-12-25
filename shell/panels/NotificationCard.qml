@@ -1,40 +1,40 @@
 import Quickshell
 import Quickshell.Widgets
 import QtQuick
-import QtQuick.Layouts
 import qs.core
+import qs.m3 as M3
 import qs.services
 import qs.widgets
 
-// One notification. A small header says which app and when; below it the
-// sender's picture (a contact, a cover) in a circle, the title and the text.
-// Clicking the card does what the app does on a click (opens the chat);
-// the other actions are buttons under the text.
+// One notification, as the prototype draws it (HintsMock): a header with the
+// app in a small tinted shape, its name and when; below it the sender's
+// picture (a contact, a cover) and the title and text. Messengers get a
+// reply field right in the card; the other actions are buttons under it,
+// the first one tonal. Clicking the card does what the app does on a click.
 Rectangle {
     id: root
 
     required property var notification
-    property color base: Theme.surfaceContainerHigh
+    property color base: M3.Md.surfaceContainer
     signal dismissed()
 
-    // Messengers let you answer right here (Reply on the card).
+    // Messengers let you answer right here.
     readonly property bool canReply: !!notification && notification.hasInlineReply === true
-    property bool replying: false
-    // While you type, the popup stays.
+    // Typing: the popup stays while the field has the focus.
+    readonly property bool replying: answer.activeFocus || answer.text.length > 0
     onReplyingChanged: Notifs.hold(notification ? notification.id : -1, replying)
     Component.onDestruction: if (replying && notification) Notifs.hold(notification.id, false)
     function send() {
         const t = answer.text.trim()
         if (t.length === 0) return
         notification.sendInlineReply(t)
-        replying = false
+        answer.text = ""
         root.dismissed()
     }
 
     // ---- what the notification brings -------------------------------------------------------
     // Voidline's own notifications name one of the shell's symbols
-    // ("voidline-alarm"), so they never depend on the icon theme. The icon's
-    // name arrives as appIcon or, wrapped, as the image.
+    // ("voidline-alarm"), so they never depend on the icon theme.
     readonly property string iconName: notification ? Notifs.iconOf(notification) : ""
     readonly property string own: iconName.startsWith("voidline-") ? iconName.slice(9) : ""
     // A real picture (a contact's photo, a cover). An "image://icon/..."
@@ -43,8 +43,7 @@ Rectangle {
         const img = String((notification && notification.image) || "")
         return img.length > 0 && !img.startsWith("image://icon/") ? img : ""
     }
-    // The app's own icon for the header: the one the notification names,
-    // else the one of its desktop entry.
+    // The app's own icon: the one the notification names, else its desktop entry's.
     readonly property string appIconSource: {
         if (own.length > 0) return ""
         const n = iconName
@@ -53,12 +52,19 @@ Rectangle {
         const e = notification ? Notifs.entryOf(notification) : null
         return e && e.icon ? Quickshell.iconPath(e.icon, true) : ""
     }
+    readonly property string app: notification ? Notifs.appTitle(notification) : ""
+    // Each app keeps its own tint of the palette.
+    readonly property int tint: {
+        let h = 0
+        for (let i = 0; i < app.length; ++i) h = (h * 31 + app.charCodeAt(i)) % 997
+        return h % 6
+    }
     // The click on the card itself; not shown as a button.
     readonly property var defaultAction: notification ? (notification.actions.find(a => a.identifier === "default") ?? null) : null
     readonly property var buttons: notification ? notification.actions.filter(a => a.identifier !== "default" && String(a.text).length > 0) : []
 
-    implicitHeight: layout.implicitHeight + 26
-    radius: Theme.cornerLInc
+    implicitHeight: col.implicitHeight + 40
+    radius: 32
     color: base
 
     // Click anywhere on the card.
@@ -72,213 +78,182 @@ Rectangle {
     Rectangle {
         anchors.fill: parent
         radius: parent.radius
-        color: Theme.ink
-        opacity: area.containsMouse && root.defaultAction ? 0.04 : 0
+        color: M3.Md.surfaceInk
+        opacity: area.containsMouse && root.defaultAction ? 0.06 : 0
         Behavior on opacity { NumberAnimation { duration: 120 } }
     }
 
-    ColumnLayout {
-        id: layout
-        x: 16
-        y: 12
-        width: parent.width - 32
-        spacing: 8
+    Column {
+        id: col
+        x: 20; y: 20
+        width: parent.width - 40
+        spacing: 14
 
-        // ---- header: app, time, close ----
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 7
-            Item {
-                implicitWidth: 18
-                implicitHeight: 18
-                IconImage {
-                    id: smallIcon
-                    anchors.fill: parent
-                    source: root.appIconSource
-                    visible: source.toString().length > 0 && status !== Image.Error && status !== Image.Null
+        // ---- header: the app, when, close ----
+        Item {
+            width: parent.width; height: 30
+            Row {
+                spacing: 10
+                width: parent.width - 40
+                Blob {
+                    size: 30; lobes: 6; fill: M3.Md.accent(root.tint)
+                    IconImage {
+                        id: appIcon
+                        anchors.centerIn: parent
+                        width: 18; height: 18
+                        source: root.appIconSource
+                        visible: source.toString().length > 0 && status !== Image.Error && status !== Image.Null
+                    }
+                    M3.Icon {
+                        anchors.centerIn: parent
+                        visible: !appIcon.visible
+                        name: root.own.length > 0 ? root.own : "notifications"
+                        size: 16; filled: true
+                        color: M3.Md.accentInk(root.tint)
+                    }
                 }
-                MIcon {
-                    anchors.centerIn: parent
-                    visible: !smallIcon.visible
-                    icon: root.own.length > 0 ? root.own : "notifications"
-                    filled: true
-                    size: 16
-                    color: Theme.primary
+                M3.Txt {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, parent.width - 40 - whenTxt.implicitWidth)
+                    elide: Text.ElideRight
+                    role: "labelLarge"
+                    text: root.app
+                }
+                M3.Txt {
+                    id: whenTxt
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: text.length > 0
+                    role: "labelLarge"
+                    color: M3.Md.surfaceVariantInk
+                    text: root.notification && Notifs.age(root.notification) ? "·  " + Notifs.age(root.notification) : ""
                 }
             }
-            Label {
-                Layout.fillWidth: true
-                elide: Text.ElideRight
-                text: {
-                    const app = root.notification ? Notifs.appTitle(root.notification) : ""
-                    const when = root.notification ? Notifs.age(root.notification) : ""
-                    return when.length > 0 ? app + "  ·  " + when : app
-                }
-                font.pixelSize: Theme.textLabel
-                font.weight: Font.DemiBold
-                color: Theme.inkMuted
-            }
-            IconBtn {
-                visible: !root.replying
+            M3.IconButton {
+                anchors.right: parent.right; anchors.rightMargin: -8
+                anchors.verticalCenter: parent.verticalCenter
                 icon: "close"
-                size: 26
-                Layout.topMargin: -4
-                Layout.bottomMargin: -4
-                Layout.rightMargin: -6
+                tip: Lang.t("Close")
                 onClicked: root.dismissed()
             }
         }
 
         // ---- picture and text ----
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 12
+        Row {
+            width: parent.width
+            spacing: 14
             Item {
-                Layout.alignment: Qt.AlignTop
+                id: pic
                 visible: root.picture.length > 0 || root.own.length > 0
-                implicitWidth: 46
-                implicitHeight: 46
+                width: 52; height: 52
                 ClippingRectangle {
                     anchors.fill: parent
-                    radius: width / 2
-                    color: Theme.primaryContainer
+                    radius: 26
+                    color: M3.Md.tertiaryContainer
                     visible: root.picture.length > 0 && photo.status !== Image.Error
                     Image {
                         id: photo
                         anchors.fill: parent
                         source: root.picture
                         fillMode: Image.PreserveAspectCrop
-                        sourceSize: Qt.size(92, 92)
+                        sourceSize: Qt.size(104, 104)
                         asynchronous: true
-                        smooth: true
                     }
                 }
                 Rectangle {
                     anchors.fill: parent
-                    radius: width / 2
-                    color: Theme.primaryContainer
+                    radius: 16
+                    color: M3.Md.secondaryContainer
                     visible: root.picture.length === 0 || photo.status === Image.Error
-                    MIcon {
+                    M3.Icon {
                         anchors.centerIn: parent
-                        icon: root.own.length > 0 ? root.own : "notifications"
-                        filled: true
-                        size: 22
-                        color: Theme.inkOnPrimaryContainer
+                        name: root.own.length > 0 ? root.own : "notifications"
+                        size: 26; filled: true
+                        color: M3.Md.secondaryContainerInk
                     }
                 }
             }
-            ColumnLayout {
-                Layout.fillWidth: true
-                Layout.alignment: Qt.AlignVCenter
+            Column {
+                id: textCol
+                width: parent.width - (pic.visible ? 66 : 0)
                 spacing: 2
-                Label {
-                    Layout.fillWidth: true
-                    text: root.notification ? (root.notification.summary || Notifs.appTitle(root.notification)) : ""
+                M3.Txt {
+                    width: parent.width
                     elide: Text.ElideRight
-                    font.pixelSize: Theme.textBody + 1
-                    font.weight: Font.Bold
+                    role: "titleMedium"
+                    text: root.notification ? (root.notification.summary || root.app) : ""
                 }
-                Label {
-                    Layout.fillWidth: true
+                M3.Txt {
+                    width: parent.width
                     visible: text.length > 0
+                    role: "bodyMedium"
+                    color: M3.Md.surfaceVariantInk
                     text: root.notification ? root.notification.body : ""
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
                     maximumLineCount: 4
                     elide: Text.ElideRight
-                    lineHeight: 1.1
-                    color: Theme.alpha(Theme.ink, 0.78)
                 }
             }
         }
 
-        // ---- what the app offers (Reply, Mark as read, ...) ----
-        Flow {
-            Layout.fillWidth: true
-            Layout.topMargin: 2
-            visible: (root.buttons.length > 0 || root.canReply) && !root.replying
-            spacing: 6
-            Pressable {
-                visible: root.canReply
-                width: replyLabel.implicitWidth + 50
-                height: 34
-                color: Theme.primary
-                tint: Theme.inkOnPrimary
-                onClicked: { root.replying = true; answer.forceActiveFocus() }
-                Row {
-                    anchors.centerIn: parent
-                    spacing: 6
-                    MIcon { anchors.verticalCenter: parent.verticalCenter; icon: "reply"; size: 18; color: Theme.inkOnPrimary }
-                    Label {
-                        id: replyLabel
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: Lang.t("Reply")
-                        font.pixelSize: Theme.textLabel + 1
-                        font.weight: Font.DemiBold
-                        color: Theme.inkOnPrimary
-                    }
+        // ---- answer right here ----
+        Rectangle {
+            visible: root.canReply
+            width: parent.width; height: 52; radius: 26
+            color: M3.Md.surfaceContainerHighest
+            border.width: answer.activeFocus ? 2 : 0
+            border.color: M3.Md.primary
+            TextInput {
+                id: answer
+                x: 20
+                width: parent.width - 20 - 56
+                height: parent.height
+                verticalAlignment: TextInput.AlignVCenter
+                color: M3.Md.surfaceInk
+                selectionColor: M3.Md.primaryContainer
+                font.family: M3.Md.font
+                font.pixelSize: 16
+                clip: true
+                Keys.onReturnPressed: root.send()
+                Keys.onEnterPressed: root.send()
+                Keys.onEscapePressed: { text = ""; focus = false }
+                M3.Txt {
+                    visible: answer.text.length === 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    role: "bodyLarge"
+                    color: M3.Md.surfaceVariantInk
+                    text: root.notification && root.notification.inlineReplyPlaceholder ? root.notification.inlineReplyPlaceholder : Lang.t("Reply …")
                 }
             }
+            M3.Interactive {
+                anchors.right: parent.right; anchors.rightMargin: 6
+                anchors.verticalCenter: parent.verticalCenter
+                width: 40; height: 40
+                restRadius: 20; pressedRadius: 12
+                color: M3.Md.primary; ink: M3.Md.primaryInk
+                enabled: answer.text.trim().length > 0
+                opacity: enabled ? 1 : 0.5
+                Accessible.name: Lang.t("Send")
+                onClicked: root.send()
+                M3.Icon { anchors.centerIn: parent; name: "send"; size: 20; filled: true; color: M3.Md.primaryInk }
+            }
+        }
+
+        // ---- what the app offers (Mark as read, Open, ...) ----
+        Flow {
+            width: parent.width
+            visible: root.buttons.length > 0
+            spacing: 8
             Repeater {
                 model: root.buttons
-                Pressable {
-                    id: act
+                M3.Button {
                     required property var modelData
-                    width: actLabel.implicitWidth + 28
-                    height: 34
-                    color: Theme.secondaryContainer
-                    tint: Theme.inkOnSecondaryContainer
-                    onClicked: { act.modelData.invoke(); root.dismissed() }
-                    Label {
-                        id: actLabel
-                        anchors.centerIn: parent
-                        text: act.modelData.text
-                        font.pixelSize: Theme.textLabel + 1
-                        font.weight: Font.DemiBold
-                        color: Theme.inkOnSecondaryContainer
-                    }
+                    required property int index
+                    variant: index === 0 ? "tonal" : "text"
+                    text: modelData.text
+                    onClicked: { modelData.invoke(); root.dismissed() }
                 }
             }
-        }
-
-        // ---- answering ----
-        RowLayout {
-            Layout.fillWidth: true
-            visible: root.replying
-            spacing: 6
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: 40
-                radius: Theme.cornerM
-                color: Theme.surfaceContainerHighest
-                border.width: 2
-                border.color: Theme.primary
-                TextInput {
-                    id: answer
-                    anchors.fill: parent
-                    anchors.leftMargin: 14
-                    anchors.rightMargin: 14
-                    verticalAlignment: TextInput.AlignVCenter
-                    color: Theme.ink
-                    selectionColor: Theme.primaryContainer
-                    font.family: Theme.font
-                    font.features: ({ "liga": 0, "clig": 0 })
-                    font.pixelSize: Theme.textLabel + 1
-                    clip: true
-                    Keys.onReturnPressed: root.send()
-                    Keys.onEnterPressed: root.send()
-                    Keys.onEscapePressed: { text = ""; root.replying = false }
-                    Label {
-                        visible: answer.text.length === 0
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: root.notification && root.notification.inlineReplyPlaceholder ? root.notification.inlineReplyPlaceholder : Lang.t("Your answer")
-                        font.pixelSize: Theme.textLabel + 1
-                        color: Theme.inkMuted
-                    }
-                }
-            }
-            IconBtn { icon: "close"; size: 36; onClicked: { answer.text = ""; root.replying = false } }
-            IconBtn { icon: "send"; size: 36; selected: true; onClicked: root.send() }
         }
     }
 }

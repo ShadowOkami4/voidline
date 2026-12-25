@@ -2,8 +2,8 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
-import QtQuick.Layouts
 import qs.core
+import qs.m3 as M3
 import qs.services
 import qs.widgets
 
@@ -21,9 +21,13 @@ Scope {
     property var suggested: []
     property bool everything: false
     property bool always: false
+    // What the file is, in words ("PDF document"), and the app picked in the list.
+    property string kindName: ""
+    property var chosen: null
+    readonly property string ext: fileName.includes(".") ? fileName.split(".").pop().toUpperCase() : ""
 
     onPathChanged: {
-        kind = ""; current = ""; suggested = []; everything = false; always = false
+        kind = ""; kindName = ""; current = ""; suggested = []; everything = false; always = false; chosen = null
         if (path.length > 0) probe.running = true
     }
 
@@ -39,25 +43,29 @@ Scope {
         else {
             cmd.push(path)
             if (app.runInTerminal) cmd = [Apps.terminal, "-e"].concat(cmd)
-            Quickshell.execDetached(["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...Apps.appEnv].concat(cmd))
+            Quickshell.execDetached([...Apps.cleanEnv].concat(cmd))
         }
         Shell.openWithPath = ""
     }
 
     Process {
         id: probe
-        command: ["sh", "-c", "t=$(xdg-mime query filetype \"$1\" 2>/dev/null); echo \"@@$t\"; LC_ALL=C gio mime \"$t\" 2>/dev/null", "sh", root.path]
+        command: ["sh", "-c", "t=$(xdg-mime query filetype \"$1\" 2>/dev/null); echo \"@@$t\"; echo \"##$(gio info -a standard::description \"$1\" 2>/dev/null | sed -n 's/^ *standard::description: //p')\"; LC_ALL=C gio mime \"$t\" 2>/dev/null", "sh", root.path]
         stdout: StdioCollector {
             onStreamFinished: {
                 const apps = []
                 for (const line of text.split("\n")) {
                     if (line.startsWith("@@")) { root.kind = line.slice(2).trim(); continue }
+                    if (line.startsWith("##")) { root.kindName = line.slice(2).trim(); continue }
                     const def = line.match(/^Default application for .*: (\S+\.desktop)\s*$/)
                     if (def) root.current = def[1]
                     else if (/^\s+\S+\.desktop\s*$/.test(line) && !apps.includes(line.trim())) apps.push(line.trim())
                 }
                 const found = apps.map(a => root.entry(a)).filter(e => e && !e.noDisplay)
+                // the default first, it is the one picked
+                found.sort((a, b) => (b.id + ".desktop" === root.current) - (a.id + ".desktop" === root.current))
                 root.suggested = found
+                root.chosen = found.length > 0 ? found[0] : null
                 // Nothing suggested: go straight to the full list.
                 if (found.length === 0) root.everything = true
             }
@@ -71,159 +79,165 @@ Scope {
             id: win
             anchors { top: true; bottom: true; left: true; right: true }
             exclusiveZone: Shell.coverZone
-            color: Theme.alpha("#000000", 0.5)
+            color: M3.Md.alpha(M3.Md.scrim, 0.5)
             WlrLayershell.namespace: "voidline-openwith"
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
             readonly property var shown: root.everything ? Apps.search(filter.text) : root.suggested
+            // the picked app: the one clicked, else the default, else the first
+            readonly property var pick: root.chosen ?? (shown.find(a => a.id + ".desktop" === root.current) ?? (shown.length > 0 ? shown[0] : null))
+            function go() { if (win.pick) root.open(win.pick) }
 
             MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: Shell.openWithPath = "" }
 
-            Rectangle {
+            SysDialog {
+                id: card
                 anchors.centerIn: parent
-                width: 460
-                height: body.implicitHeight + 48
-                radius: Theme.cornerXXL
-                color: Theme.surfaceContainerHigh
-                MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
+                width: Math.min(540, parent.width - 32)
+                icon: "open_in_new"; lobes: 6
+                fill: M3.Md.secondaryContainer; ink: M3.Md.secondaryContainerInk
+                title: Lang.t("Open with")
+                focus: !root.everything
+                Keys.onEscapePressed: Shell.openWithPath = ""
+                Keys.onReturnPressed: win.go()
+                Keys.onEnterPressed: win.go()
 
-                ColumnLayout {
-                    id: body
-                    x: 24
-                    y: 24
-                    width: parent.width - 48
-                    spacing: 12
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 2
-                        Label {
-                            Layout.fillWidth: true
-                            leftPadding: 6
-                            text: Lang.t("Open with")
-                            font.pixelSize: 24
-                            font.weight: Font.Black
+                // the file
+                Rectangle {
+                    width: parent.width; height: 64; radius: 20
+                    color: M3.Md.surfaceContainerHighest
+                    Row {
+                        x: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 12
+                        width: parent.width - 28
+                        Item {
+                            width: 32; height: 32; anchors.verticalCenter: parent.verticalCenter
+                            Image {
+                                id: kindIcon
+                                anchors.fill: parent
+                                sourceSize: Qt.size(64, 64)
+                                source: root.kind ? Quickshell.iconPath(root.kind.replace("/", "-"), true) : ""
+                                visible: status === Image.Ready
+                            }
+                            M3.Icon { anchors.centerIn: parent; visible: !kindIcon.visible; name: "draft"; size: 28; color: M3.Md.primary }
                         }
-                        Label {
-                            Layout.fillWidth: true
-                            leftPadding: 6
-                            elide: Text.ElideMiddle
-                            text: root.fileName
-                            color: Theme.inkMuted
-                        }
-                    }
-
-                    Rectangle {
-                        visible: root.everything
-                        Layout.fillWidth: true
-                        implicitHeight: 46
-                        radius: filter.activeFocus ? Theme.cornerM : height / 2
-                        color: Theme.surfaceContainerHighest
-                        Behavior on radius { Spring {} }
-                        MIcon { id: glass; x: 16; anchors.verticalCenter: parent.verticalCenter; icon: "search"; size: 20; color: Theme.inkMuted }
-                        TextInput {
-                            id: filter
-                            anchors.left: glass.right
-                            anchors.leftMargin: 10
-                            anchors.right: parent.right
-                            anchors.rightMargin: 16
+                        Column {
                             anchors.verticalCenter: parent.verticalCenter
-                            color: Theme.ink
-                            selectionColor: Theme.primaryContainer
-                            font.family: Theme.font
-                            font.features: ({ "liga": 0, "clig": 0 })
-                            font.pixelSize: Theme.textBody
-                            clip: true
-                            focus: true
-                            onVisibleChanged: if (visible) forceActiveFocus()
-                            Component.onCompleted: forceActiveFocus()
-                            Keys.onEscapePressed: Shell.openWithPath = ""
-                            Keys.onReturnPressed: if (win.shown.length > 0) root.open(win.shown[0])
-                            Label {
-                                visible: filter.text.length === 0
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: Lang.t("Search apps")
-                                color: Theme.inkMuted
-                            }
-                        }
-                    }
-
-                    ListView {
-                        id: appChoices
-                        Layout.fillWidth: true
-                        implicitHeight: Math.min(330, contentHeight)
-                        clip: true
-                        spacing: 4
-                        boundsBehavior: Flickable.StopAtBounds
-                        SettingsWheel { view: appChoices }
-                        model: win.shown
-                        delegate: Pressable {
-                            id: row
-                            required property var modelData
-                            readonly property bool current: modelData.id + ".desktop" === root.current
-                            width: ListView.view.width
-                            height: 52
-                            wheelEnabled: false
-                            color: current ? Theme.secondaryContainer : Theme.surfaceContainerHighest
-                            restRadius: current ? Theme.cornerFull : Theme.cornerM
-                            pressedRadius: Theme.cornerS
-                            onClicked: root.open(modelData)
-                            AppIcon { id: appIcon; x: 14; anchors.verticalCenter: parent.verticalCenter; size: 28; icon: row.modelData.icon; name: row.modelData.name }
-                            Label {
-                                anchors.left: appIcon.right
-                                anchors.leftMargin: 14
-                                anchors.right: parent.right
-                                anchors.rightMargin: 14
-                                anchors.verticalCenter: parent.verticalCenter
-                                elide: Text.ElideRight
-                                text: row.modelData.name + (row.current ? "  ·  " + Lang.t("default") : "")
-                                font.weight: row.current ? Font.Bold : Font.Normal
-                                color: row.current ? Theme.inkOnSecondaryContainer : Theme.ink
-                            }
-                        }
-                    }
-                    Label {
-                        visible: win.shown.length === 0
-                        Layout.fillWidth: true
-                        horizontalAlignment: Text.AlignHCenter
-                        text: Lang.t("No apps found")
-                        color: Theme.inkMuted
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Layout.topMargin: 4
-                        spacing: 12
-                        Toggle { checked: root.always; onToggled: v => root.always = v }
-                        Label {
-                            Layout.fillWidth: true
-                            wrapMode: Text.Wrap
-                            text: Lang.t("Always use for this kind of file")
-                        }
-                    }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 8
-                        Pressable {
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 1
-                            implicitHeight: 50
-                            color: Theme.surfaceContainerHighest
-                            onClicked: Shell.openWithPath = ""
-                            Label { anchors.centerIn: parent; text: Lang.t("Cancel"); font.weight: Font.DemiBold }
-                        }
-                        Pressable {
-                            visible: !root.everything
-                            Layout.fillWidth: true
-                            Layout.preferredWidth: 1
-                            implicitHeight: 50
-                            color: Theme.surfaceContainerHighest
-                            onClicked: root.everything = true
-                            Label { anchors.centerIn: parent; text: Lang.t("Other apps"); font.weight: Font.DemiBold }
+                            width: parent.width - 44
+                            M3.Txt { width: parent.width; elide: Text.ElideMiddle; role: "titleMedium"; text: root.fileName }
+                            M3.Txt { width: parent.width; elide: Text.ElideRight; role: "bodySmall"; color: M3.Md.surfaceVariantInk; visible: text.length > 0
+                                text: root.kindName || root.kind }
                         }
                     }
                 }
+
+                // search, once the whole list is shown
+                Rectangle {
+                    visible: root.everything
+                    width: parent.width; height: 56
+                    radius: 28
+                    color: M3.Md.surfaceContainerHighest
+                    M3.Icon { id: glass; x: 18; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 22; color: M3.Md.surfaceVariantInk }
+                    TextInput {
+                        id: filter
+                        anchors.left: glass.right; anchors.leftMargin: 12
+                        anchors.right: parent.right; anchors.rightMargin: 20
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: M3.Md.surfaceInk
+                        selectionColor: M3.Md.primaryContainer
+                        font.family: M3.Md.font
+                        font.features: ({ "liga": 0, "clig": 0 })
+                        font.pixelSize: 16
+                        clip: true
+                        focus: root.everything
+                        onVisibleChanged: if (visible) forceActiveFocus()
+                        onTextChanged: root.chosen = null
+                        Keys.onEscapePressed: Shell.openWithPath = ""
+                        Keys.onReturnPressed: win.go()
+                        M3.Txt {
+                            visible: filter.text.length === 0
+                            anchors.verticalCenter: parent.verticalCenter
+                            role: "bodyLarge"; color: M3.Md.surfaceVariantInk
+                            text: Lang.t("Search apps")
+                        }
+                    }
+                }
+
+                // the apps; the picked one is filled
+                ListView {
+                    id: appChoices
+                    width: parent.width
+                    height: Math.min(320, contentHeight)
+                    visible: count > 0
+                    clip: true
+                    spacing: 4
+                    boundsBehavior: Flickable.StopAtBounds
+                    SettingsWheel { view: appChoices }
+                    model: win.shown
+                    delegate: M3.Interactive {
+                        id: row
+                        required property var modelData
+                        required property int index
+                        readonly property bool picked: !!win.pick && win.pick.id === modelData.id
+                        readonly property bool isDefault: modelData.id + ".desktop" === root.current
+                        width: ListView.view.width
+                        height: 60
+                        restRadius: picked ? M3.Md.cornerXL : 8
+                        pressedRadius: 8
+                        color: picked ? M3.Md.secondaryContainer : M3.Md.surfaceContainer
+                        ink: picked ? M3.Md.secondaryContainerInk : M3.Md.surfaceInk
+                        // a second click on the picked one opens it
+                        onClicked: picked ? root.open(modelData) : root.chosen = modelData
+                        AppIcon { id: appIcon; x: 16; anchors.verticalCenter: parent.verticalCenter; size: 32; icon: row.modelData.icon; name: row.modelData.name }
+                        M3.Txt {
+                            anchors.left: appIcon.right; anchors.leftMargin: 14
+                            anchors.right: parent.right; anchors.rightMargin: 50
+                            anchors.verticalCenter: parent.verticalCenter
+                            elide: Text.ElideRight
+                            role: "bodyLarge"
+                            color: row.picked ? M3.Md.secondaryContainerInk : M3.Md.surfaceInk
+                            text: row.modelData.name + (row.isDefault ? "  ·  " + Lang.t("default") : "")
+                        }
+                        M3.Icon { visible: row.picked; anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter
+                            name: "check"; size: 22; color: M3.Md.secondaryContainerInk }
+                    }
+                }
+                M3.Txt {
+                    visible: win.shown.length === 0
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    role: "bodyLarge"; color: M3.Md.surfaceVariantInk
+                    text: Lang.t("No apps found")
+                }
+
+                // once or from now on
+                M3.Segmented {
+                    width: parent.width; fill: true
+                    visible: root.kind.length > 0
+                    value: root.always ? "always" : "once"
+                    options: [{ id: "once", label: Lang.t("Just this once") },
+                              { id: "always", label: root.ext ? Lang.t("Always for %1", root.ext) : Lang.t("Always for this kind") }]
+                    onPicked: id => root.always = id === "always"
+                }
+
+                Item {
+                    width: parent.width; height: 56
+                    M3.Button {
+                        anchors.left: parent.left; anchors.leftMargin: -12
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: !root.everything
+                        variant: "text"
+                        text: Lang.t("Other apps")
+                        onClicked: root.everything = true
+                    }
+                    Row {
+                        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                        spacing: 8
+                        M3.Button { variant: "text"; size: "medium"; text: Lang.t("Cancel"); onClicked: Shell.openWithPath = "" }
+                        M3.Button { variant: "filled"; size: "medium"; text: Lang.t("Open##verb"); enabled: win.shown.length > 0; onClicked: win.go() }
+                    }
+                }
+                Component.onCompleted: if (!root.everything) forceActiveFocus()
             }
         }
     }

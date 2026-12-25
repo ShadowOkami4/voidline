@@ -6,8 +6,12 @@ import QtQuick
 import qs.core
 
 // Processor, memory and temperature at a glance. Reads /proc only while
-// something is showing the numbers, every two seconds: `watching` for one
-// user, or count up `users` for each of several (the widgets).
+// something is showing the numbers: `watching` for one user, or count up
+// `users` for each of several (the widgets).
+// How often: every 2 s, unless a view asks for faster (`rate(key, ms)`,
+// down to 100 ms, like btop); the fastest asked wins. One small reader
+// runs for as long as anyone watches and prints a line per reading, so a
+// fast rate costs no new process each time.
 Singleton {
     id: root
 
@@ -19,37 +23,71 @@ Singleton {
     property int temperature: 0     // degrees C, 0 when unknown
     property int uptime: 0          // seconds since the computer started
 
-    property var last: null
+    // Rates asked by views: key -> ms. `interval` is the fastest of them.
+    property var rates: ({})
+    function rate(key, ms) {
+        const r = Object.assign({}, rates)
+        if (ms > 0) r[key] = Math.max(100, Math.round(ms)); else delete r[key]
+        rates = r
+    }
+    readonly property int interval: {
+        const v = Object.values(rates)
+        return v.length ? Math.min(...v) : 2000
+    }
+    readonly property bool active: watching || users > 0
 
+    function take(d) {
+        if (d.cpu !== null && d.cpu !== undefined) cpu = d.cpu
+        if (d.mt > 0) { memory = 1 - d.ma / d.mt; memoryGb = (d.mt - d.ma) / 1048576 }
+        temperature = d.t || 0
+        uptime = d.up || 0
+    }
+
+    readonly property string script: `import sys, time, glob, json
+iv = max(0.1, float(sys.argv[1]) / 1000)
+zones = glob.glob('/sys/class/thermal/thermal_zone*/temp')
+prev = None
+def num(p):
+    try:
+        with open(p) as f: return int(f.read().strip() or 0)
+    except Exception: return 0
+while True:
+    with open('/proc/stat') as f: n = [int(x) for x in f.readline().split()[1:]]
+    idle = n[3] + (n[4] if len(n) > 4 else 0); tot = sum(n)
+    cpu = None if prev is None or tot <= prev[1] else 1 - (idle - prev[0]) / (tot - prev[1])
+    prev = (idle, tot)
+    mt = ma = 0
+    with open('/proc/meminfo') as f:
+        for l in f:
+            if l.startswith('MemTotal:'): mt = int(l.split()[1])
+            elif l.startswith('MemAvailable:'): ma = int(l.split()[1]); break
+    t = max([num(z) for z in zones] or [0]) // 1000
+    with open('/proc/uptime') as f: up = int(float(f.read().split()[0]))
+    print(json.dumps({'cpu': cpu, 'mt': mt, 'ma': ma, 't': t, 'up': up}), flush=True)
+    time.sleep(iv)
+`
+
+    // Through voidlined when it is there; otherwise a small reader of our
+    // own (a new rate restarts it).
+    Binding { target: Backend; property: "sysRate"; value: root.active ? root.interval : 0 }
+    Connections { target: Backend; function onSys(d) { root.take(d) } }
     Process {
-        id: read
-        command: ["sh", "-c", "head -n 1 /proc/stat; awk '/MemTotal/ {t=$2} /MemAvailable/ {a=$2} END {print \"mem\", t, a}' /proc/meminfo; t=0; for z in /sys/class/thermal/thermal_zone*/temp; do v=$(cat \"$z\" 2>/dev/null) && [ \"$v\" -gt \"$t\" ] && t=$v; done; echo \"temp $t\"; echo \"up $(cut -d. -f1 /proc/uptime)\""]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                for (const line of text.split("\n")) {
-                    const p = line.trim().split(/\s+/)
-                    if (p[0] === "cpu") {
-                        const n = p.slice(1).map(Number)
-                        const idle = n[3] + (n[4] || 0), total = n.reduce((a, b) => a + b, 0)
-                        if (root.last && total > root.last.total)
-                            root.cpu = 1 - (idle - root.last.idle) / (total - root.last.total)
-                        root.last = { idle: idle, total: total }
-                    } else if (p[0] === "mem") {
-                        const total = Number(p[1]), free = Number(p[2])
-                        if (total > 0) { root.memory = 1 - free / total; root.memoryGb = (total - free) / 1048576 }
-                    } else if (p[0] === "temp") root.temperature = Math.round(Number(p[1]) / 1000)
-                    else if (p[0] === "up") root.uptime = Number(p[1]) || 0
-                }
-            }
+        id: stream
+        property bool paused: false
+        running: root.active && !paused && !Backend.connected
+        command: Shell.solo("sysload", ["python3", "-u", "-c", root.script, String(root.interval)])
+        stdout: SplitParser {
+            onRead: line => { try { root.take(JSON.parse(line)) } catch (e) {} }
         }
     }
+    onIntervalChanged: if (stream.running) { stream.paused = true; resume.restart() }
+    Timer { id: resume; interval: 120; onTriggered: stream.paused = false }
+
     // One reading now, for things that only need it once (the uptime).
-    function once() { if (!read.running) read.running = true }
-    Timer {
-        interval: 2000
-        running: root.watching || root.users > 0
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: read.running = true
+    Process {
+        id: single
+        command: ["sh", "-c", "cut -d. -f1 /proc/uptime"]
+        stdout: StdioCollector { onStreamFinished: root.uptime = Number(text.trim()) || root.uptime }
     }
+    function once() { if (!single.running && !stream.running && !(Backend.connected && root.active)) single.running = true }
 }

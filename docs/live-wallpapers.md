@@ -104,6 +104,54 @@ Under Settings → Wallpaper & colours, for whichever live wallpaper is in use:
 | Pause behind windows | `livePauseWhenCovered` | on |
 | Pause on battery | `livePauseOnBattery` | on |
 
+Behind windows means on that screen alone: its workspace in view holds a window
+that is not floating (tiled, maximised or fullscreen). Floating windows leave
+most of the desktop in sight and do not count. Desktop widgets follow the same
+rule for their live effects, whatever this setting says.
+
 Measured on a Ryzen 7 7840HS at 2560 x 1600, as a share of one CPU core for the
 shell process: a still wallpaper 0%, a bundled live wallpaper about 7-8% at
 30 fps and about 4% at 15 fps, and 0% while paused.
+
+## Web wallpapers and heavy scenes
+
+- **Web wallpapers** (for example Custom Particles) run in the browser inside
+  linux-wallpaperengine (CEF). With a current glibc that browser stops at its
+  start: it looks up glibc's functions behind itself and waits for itself
+  forever. Voidline starts renderers of web wallpapers with the program's own
+  `libcef.so` loaded first (`LD_PRELOAD`), which fixes it, and puts the
+  program's folder (`/opt/linux-wallpaperengine`) behind its own library so
+  the browser finds its data files.
+- **Memory of big scenes.** Every screen runs its own renderer, and each loads
+  the scene again. Scenes with many video textures (a room with a dozen
+  videos) used a decoder with all cores and a read-ahead buffer for each.
+  Voidline's library now gives each video two decoder threads and a short
+  buffer. A renderer that takes over 2.5 GB is also stopped before its
+  replacement starts, so the two never hold memory together (a short gap).
+- **Changing a wallpaper's settings** (the sliders and switches of a scene)
+  no longer starts a new renderer when Voidline's library is in use: the shell
+  writes them to `$XDG_RUNTIME_DIR/voidline/engine/<screen>.props` and the
+  running scene takes them over within a quarter of a second, with no reload
+  and no second copy in memory. A restart still happens for the settings that
+  are part of the command (sound, particles, frame rate, fit). Not every
+  setting of every scene reacts live; some scenes read a value only once.
+
+## The wallpaper on the lock screen
+
+While locked, the wallpaper plays on the lock screen itself, and the
+desktop's own copy rests so nothing is drawn twice:
+
+- **Pictures, videos and live (QML) wallpapers** run inside the lock surface
+  (silent). The desktop's video or live wallpaper is paused until unlocked.
+- **Wallpaper Engine scenes** are drawn by another program, below the lock,
+  and cannot be shown through it. With Voidline's build of the renderer the
+  lock asks for copy mode 2 (`copy 2` in `<screen>.glass`): the renderer then
+  writes a copy of the screen to `<screen>.ppm`, which the lock shows over the
+  scene's picture. How often and how large is a setting (Settings → Lock
+  screen: `lockFps`, 0 = every frame, the default; `lockSharp`, 0 = the
+  screen's width, the default). The line in `<screen>.glass` is
+  `copy 2 <fps> <width>`. The renderer keeps
+  running only for that; it goes back to copy mode 0 when unlocked. Without
+  the patched renderer the lock shows the scene's picture.
+- The lock dims the picture (Theme surface at 72 %) so the clock and widgets
+  stay readable.

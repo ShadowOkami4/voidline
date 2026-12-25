@@ -3,6 +3,7 @@ pragma Singleton
 import Quickshell
 import Quickshell.Bluetooth
 import Quickshell.Io
+import Quickshell.Services.Pipewire
 import QtQuick
 import qs.core
 
@@ -103,12 +104,49 @@ else echo power; fi`, "sh", device?.adapterId || ""]
         pendingDevice = d
         deadline.restart()
         if (action === "pair") d.pair()
-        else if (action === "connect") d.connect()
+        else if (action === "connect") connectDevice(d)
         else d.disconnect()
     }
     readonly property bool succeeded: !!pendingDevice && (operation === "pair"
         ? pendingDevice.paired || pendingDevice.bonded
-        : operation === "connect" ? pendingDevice.connected : !pendingDevice.connected)
+        : operation === "connect" ? ready(pendingDevice) : !pendingDevice.connected)
+
+    // ---- stereo audio -----------------------------------------------------------------
+    // Headphones often link up in the hands-free profile only, or with no
+    // audio profile at all: BlueZ says "connected" but PipeWire has no output.
+    // For those, connecting asks for A2DP (the stereo sink UUID) explicitly
+    // and "connected" means a bluez_output node for that address exists.
+    readonly property var audioOutputs: Pipewire.nodes.values.filter(n => n.isSink && !n.isStream && (n.name || "").startsWith("bluez_output."))
+    readonly property string connectingAudio: audioConnect.running ? audioConnect.address : ""
+    function headphones(d) { return /headset|headphone/.test(d?.icon || "") }
+    function ready(d) {
+        if (!d) return false
+        if (!(d.paired || d.bonded) || !headphones(d)) return d.connected
+        const address = String(d.address || "").replace(/:/g, "_").toLowerCase()
+        return address.length > 0 && audioOutputs.some(n => n.name.toLowerCase().startsWith("bluez_output." + address + "."))
+    }
+    // Linked, but without a stereo output yet.
+    function audioMissing(d) { return !!d && d.connected && !ready(d) }
+    function connectDevice(d) {
+        if (!(d.paired || d.bonded) || !headphones(d) || audioConnect.running) { d.connect(); return }
+        audioConnect.address = d.address
+        audioConnect.running = true
+    }
+    Process {
+        id: audioConnect
+        property string address: ""
+        command: ["sh", "-c", `
+ctl=$(command -v bluetoothctl) || ctl="$HOME/.local/lib/voidline/bluetoothctl"
+[ -x "$ctl" ] || exit 127
+exec timeout 20 "$ctl" connect "$1" 0000110b-0000-1000-8000-00805f9b34fb`, "sh", address]
+        onExited: code => {
+            // Success is judged by the PipeWire node (see `succeeded`), not the exit code.
+            if (code === 0 || root.pendingDevice?.address !== audioConnect.address || root.succeeded) return
+            root.issue = code === 127 ? Lang.t("Pairing needs bluetoothctl. Install bluez-utils.")
+                : Lang.t("Stereo audio did not connect. Check that the headphones are in range and available for stereo audio.")
+            root.clearOperation()
+        }
+    }
     onSucceededChanged: if (succeeded) Qt.callLater(checkResult)
     function checkResult() { if (succeeded) { issue = ""; clearOperation() } }
     Connections {
@@ -128,7 +166,8 @@ else echo power; fi`, "sh", device?.adapterId || ""]
     }
     Timer {
         id: deadline
-        interval: root.operation === "pair" ? 45000 : 15000
+        // Longer than the 20 s an A2DP connect may take.
+        interval: root.operation === "pair" ? 45000 : 22000
         onTriggered: {
             if (!root.succeeded) {
                 if (root.operation === "pair" && root.pendingDevice?.pairing) root.pendingDevice.cancelPair()
@@ -145,7 +184,7 @@ else echo power; fi`, "sh", device?.adapterId || ""]
         .sort((a, b) => (b.connected - a.connected) || a.name.localeCompare(b.name))
     readonly property var nearby: all.filter(d => !(d.paired || d.bonded || d.connected) && d.name.length > 0)
         .sort((a, b) => a.name.localeCompare(b.name))
-    readonly property var connected: mine.filter(d => d.connected)
+    readonly property var connected: mine.filter(d => ready(d))
 
     function setOn(v) {
         issue = ""
@@ -202,7 +241,8 @@ else echo power; fi`, "sh", device?.adapterId || ""]
 
     function answer(text) {
         if (!ask) return
-        agent.write(text + "\n")
+        if (Backend.connected) Backend.btAnswer(text)
+        else agent.write(text + "\n")
         answered = Date.now()
         ask = null
     }
@@ -211,7 +251,8 @@ else echo power; fi`, "sh", device?.adapterId || ""]
         const kind = ask.kind
         answered = Date.now()
         ask = null
-        if (kind === "confirm" || kind === "accept" || kind === "service") agent.write("no\n")
+        if (Backend.connected && kind !== "show") Backend.btAnswer("no")
+        else if (kind === "confirm" || kind === "accept" || kind === "service") agent.write("no\n")
         // A question that waits for a code is ended by stopping the pairing.
         else for (const d of all) if (d.pairing) d.cancelPair()
     }
@@ -240,6 +281,21 @@ else echo power; fi`, "sh", device?.adapterId || ""]
         heard = ""
     }
 
+    // Through voidlined when it is there: it is the agent then, for every
+    // shell at once, and puts its questions here.
+    Binding { target: Backend; property: "btWanted"; value: root.on }
+    readonly property bool viaBackend: Backend.connected
+    onViaBackendChanged: { ask = null; agentReady = viaBackend && Backend.btReady; if (viaBackend) agentIssue = "" }
+    Connections {
+        target: Backend
+        function onBtReadyChanged() { if (root.viaBackend) { root.agentReady = Backend.btReady; if (Backend.btReady) root.agentIssue = "" } }
+        function onBtAsk(a) {
+            if (!root.viaBackend) return
+            if (a.kind === "show" && root.ask && root.ask.kind === "show" && root.ask.code === a.code) return
+            root.ask = { kind: a.kind, code: a.code || "" }
+        }
+        function onBtCancel() { if (root.viaBackend) root.ask = null }
+    }
     Timer {
         id: agentCheck
         interval: 8000
@@ -247,16 +303,17 @@ else echo power; fi`, "sh", device?.adapterId || ""]
     }
     Process {
         id: agent
-        command: ["sh", "-c", `
+        command: Shell.solo("bt-agent", ["sh", "-c", `
 ctl=$(command -v bluetoothctl) || ctl="$HOME/.local/lib/voidline/bluetoothctl"
 [ -x "$ctl" ] || exit 127
-exec "$ctl" --agent KeyboardDisplay`]
-        running: root.on
+exec "$ctl" --agent KeyboardDisplay`])
+        running: root.on && !Backend.connected
         stdinEnabled: true
         onStarted: { agentCheck.restart(); root.heard = ""; write("default-agent\n") }
         stdout: SplitParser { splitMarker: ""; onRead: data => root.hear(data) }
         onExited: code => {
             agentCheck.stop()
+            if (Backend.connected) { root.agentReady = Backend.btReady; return }
             root.agentReady = false
             root.ask = null
             if (!root.on) return
@@ -266,7 +323,7 @@ exec "$ctl" --agent KeyboardDisplay`]
         }
     }
     // bluetoothctl ends when the Bluetooth service restarts; start it again.
-    Timer { id: again; interval: 5000; onTriggered: if (root.on && !agent.running) agent.running = true }
+    Timer { id: again; interval: 5000; onTriggered: if (root.on && !agent.running && !Backend.connected) agent.running = true }
 
     function glyph(d) {
         const i = d.icon || ""

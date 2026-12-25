@@ -1,0 +1,21 @@
+#!/bin/sh
+# Files > right-click > Scripts > Open in yazi
+# Opens the folder (or the one holding the selected file) in yazi, in the
+# terminal chosen in Voidline Settings.
+p=$(printf '%s\n' "$NAUTILUS_SCRIPT_SELECTED_FILE_PATHS" | head -n 1)
+[ -n "$p" ] || p=$1              # Thunar passes the path as an argument
+[ -e "$p" ] || p=$PWD
+command -v yazi >/dev/null || { notify-send -a Voidline "yazi is not installed" 2>/dev/null; exit 1; }
+cfg="${XDG_CONFIG_HOME:-$HOME/.config}/voidline/config.json"
+term=$(sed -n 's/.*"terminal": *"\([^"]*\)".*/\1/p' "$cfg" 2>/dev/null | head -n 1)
+for t in "$term" ghostty kitty foot alacritty wezterm konsole gnome-terminal xterm; do
+    [ -n "$t" ] && command -v "$t" >/dev/null && break
+done
+case $t in
+    kitty) set -- ;;
+    gnome-terminal) set -- -- ;;
+    wezterm) set -- start -- ;;
+    *) set -- -e ;;
+esac
+dir=$p; [ -d "$dir" ] || dir=$(dirname "$p")
+cd "$dir" && exec env -u QT_SCALE_FACTOR -u MALLOC_CONF "$t" "$@" yazi "$p"

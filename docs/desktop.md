@@ -22,7 +22,11 @@ This work was checked against cba7ea0. The evidence below distinguishes the owne
 
 ### Boot boundary
 
-The wizard only stages optional artwork under installer/artwork.*. Legacy --plymouth copies theme assets system-wide. Neither path activates a splash or rebuilds an image. Detecting GRUB files does not establish the running loader, signing chain, encrypted boot flow or a usable fallback. No automatic boot activation is implemented.
+The wizard stages optional artwork by default under installer/artwork.*. The explicit --plymouth command activates the splash on the supported linux-zen GRUB layout. It builds a separate initramfs candidate and adds the splash option only to normal linux-zen lines in the current GRUB menu. EFI files, signed kernels and other menu sections are outside that update. Detecting GRUB files does not establish the running loader, signing chain, encrypted boot flow or a usable fallback. GRUB theme activation is limited to the supported guest path below.
+
+In a disposable QEMU/KVM guest with an existing GRUB menu, the wizard can also activate either theme after a separate choice. Plymouth activation supports the stock mkinitcpio linux image preset. The installer stores originals in /var/backups/voidline-boot.* and compares boot entries and their targets before publishing the candidate GRUB menu. Record the backup path before reboot. From rescue media, restore the saved files to their original paths if the guest cannot boot.
+
+The December 2026 Arch ISO test provisioned a minimal BIOS guest on a dedicated virtual disk, then ran the full preset for Hyprland and Niri with SDDM and both boot themes. The reboot reached the themed GRUB menu and SDDM. The installer-selected Plymouth theme was present in the rebuilt initramfs and its boot service started. A separate capture run put the guest VGA console first for display, suppressed boot messages and ignored the serial console for Plymouth, which showed the animated splash between GRUB and SDDM. Secure Boot, encrypted startup and physical hardware remain outside this result.
 
 For a disposable clone, preserve known-good boot media, images, boot entries, command lines, theme and generator inputs. Verify recovery first. With mkinitcpio review all drop-ins, place plymouth after udev or systemd and before the relevant unlock hook, select the installed theme and add splash to a separate test entry while retaining all existing parameters. Build a separate test image with the correct preset and signing workflow. For dracut or unified images follow the distribution's matching build path. Test visible password entry, failed unlock, Escape, fallback image and normal shutdown. The splash-wait override is omitted to avoid blocking login. See [Arch Plymouth](https://wiki.archlinux.org/title/Plymouth).
 
@@ -87,3 +91,30 @@ Run the scripts under tests with Bash on a disposable Arch account. desktop uses
 | Clock and blur | Report only | No speculative geometry changes | Existing widget and Bar.qml | Static review | Need exact transition and compositor blur reproduction |
 | Network and app theme | Enhancement | Hardware-aware Wi-Fi and GTK ownership guard | Network, QuickSettings, Appearance | Component checks | Hotplug, manual GTK edits and Qt restoration |
 | Shortcuts | Enhancement | Optional toggle and reversible workspace visit | Compositor, shell.qml, Keybinds | Generated bindings | Deliberate focus changes, pinned windows and multi-output restore |
+
+## Lock screen widgets
+
+Settings → Lock screen. The clock (large, medium, small, hidden) and the
+same widget cards as the desktop, in four zones around the password field:
+top, left, right and bottom. Pick a card in the miniature to change its
+variant, glass look, corners and so on, move it within its zone or to another
+zone, or remove it. "Preview the lock screen" shows the real thing in an
+ordinary window; nothing is locked and nothing typed goes anywhere.
+
+Stored with the other widgets in `~/.config/voidline/.widgets.json`:
+`lock` (cards with `id`, `kind`, `zone`, `options`), `lockSet` (false = the
+default, a media card that hides when nothing plays), `lockClock`,
+`lockStatus`. Beside the field there is room only on screens at least 1200
+logical pixels wide; on narrower ones the side zones move to the bottom, and a
+zone whose cards do not fit shrinks.
+
+Only kinds that show nothing private are offered: clock, weather, media,
+battery, system load, sound, calendar (month), timer, power mode and
+storage. The agenda and the phone widget are left out on purpose, and so is
+recording (it has a button that starts something). Cards are only drawn;
+they never see the password, and PAM still does the check.
+
+Looks to start from (Classic, Minimal, Dashboard, Side) set the clock, the
+position of the clock and field (middle, left or right: `lockLayout`) and the
+cards in one go. A picked card is edited with the same option list as desktop
+and bar widgets (`settings/WidgetOptionList.qml`), including colours and size.

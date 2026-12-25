@@ -346,9 +346,10 @@ systemctl --user restart opentabletdriver.service && sleep 3 && systemctl --user
 
     // Tablets come and go: look again when one is plugged in.
     Timer { interval: 1500; running: true; onTriggered: root.refresh() }
+    Connections { target: Backend; function onUdev(subsystem, action) { if (root.installed && subsystem === "hid") settle.restart() } }
     Process {
-        running: root.installed
-        command: ["sh", "-c", "exec udevadm monitor --udev --subsystem-match=hid 2>/dev/null"]
+        running: root.installed && !Backend.connected
+        command: Shell.solo("udev-hid", ["sh", "-c", "exec udevadm monitor --udev --subsystem-match=hid 2>/dev/null"])
         stdout: SplitParser { onRead: line => { if (/ (add|remove) /.test(line)) settle.restart() } }
     }
     Timer { id: settle; interval: 2500; onTriggered: root.refresh() }

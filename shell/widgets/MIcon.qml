@@ -16,6 +16,8 @@ Text {
     verticalAlignment: Text.AlignVCenter
     // Without the icon font the ligature name would render as a long word.
     visible: Theme.iconFontAvailable
-    // Scalable glyphs where the symbol is drawn larger than it is (Theme.scaledUp).
-    renderType: Theme.scaledUp(this) ? Text.QtRendering : Text.NativeRendering
+    // Scalable glyphs where the symbol is drawn larger than it is
+    // (Theme.scaledUp): drawn from its outline, since Qt's distance-field
+    // text ignores the font's fill and weight (a hollow, thin pause symbol).
+    renderType: Theme.scaledUp(this) ? Text.CurveRendering : Text.NativeRendering
 }

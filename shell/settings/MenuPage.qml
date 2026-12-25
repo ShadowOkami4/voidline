@@ -3,6 +3,7 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 import qs.core
+import qs.m3 as M3
 import qs.services
 import qs.widgets
 
@@ -22,6 +23,8 @@ ColumnLayout {
     // installed app, "own" was added here.
     property var edited: ({})
     property string query: ""
+    // Inside the Apps page, its hero holds the search.
+    property bool embedded: false
     property bool showAll: false
     property string open: ""        // id of the entry being edited, "+" for a new one
     property string busy: ""
@@ -195,14 +198,14 @@ cp "$f" "$out" && echo "$out"`, "sh", target, Lang.t("Choose an icon")]
         signal changed(string text)
         Layout.fillWidth: true
         spacing: 6
-        Label { text: field.label; font.pixelSize: Theme.textLabel + 1; font.weight: Font.DemiBold; color: Theme.inkMuted }
+        Label { text: field.label; font.pixelSize: Theme.textLabel + 1; font.weight: Font.DemiBold; color: M3.Md.surfaceVariantInk }
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: 46
             radius: input.activeFocus ? Theme.cornerM : height / 2
-            color: Theme.surfaceContainerHighest
+            color: M3.Md.surfaceContainerHigh
             border.width: input.activeFocus ? 2 : 0
-            border.color: Theme.primary
+            border.color: M3.Md.primary
             Behavior on radius { Spring {} }
             TextInput {
                 id: input
@@ -212,8 +215,8 @@ cp "$f" "$out" && echo "$out"`, "sh", target, Lang.t("Choose an icon")]
                 anchors.rightMargin: 18
                 anchors.verticalCenter: parent.verticalCenter
                 text: field.value
-                color: Theme.ink
-                selectionColor: Theme.primaryContainer
+                color: M3.Md.surfaceInk
+                selectionColor: M3.Md.primaryContainer
                 selectByMouse: true
                 font.family: field.mono ? "monospace" : Theme.font
                 font.features: ({ "liga": 0, "clig": 0 })
@@ -224,7 +227,7 @@ cp "$f" "$out" && echo "$out"`, "sh", target, Lang.t("Choose an icon")]
                     visible: input.text.length === 0 && !input.activeFocus
                     anchors.verticalCenter: parent.verticalCenter
                     text: field.hint
-                    color: Theme.inkMuted
+                    color: M3.Md.surfaceVariantInk
                     opacity: 0.7
                 }
             }
@@ -238,8 +241,8 @@ cp "$f" "$out" && echo "$out"`, "sh", target, Lang.t("Choose an icon")]
         property bool danger: false
         implicitWidth: Math.max(110, actLabel.implicitWidth + 40)
         implicitHeight: 44
-        color: danger ? Theme.errorContainer : (primary ? Theme.primary : Theme.secondaryContainer)
-        tint: danger ? Theme.inkOnErrorContainer : (primary ? Theme.inkOnPrimary : Theme.inkOnSecondaryContainer)
+        color: danger ? M3.Md.errorContainer : (primary ? M3.Md.primary : M3.Md.secondaryContainer)
+        tint: danger ? M3.Md.errorContainerInk : (primary ? M3.Md.primaryInk : M3.Md.secondaryContainerInk)
         opacity: enabledInput ? 1 : 0.45
         Label {
             id: actLabel
@@ -266,7 +269,7 @@ cp "$f" "$out" && echo "$out"`, "sh", target, Lang.t("Choose an icon")]
                 implicitWidth: 92
                 implicitHeight: 104
                 radius: Theme.cornerL
-                color: Theme.surfaceContainerHighest
+                color: M3.Md.surfaceContainerHigh
                 AppIcon { anchors.horizontalCenter: parent.horizontalCenter; y: 14; size: 48; icon: page.clean(page.dIcon); name: page.dName }
                 Label {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -306,7 +309,7 @@ cp "$f" "$out" && echo "$out"`, "sh", target, Lang.t("Choose an icon")]
         RowLayout {
             Layout.fillWidth: true
             spacing: 12
-            Label { Layout.fillWidth: true; text: Lang.t("Run in a terminal"); color: Theme.ink }
+            Label { Layout.fillWidth: true; text: Lang.t("Run in a terminal"); color: M3.Md.surfaceInk }
             Toggle { checked: page.dTerminal; onToggled: v => page.dTerminal = v }
         }
         Flow {
@@ -357,7 +360,7 @@ cp "$f" "$out" && echo "$out"`, "sh", target, Lang.t("Choose an icon")]
             description: Lang.t("A command, script or website of your own in the menu.")
             clickable: true
             onClicked: page.startNew()
-            MIcon { icon: newItem.expanded ? "expand_less" : "expand_more"; size: 24; color: Theme.inkMuted }
+            MIcon { icon: newItem.expanded ? "expand_less" : "expand_more"; size: 24; color: M3.Md.surfaceVariantInk }
             extra: Loader {
                 Layout.fillWidth: true
                 active: page.open === "+"
@@ -369,13 +372,14 @@ cp "$f" "$out" && echo "$out"`, "sh", target, Lang.t("Choose an icon")]
 
     // Search
     Rectangle {
+        visible: !page.embedded
         Layout.fillWidth: true
         implicitHeight: 52
         radius: height / 2
-        color: Theme.surfaceContainerHigh
+        color: M3.Md.surfaceContainer
         border.width: search.activeFocus ? 2 : 0
-        border.color: Theme.primary
-        MIcon { id: lens; x: 20; anchors.verticalCenter: parent.verticalCenter; icon: "search"; size: 22; color: Theme.inkMuted }
+        border.color: M3.Md.primary
+        MIcon { id: lens; x: 20; anchors.verticalCenter: parent.verticalCenter; icon: "search"; size: 22; color: M3.Md.surfaceVariantInk }
         TextInput {
             id: search
             anchors.left: lens.right
@@ -383,8 +387,8 @@ cp "$f" "$out" && echo "$out"`, "sh", target, Lang.t("Choose an icon")]
             anchors.right: parent.right
             anchors.rightMargin: 20
             anchors.verticalCenter: parent.verticalCenter
-            color: Theme.ink
-            selectionColor: Theme.primaryContainer
+            color: M3.Md.surfaceInk
+            selectionColor: M3.Md.primaryContainer
             font.family: Theme.font
             font.features: ({ "liga": 0, "clig": 0 })
             font.pixelSize: Theme.textBody
@@ -394,7 +398,7 @@ cp "$f" "$out" && echo "$out"`, "sh", target, Lang.t("Choose an icon")]
                 visible: search.text.length === 0
                 anchors.verticalCenter: parent.verticalCenter
                 text: Lang.t("Find an app")
-                color: Theme.inkMuted
+                color: M3.Md.surfaceVariantInk
             }
         }
     }
@@ -426,7 +430,7 @@ cp "$f" "$out" && echo "$out"`, "sh", target, Lang.t("Choose an icon")]
                         checked: !row.modelData.noDisplay
                         onToggled: v => page.setHidden(row.modelData, !v)
                     }
-                    MIcon { anchors.verticalCenter: parent.verticalCenter; icon: row.expanded ? "expand_less" : "expand_more"; size: 24; color: Theme.inkMuted }
+                    MIcon { anchors.verticalCenter: parent.verticalCenter; icon: row.expanded ? "expand_less" : "expand_more"; size: 24; color: M3.Md.surfaceVariantInk }
                 }
                 extra: Loader {
                     Layout.fillWidth: true

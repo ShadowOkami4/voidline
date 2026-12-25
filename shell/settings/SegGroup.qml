@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs.core
 import qs.widgets
+import qs.m3 as M3
 
 // M3 Expressive segmented list: related items sit in one group with a 2px gap.
 // The group's outer corners are large and the inner ones small; SegItem works
@@ -13,15 +14,16 @@ ColumnLayout {
     default property alias items: body.data
 
     Layout.fillWidth: true
-    spacing: 10
+    spacing: 8
 
-    Label {
-        Layout.leftMargin: 8
+    // Starlight: the title in Title Small, primary, like M3 list headers.
+    M3.Txt {
+        Layout.leftMargin: 16
+        Layout.fillWidth: true
         visible: root.title.length > 0
+        role: "titleSmall"
         text: root.title
-        font.pixelSize: Theme.textBody
-        font.weight: Font.Bold
-        color: Theme.primary
+        color: M3.Md.primary
     }
 
     ColumnLayout {

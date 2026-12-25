@@ -17,7 +17,15 @@ Item {
 
     // Where it is drawn enlarged (Theme.scaledUp) it is painted at twice the
     // resolution and shrunk back into place, so the edge stays smooth.
-    readonly property real density: Theme.scaledUp(this) ? 2 : 1
+    readonly property real density: Math.max(Theme.renderScale(this), Theme.scaledUp(this) ? 2 : 1)
+
+    // On glass (Theme.glassContext): its colour see-through, with a light rim.
+    property Item glassContext: null
+    function findGlass() { glassContext = Theme.glassContext(this) }
+    Component.onCompleted: findGlass()
+    onParentChanged: findGlass()
+    readonly property bool glass: !!glassContext && glassContext.widgetGlass.length > 0
+    onGlassChanged: paper.requestPaint()
 
     Canvas {
         id: paper
@@ -29,12 +37,14 @@ Item {
 
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
+        // A paint asked for while hidden (or while a parent was) can be lost.
+        onVisibleChanged: if (visible) requestPaint()
 
         onPaint: {
             const ctx = getContext("2d")
             ctx.reset()
             const cx = width / 2, cy = height / 2, base = Math.min(width, height) / 2
-            ctx.fillStyle = root.fill
+            ctx.fillStyle = root.glass ? Theme.alpha(root.fill, 0.45) : root.fill
             ctx.beginPath()
             if (root.lobes === 0) {
                 ctx.arc(cx, cy, base, 0, Math.PI * 2)
@@ -49,6 +59,11 @@ Item {
             }
             ctx.closePath()
             ctx.fill()
+            if (root.glass) {
+                ctx.strokeStyle = Theme.alpha("#ffffff", 0.32)
+                ctx.lineWidth = root.density
+                ctx.stroke()
+            }
         }
     }
 

@@ -44,25 +44,38 @@ Item {
             Label { text: root.modeName(PowerProfiles.profile); font.pixelSize: Theme.textLabel; color: Theme.inkMuted }
         }
 
-        Rectangle {
+        Well {
             id: track
             Layout.fillWidth: true
             implicitHeight: 52
             radius: height / 2
-            color: Theme.surfaceContainerHighest
             readonly property int count: root.modes.length
             readonly property int at: Math.max(0, root.modes.indexOf(PowerProfiles.profile))
             readonly property real cell: (width - 8) / count
 
+            // The thumb: on glass a slab of glass in the mode's colour that
+            // slides along (and bends the wallpaper as it goes).
             Rectangle {
+                id: thumb
                 x: 4 + track.at * track.cell
                 y: 4
                 width: track.cell
                 height: parent.height - 8
                 radius: height / 2
-                color: track.at === 0 ? Theme.tertiary : (track.at === track.count - 1 && track.count > 2 ? Theme.error : root.pal.accent)
+                readonly property color tone: track.at === 0 ? Theme.tertiary : (track.at === track.count - 1 && track.count > 2 ? Theme.error : root.pal.accent)
+                color: track.glass ? "transparent" : tone
                 Behavior on x { Spring { duration: Motion.spatial; easing.bezierCurve: Motion.spatialCurve } }
                 Behavior on color { Tint {} }
+                Loader {
+                    anchors.fill: parent
+                    active: track.glass
+                    sourceComponent: GlassSlab {
+                        context: track.glassContext
+                        tint: thumb.tone
+                        radius: thumb.radius
+                        strength: 2
+                    }
+                }
             }
             Row {
                 x: 4
@@ -88,7 +101,7 @@ Item {
                             icon: root.modeIcon(seg.modelData)
                             size: 22
                             filled: seg.here
-                            color: seg.here ? root.pal.onAccent : Theme.inkMuted
+                            color: seg.here ? (track.glass ? Theme.ink : root.pal.onAccent) : Theme.inkMuted
                             scale: seg.here ? 1.15 : 1
                             Behavior on scale { Spring {} }
                         }
@@ -128,7 +141,15 @@ Item {
                     anchors.centerIn: parent
                     width: parent.width - 10
                     spacing: 4
-                    MIcon { anchors.horizontalCenter: parent.horizontalCenter; icon: root.modeIcon(tile.modelData); size: 26; filled: tile.here; color: tile.here ? root.pal.onAccent : Theme.inkMuted }
+                    MIcon {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        icon: root.modeIcon(tile.modelData)
+                        size: 26
+                        filled: tile.here
+                        color: tile.here ? (tile.glassy ? Theme.ink : root.pal.onAccent) : Theme.inkMuted
+                        scale: tile.pressed ? 0.88 : (tile.here ? 1.1 : 1)
+                        Behavior on scale { Spring {} }
+                    }
                     Label {
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
@@ -136,7 +157,7 @@ Item {
                         text: root.modeName(tile.modelData)
                         font.pixelSize: Theme.textLabel
                         font.weight: Font.DemiBold
-                        color: tile.here ? root.pal.onAccent : Theme.ink
+                        color: tile.here && !tile.glassy ? root.pal.onAccent : Theme.ink
                     }
                 }
             }
@@ -162,8 +183,8 @@ Item {
             id: compactRow
             anchors.centerIn: parent
             spacing: 10
-            MIcon { anchors.verticalCenter: parent.verticalCenter; icon: root.modeIcon(PowerProfiles.profile); filled: true; size: 24; color: root.pal.onAccent }
-            Label { anchors.verticalCenter: parent.verticalCenter; text: root.modeName(PowerProfiles.profile); font.weight: Font.Black; color: root.pal.onAccent }
+            MIcon { anchors.verticalCenter: parent.verticalCenter; icon: root.modeIcon(PowerProfiles.profile); filled: true; size: 24; color: compact.glassy ? Theme.ink : root.pal.onAccent }
+            Label { anchors.verticalCenter: parent.verticalCenter; text: root.modeName(PowerProfiles.profile); font.weight: Font.Black; color: compact.glassy ? Theme.ink : root.pal.onAccent }
         }
     }
 }

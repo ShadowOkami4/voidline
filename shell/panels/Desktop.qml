@@ -140,7 +140,10 @@ Item {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton
+        // A left click also reaches a Wallpaper Engine scene drawn beneath.
+        onReleased: mouse => { if (mouse.button === Qt.LeftButton) EngineRenderer.button(root.screenName, "left", false) }
         onPressed: mouse => {
+            if (mouse.button === Qt.LeftButton) EngineRenderer.button(root.screenName, "left", true)
             root.selected = ""
             root.menuFile = null
             widgets.closeMenu()
@@ -323,7 +326,7 @@ Item {
                     { line: true },
                     { icon: "create_new_folder", label: Lang.t("New folder"), run: () => Quickshell.execDetached(["sh", "-c", "n='New folder'; i=1; while [ -e \"$1/$n\" ]; do i=$((i+1)); n=\"New folder $i\"; done; mkdir -p \"$1/$n\"", "sh", root.folder]) },
                     { icon: "folder_open", label: Lang.t("Open the Desktop folder"), run: () => Apps.openUrl("file://" + root.folder) },
-                    { icon: "terminal", label: Lang.t("Open terminal"), run: () => Quickshell.execDetached({ command: ["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...Apps.appEnv, Apps.terminal], workingDirectory: root.folder }) },
+                    { icon: "terminal", label: Lang.t("Open terminal"), run: () => Quickshell.execDetached({ command: [...Apps.cleanEnv, Apps.terminal], workingDirectory: root.folder }) },
                     { line: true },
                     { icon: "grid_view", label: Lang.t("Tidy up icons"), run: () => root.tidy() },
                     { icon: Config.desktopIcons ? "visibility_off" : "visibility", label: Config.desktopIcons ? Lang.t("Hide desktop icons") : Lang.t("Show desktop icons"), run: () => Config.desktopIcons = !Config.desktopIcons },
