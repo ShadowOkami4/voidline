@@ -162,6 +162,9 @@ ShellRoot {
         function lock(): void { Shell.lock() }
         // The lock screen as a preview (nothing locked, no password check) – for demos and screenshots.
         function lockPreview(): void { Shell.lockPreview() }
+        // The panel of a bar widget, as a click on it opens it (for demos and screenshots):
+        //   widget weather   or   widget weather settings   (its options, like a right click)
+        function widget(kind: string, how: string): void { Shell.widgetAsked(kind, how === "settings") }
         // The welcome screen with its logo intro, as on the first start.
         function welcome(): void { Shell.welcome() }
         // Put the active window somewhere, for scripts and own shortcuts:

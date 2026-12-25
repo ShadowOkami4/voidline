@@ -168,6 +168,9 @@ exec "$@"`, "solo", soloKey, name].concat(argv)
     property string widgetEdit: ""
     // Opened with a right click: the panel also offers the widget settings.
     property bool widgetSettings: false
+    // Asked from outside (IPC): the chip of that kind in the bar of the
+    // focused screen opens its panel, right at itself, as a click would.
+    signal widgetAsked(string kind, bool withSettings)
     function openWidget(kind, onScreen, withSettings, atX) {
         const extra = withSettings === true
         if (panel === "widget" && widgetKind === kind && widgetSettings === extra) { panel = ""; return }

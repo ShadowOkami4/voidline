@@ -53,6 +53,13 @@ Row {
             // Its middle on the screen (the bar spans the screen), so the
             // panel opens right at it.
             function middle() { return slot.mapToItem(null, slot.width / 2, 0).x }
+            Connections {
+                target: Shell
+                function onWidgetAsked(kind, withSettings) {
+                    if (kind === slot.modelData && slot.visible && root.screen === Shell.here())
+                        Shell.openWidget(kind, root.screen, withSettings, slot.middle())
+                }
+            }
 
             // Under the chip: its own buttons (play, power modes) come first.
             MouseArea {
