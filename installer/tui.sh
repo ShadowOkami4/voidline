@@ -9,6 +9,10 @@ tui_size() {
     TUI_ROWS=$(tput lines 2>/dev/null || echo 24)
     (( TUI_COLS >= 40 )) || TUI_COLS=40
     (( TUI_ROWS >= 16 )) || TUI_ROWS=16
+    # On a tall screen the screens keep to a frame in the middle, so a list
+    # and its footer do not drift apart.
+    TUI_TOP=0
+    if (( TUI_ROWS > 44 )); then TUI_TOP=$(( (TUI_ROWS - 44) / 2 )) TUI_ROWS=44; fi
     TUI_W=$(( TUI_COLS - 4 < 76 ? TUI_COLS - 4 : 76 ))
     TUI_ML=$(( (TUI_COLS - TUI_W) / 2 ))
     printf -v TUI_PAD '%*s' "$TUI_ML" ''
@@ -31,10 +35,21 @@ tui_start() {
         C_SEL=$'\e[48;5;54m' TUI_DEPTH=256
     fi
     C_B=$'\e[1m' C_N=$'\e[0m'
+    # A big screen in the Linux console comes up in a tiny 8x16 font: a larger
+    # one from kbd (always there) for as long as the installer runs.
+    TUI_FONT=
+    if [[ $TERM == linux ]] && (( $(tput cols 2>/dev/null || echo 80) >= 160 && $(tput lines 2>/dev/null || echo 24) >= 50 )) \
+        && command -v setfont > /dev/null; then
+        TUI_FONT=$(mktemp "${TMPDIR:-/tmp}/voidline-font.XXXXXX")
+        setfont -O "$TUI_FONT" latarcyrheb-sun32 2>/dev/null || { rm -f "$TUI_FONT"; TUI_FONT=; }
+    fi
     # Widths and the spinner count characters, not bytes.
     if locale -a 2>/dev/null | grep -qix 'c.utf-\?8'; then export LC_ALL=C.UTF-8; fi
     # The console font has the half blocks, lines and a few signs, not all of Unicode.
-    if [[ $TERM == linux ]]; then
+    if [[ -n $TUI_FONT ]]; then
+        # latarcyrheb-sun32 has no ■, √ or ►.
+        S_ON='[•]' S_OFF='[ ]' S_DONE='+' S_FAIL='x' S_WAIT='·' S_SKIP='-' S_PTR='»' S_RULE='─' S_SPIN=('|' '/' '-' '\\')
+    elif [[ $TERM == linux ]]; then
         S_ON='[■]' S_OFF='[ ]' S_DONE='√' S_FAIL='x' S_WAIT='·' S_SKIP='-' S_PTR='►' S_RULE='─' S_SPIN=('|' '/' '-' '\\')
     else
         S_ON='[■]' S_OFF='[ ]' S_DONE='✓' S_FAIL='✗' S_WAIT='·' S_SKIP='–' S_PTR='❯' S_RULE='─' S_SPIN=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏)
@@ -53,6 +68,7 @@ tui_stop() {
     [[ -n ${TUI_KEEP:-} ]] && kill "$TUI_KEEP" 2>/dev/null || :
     stty echo 2>/dev/null || :
     printf '\e[?25h\e[0m'
+    if [[ -n ${TUI_FONT:-} ]]; then setfont "$TUI_FONT" 2>/dev/null || :; rm -f "$TUI_FONT"; TUI_FONT=; fi
     tput rmcup 2>/dev/null || :
     # The Linux console has no second screen to go back from.
     [[ $TERM != linux ]] || printf '\e[H\e[2J'
@@ -62,8 +78,12 @@ tui_stop() {
 fb_line() { FB+="${TUI_PAD}$1"$'\e[K\n'; }
 fb_blank() { FB+=$'\e[K\n'; }
 fb_rule() { local r; printf -v r '%*s' "$TUI_W" ''; FB+="${TUI_PAD}${C_V}${r// /$S_RULE}${C_N}"$'\e[K\n'; }
-fb_flush() { printf '\e[H%s\e[J' "$FB"; FB=; }
-fb_at() { FB+=$'\e[J'$(printf '\e[%d;1H' "$1"); }
+fb_flush() {
+    local above= i
+    for (( i = 0; i < TUI_TOP; i++ )); do above+=$'\e[K\n'; done
+    printf '\e[H%s%s\e[J' "$above" "$FB"; FB=
+}
+fb_at() { FB+=$'\e[J'$(printf '\e[%d;1H' $(( $1 + TUI_TOP ))); }
 
 # Wraps ASCII text to the content width.
 tui_wrap() { fold -s -w "$TUI_W" <<< "$1" | sed 's/ *$//'; }
@@ -265,8 +285,9 @@ tui_checklist() { # title subtitle step
         tui_size
         tui_header "$1" "$2" "$3"
         local used; used=$(grep -c '' <<< "$FB")
-        # One row stays for the group of the first row shown.
-        local view=$(( TUI_ROWS - used - 7 )); (( view >= 4 )) || view=4
+        # Under the header (used counts one line more than it has): the group of
+        # the first row shown, the rows, "more", two lines of description, footer.
+        local view=$(( TUI_ROWS - used - 5 )); (( view >= 4 )) || view=4
         (( cur < top )) && top=$cur
         (( cur >= top + view )) && top=$(( cur - view + 1 ))
         local head
