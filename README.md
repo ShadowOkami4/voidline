@@ -1,13 +1,34 @@
-# Voidline
+<!--
+  README in the Okami 2026 look. The pictures in docs/readme/parts/ are rendered from the brand kit:
+  branding/github/voidline.html → node tools/export/github-voidline.mjs (in the ProjectSO27 kit)
+-->
+<div align="center">
 
-![Voidline 0.4.0 on a laptop](assets/preview/voidline-0.4.0.png)
+<img src="docs/readme/parts/header.png" alt="Voidline 0.4.2 Starlight: your desktop, in one shell. A Material 3 Expressive desktop shell for Wayland around Hyprland or Niri." width="100%">
+
+<br>
+
+<a href="https://github.com/ShadowOkami4/voidline/releases/latest"><img src="docs/readme/parts/pill-release.png" alt="Latest release: 0.4.2 Starlight" height="38"></a>
+<a href="#install"><img src="docs/readme/parts/pill-install.png" alt="Install on Arch Linux" height="38"></a>
+<a href="CHANGELOG.md"><img src="docs/readme/parts/pill-changelog.png" alt="Changelog" height="38"></a>
+<a href="https://github.com/ShadowOkami4/voidline/issues/new/choose"><img src="docs/readme/parts/pill-issues.png" alt="Report a bug or suggest an idea" height="38"></a>
+
+<br><br>
+
+<a href="https://github.com/ShadowOkami4/voidline/releases"><img src="https://img.shields.io/github/v/release/ShadowOkami4/voidline?label=release&color=9d7bff&labelColor=15121a" alt="Release"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5dd8e2?labelColor=15121a" alt="License: MIT"></a>
+<img src="https://img.shields.io/badge/wayland-Hyprland%20%C2%B7%20Niri-e6dcff?labelColor=15121a" alt="Window managers: Hyprland and Niri">
+<img src="https://img.shields.io/badge/built%20with-Quickshell-9d7bff?labelColor=15121a" alt="Built with Quickshell">
+
+</div>
+
+<br>
+
+<img src="docs/readme/parts/head-about.png" alt="What it is" width="100%">
 
 Voidline is a desktop shell: a layer around a Wayland window manager that turns
 it into a full desktop. It is built with [Quickshell](https://quickshell.org/)
 and designed in Material 3 Expressive.
-
-**0.4.0 is a full rewrite** and replaces 0.3.0dev. The old shell stays
-available under the tag [`v0.3.0dev`](https://github.com/ShadowOkami4/voidline/tree/v0.3.0dev).
 
 - Works on **Hyprland** (Lua config, 0.55+) and **Niri**, from the same code.
 - Three **styles**, switchable live: **Voidline** (connected bar, screen frame
@@ -15,14 +36,45 @@ available under the tag [`v0.3.0dev`](https://github.com/ShadowOkami4/voidline/t
   (menu bar and dock).
 - **Minimise** on a tiling window manager: minimised windows are parked on a
   hidden workspace and stay in the taskbar/dock, one click to bring them back.
-- Light: no daemon, no polling loops. State comes from Quickshell's built-in
-  services and compositor events.
+- Light: no polling loops. State comes from Quickshell's built-in services,
+  compositor events and [voidlined](docs/backend.md), a small Rust service
+  that replaces a dozen helper programs with one socket (about 8 MB).
+
+0.4 is a full rewrite and replaces 0.3.0dev. The old shell stays available
+under the tag [`v0.3.0dev`](https://github.com/ShadowOkami4/voidline/tree/v0.3.0dev).
+
+<br>
+
+<img src="docs/readme/parts/head-look.png" alt="Three desktops in one" width="100%">
+
+<p align="center">
+  <img src="assets/preview/voidline-0.4.0.png" alt="Voidline on a laptop" width="100%">
+</p>
 
 | Voidline | Windows | macOS |
 | --- | --- | --- |
 | ![Voidline style](assets/screenshots/style-voidline.webp) | ![Windows style](assets/screenshots/style-windows.webp) | ![macOS style](assets/screenshots/style-macos.webp) |
 
-## Install (Arch Linux)
+<br>
+
+<img src="docs/readme/parts/head-features.png" alt="What's in 0.4.2" width="100%">
+
+<p align="center">
+  <img src="docs/readme/parts/card-styles.png" alt="Three styles: Voidline, Windows and macOS, switched live" width="49%">
+  <img src="docs/readme/parts/card-walls.png" alt="Wallpapers: pictures, video and Wallpaper Engine, tried on the desktop first" width="49%">
+</p>
+<p align="center">
+  <img src="docs/readme/parts/card-games.png" alt="Game screen: the Steam library full screen, made for a controller" width="49%">
+  <img src="docs/readme/parts/card-widgets.png" alt="Widgets on the desktop and the lock screen" width="49%">
+</p>
+
+All of 0.4.2 „Starlight“ is in the [changelog](CHANGELOG.md).
+
+<a id="install"></a>
+
+<br>
+
+<img src="docs/readme/parts/head-install.png" alt="Install on Arch Linux" width="100%">
 
 From a networked Arch TTY, sign in as your normal user. If Git is missing,
 run `sudo pacman -Syu --needed git` first. Use a current Arch package database.
@@ -62,7 +114,9 @@ switch the running shell to the new version. Before removing the package, run
 
 Something not working? See [docs/troubleshooting.md](docs/troubleshooting.md).
 
-## Keys
+<br>
+
+<img src="docs/readme/parts/head-keys.png" alt="Keys" width="100%">
 
 | Key | Action |
 | --- | --- |
@@ -84,7 +138,9 @@ Change them in Settings under Keyboard shortcuts.
 In the taskbar and dock: click focuses a window, clicking the focused window
 minimises it, clicking a minimised window restores it, middle click closes it.
 
-## Settings
+<br>
+
+<img src="docs/readme/parts/head-settings.png" alt="Settings" width="100%">
 
 Open **Voidline Settings** from the launcher or the gear in quick settings.
 
@@ -155,7 +211,9 @@ voidlinectl set style macos
 voidlinectl doctor
 ```
 
-## How it is put together
+<br>
+
+<img src="docs/readme/parts/head-built.png" alt="How it is put together" width="100%">
 
 ```
 shell/
@@ -179,7 +237,9 @@ Two rules keep it portable:
 2. A style only changes geometry (`core/Style.qml`) and the bar arrangement
    (`bar/Bar.qml`). Colours, widgets and panels are shared.
 
-## Status
+<br>
+
+<img src="docs/readme/parts/head-status.png" alt="Status" width="100%">
 
 Working in 0.4.2 „Starlight“: bar, screen frame, dock, task list, workspaces, tray, clock,
 launcher, quick settings (network, Bluetooth, do not disturb, theme, volume,
@@ -219,7 +279,9 @@ Known limits:
   focus; desktop icons sit on the main screen), but have been tested on one
   laptop with a virtual second screen only.
 
-## Help and contributing
+<br>
+
+<img src="docs/readme/parts/head-help.png" alt="Help and contributing" width="100%">
 
 - [Troubleshooting](docs/troubleshooting.md): the bar does not start, going
   back to a plain desktop, resetting settings, screen sharing, printing.
@@ -230,7 +292,9 @@ Known limits:
 
 Found a bug or have an idea? [Open an issue](https://github.com/ShadowOkami4/voidline/issues/new/choose).
 
-## How it was made
+<br>
+
+<img src="docs/readme/parts/head-made.png" alt="How it was made" width="100%">
 
 Voidline is written and designed by me, ShadowOkami4. For the hard parts I
 worked with an AI assistant, Anthropic's Claude: tracking down bugs in the
@@ -240,6 +304,12 @@ reviewing larger changes. Every change was read, tested on my own desktop
 and decided on by me; the design, the choices and any mistakes left are
 mine.
 
-## License
+<br>
+
+<img src="docs/readme/parts/head-license.png" alt="License" width="100%">
 
 MIT, see [LICENSE](LICENSE).
+
+<br>
+
+<img src="docs/readme/parts/footer.png" alt="Make it yours. Keep it light. github.com/ShadowOkami4/voidline" width="100%">
