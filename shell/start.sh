@@ -62,6 +62,9 @@ scale=$(awk -F: '/"uiScale"/ { gsub(/[^0-9.]/, "", $2); v = $2 + 0; if (v < 0.5)
 exec 9>&-
 
 export VOIDLINE_UI_SCALE="$scale"
+# The shell's Python helpers write no bytecode caches into the shell's
+# folder: the installer would take them for your own edits there.
+export PYTHONDONTWRITEBYTECODE=1
 export QT_SCALE_FACTOR="$scale"
 # Quickshell's allocator (jemalloc) keeps a separate pool per CPU core and holds
 # on to freed memory. For a shell that is all cost: one pool, returned at once,

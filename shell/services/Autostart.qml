@@ -66,7 +66,7 @@ for f in "$1"/*.desktop; do
     [ -f "$f" ] || continue
     grep -qi '^Hidden=true' "$f" && continue
     cmd=$(grep -m1 '^Exec=' "$f" | cut -d= -f2- | sed 's/ *%[a-zA-Z]//g')
-    [ -n "$cmd" ] && (env -u QT_SCALE_FACTOR -u VOIDLINE_UI_SCALE -u MALLOC_CONF sh -c "$cmd" >/dev/null 2>&1 &)
+    [ -n "$cmd" ] && (env -u QT_SCALE_FACTOR -u VOIDLINE_UI_SCALE -u MALLOC_CONF -u PYTHONDONTWRITEBYTECODE sh -c "$cmd" >/dev/null 2>&1 &)
 done
 # KDE Connect must run for the phone to find this computer. Asking it over
 # D-Bus starts it once; it is already running when the session started it.

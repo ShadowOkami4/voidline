@@ -33,6 +33,10 @@
   Avahi's browsers are left out of the launcher (they repeat Settings).
   `~/.config/voidline/hidden-apps.txt` hides more by desktop id, `-id`
   shows one again.
+- **Updates no longer stop at "local edits"**: the shell's Python helpers
+  left bytecode caches in its folder, which the installer took for your own
+  changes, so every update after the first start kept the old shell. They
+  are ignored and no longer written.
 - **Faster plan**: the installer asks pacman once for all packages instead
   of once per package, so the step before the review no longer stalls.
 - **The guided setup builds the extras too**: voidlined, voidlinectl,

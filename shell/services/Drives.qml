@@ -87,7 +87,7 @@ if [ -z "$where" ]; then
 fi
 [ -n "$where" ] || exit 0
 answer=$(timeout 1h notify-send -a Voidline -i voidline-usb --action=open="$open" "$title" "$size  ·  $ready")
-[ "$answer" = open ] && env -u QT_SCALE_FACTOR -u VOIDLINE_UI_SCALE -u MALLOC_CONF xdg-open "$where"
+[ "$answer" = open ] && env -u QT_SCALE_FACTOR -u VOIDLINE_UI_SCALE -u MALLOC_CONF -u PYTHONDONTWRITEBYTECODE xdg-open "$where"
 true`, "sh", v.dev, name, Format.bytes(v.size), Lang.t("Open##verb"), Lang.t("Mount and open"), Lang.t("It could not be mounted. It may be in use or damaged."), Lang.t("Details"), ask ? "1" : "0", Quickshell.shellDir, Lang.t("Ready to use")])
     }
 }

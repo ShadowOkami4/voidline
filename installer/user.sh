@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Sourced by desktop.sh. Only the user's files are journalled here.
 # Each replacement has a preimage, an expected postimage and a destination.
+# Python's bytecode caches are not edits: the shell's helpers leave them
+# beside themselves when they run.
 same() {
-    [[ ! -L $1 && ! -L $2 ]] && diff -qr --no-dereference "$1" "$2" >/dev/null 2>&1
+    [[ ! -L $1 && ! -L $2 ]] && diff -qr --no-dereference -x __pycache__ "$1" "$2" >/dev/null 2>&1
 }
 publish() {
     local src=$1 dest=$2 key item prev
@@ -120,6 +122,7 @@ apply_user() {
     trap 'rm -rf -- "$work"; if [[ ${paused:-no} == yes ]]; then qs -p "$shell_dir" ipc call shell resumeReload >/dev/null 2>&1 || :; fi' EXIT
     for wm in "${sessions[@]}"; do stage_session "$wm"; done
     cp -a "$here/shell" "$work/shell"
+    find "$work/shell" -name __pycache__ -type d -prune -exec rm -rf {} +
     chmod +x "$work/shell/"*.sh
     printf '%s\n' "$here" > "$work/shell/source.txt"
     if [[ -f $here/build.txt ]]; then cp "$here/build.txt" "$work/shell/"; fi

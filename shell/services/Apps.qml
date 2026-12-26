@@ -132,7 +132,7 @@ Singleton {
 
     // Every app Voidline starts gets this in front of its command: without
     // the shell's own scaling and allocator settings, with the app environment.
-    readonly property var cleanEnv: ["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", ...appEnv]
+    readonly property var cleanEnv: ["env", "-u", "QT_SCALE_FACTOR", "-u", "VOIDLINE_UI_SCALE", "-u", "MALLOC_CONF", "-u", "PYTHONDONTWRITEBYTECODE", ...appEnv]
 
     // The terminal to start: the one from Settings > Default apps when it is
     // installed, otherwise the first one found, so apps that need a terminal
