@@ -5,6 +5,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export VOIDLINE_NO_BUILD=1 tmp HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/config" XDG_DATA_HOME="$tmp/data" XDG_STATE_HOME="$tmp/state" XDG_CACHE_HOME="$tmp/cache" XDG_RUNTIME_DIR="$tmp/run"
 unset DISPLAY WAYLAND_DISPLAY NIRI_SOCKET HYPRLAND_INSTANCE_SIGNATURE
+# The installer sets the pointer and icons through gsettings: never in the real session.
+export GSETTINGS_BACKEND=memory
 mkdir -p "$HOME" "$tmp/bin" "$tmp/src" "$tmp/run"
 chmod 700 "$tmp/run"
 cp -R install.sh installer shell config "$tmp/src/"

@@ -7,6 +7,8 @@ trap 'rm -rf "$tmp"' EXIT
 unset WAYLAND_DISPLAY DISPLAY HYPRLAND_INSTANCE_SIGNATURE NIRI_SOCKET
 export HOME="$tmp/test home" XDG_CONFIG_HOME="$tmp/custom config" XDG_DATA_HOME="$tmp/data" XDG_STATE_HOME="$tmp/state"
 export XDG_CACHE_HOME="$tmp/cache" XDG_RUNTIME_DIR="$tmp/run"
+# The installer sets the pointer and icons through gsettings: never in the real session.
+export GSETTINGS_BACKEND=memory
 mkdir -p "$HOME" "$XDG_CONFIG_HOME/quickshell" "$XDG_RUNTIME_DIR"
 chmod 700 "$XDG_RUNTIME_DIR"
 printf 'unrelated root config\n' > "$XDG_CONFIG_HOME/quickshell/shell.qml"

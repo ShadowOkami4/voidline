@@ -217,9 +217,44 @@ scrollbar, scrollbar:backdrop { background: transparent; border: none; }
 searchbar, searchbar > revealer > box { background: @window_bg_color; border: none; box-shadow: none; }
 infobar, infobar > revealer > box { background: @voidline_tonal; color: @voidline_on_tonal; border: none; }
 
+/* a window without the focus keeps its colours: Adwaita writes its own grey
+   for :backdrop into rules that would otherwise win over the ones above */
+.background:backdrop, window.background:backdrop, dialog.background:backdrop, messagedialog.background:backdrop {
+    background-color: @window_bg_color; color: @window_fg_color; }
+.view:selected:backdrop, iconview:selected:backdrop, treeview.view:selected:backdrop, .view:selected:focus:backdrop {
+    background-color: @voidline_selected; color: @voidline_on_selected; }
+iconview:backdrop, textview text:backdrop, list:backdrop { background-color: @view_bg_color; color: @view_fg_color; }
+label:backdrop, headerbar label:backdrop, headerbar .title:backdrop { color: @window_fg_color; }
+.dim-label:backdrop, headerbar .subtitle:backdrop { color: @voidline_muted; }
+button:hover:backdrop { background: @voidline_container; }
+button:checked:backdrop, button:active:backdrop { background: @voidline_tonal; color: @voidline_on_tonal; }
+entry:focus:backdrop { box-shadow: none; }
+
+/* questions (empty the trash, replace a file, delete for good): a rounded
+   card with the title on top and pill buttons apart, not Adwaita's joined
+   square ones */
+messagedialog.background, messagedialog.background:backdrop { background-color: @dialog_bg_color; color: @dialog_fg_color; }
+messagedialog .titlebar, messagedialog .titlebar:backdrop, messagedialog headerbar, messagedialog headerbar:backdrop {
+    background: @dialog_bg_color; border: none; box-shadow: none; min-height: 0; }
+messagedialog .dialog-vbox { padding: 22px 26px 6px; }
+messagedialog label.title { font-weight: 800; font-size: 1.3em; color: @dialog_fg_color; }
+messagedialog label { color: @dialog_fg_color; }
+messagedialog .dialog-action-area, messagedialog .dialog-action-box { padding: 14px 20px 20px; margin: 0; border: none; background: transparent; }
+messagedialog .dialog-action-area button, messagedialog .dialog-action-area button:backdrop,
+messagedialog.csd .dialog-action-area button, messagedialog.csd .dialog-action-area button:first-child,
+messagedialog.csd .dialog-action-area button:last-child, messagedialog.csd .dialog-action-area button:only-child {
+    background: @voidline_container_high; color: @dialog_fg_color; border: none; border-radius: 9999px;
+    box-shadow: none; min-height: 40px; padding: 0 22px; margin: 0 4px; font-weight: 700; }
+messagedialog .dialog-action-area button:hover { background: shade(@voidline_container_high, 1.12); }
+messagedialog .dialog-action-area button.suggested-action, messagedialog.csd .dialog-action-area button.suggested-action {
+    background: @accent_bg_color; color: @accent_fg_color; }
+messagedialog .dialog-action-area button.destructive-action, messagedialog.csd .dialog-action-area button.destructive-action {
+    background: @destructive_bg_color; color: @destructive_fg_color; }
+dialog .dialog-action-area button, dialog .dialog-action-area button:backdrop { border-radius: 9999px; min-height: 38px; padding: 0 18px; }
+
 /* Thunar */
 window.thunar toolbar, window.thunar .toolbar, window.thunar menubar { background: @window_bg_color; border: none; box-shadow: none; padding: 6px 8px; }
-window.thunar toolbar button { background: transparent; border-radius: 9999px; min-width: 36px; min-height: 36px; }
+window.thunar toolbar button, window.thunar toolbar button:backdrop { background: transparent; border-radius: 9999px; min-width: 36px; min-height: 36px; }
 window.thunar toolbar button:hover { background: alpha(@window_fg_color, 0.08); }
 /* the side pane as a Material navigation drawer: a raised rounded panel,
    roomy rows, the open place as a tonal pill */
@@ -250,7 +285,8 @@ window.thunar .standard-view scrollbar:backdrop, window.thunar .standard-view ju
 window.thunar .standard-view undershoot, window.thunar .standard-view overshoot {
     background: transparent; background-color: transparent; background-image: none; border: none; box-shadow: none; }
 window.thunar .standard-view scrollbar { margin: 18px 2px; }
-window.thunar iconview:selected, window.thunar iconview:selected:focus { background-color: @voidline_selected; color: @voidline_on_selected; border-radius: 16px; }
+window.thunar iconview:selected, window.thunar iconview:selected:focus, window.thunar iconview:selected:backdrop {
+    background-color: @voidline_selected; color: @voidline_on_selected; border-radius: 16px; }
 window.thunar paned > separator { background: transparent; background-image: none; min-width: 10px; border: none; }
 window.thunar statusbar, window.thunar .statusbar { color: @voidline_muted; padding: 2px 12px; }
 window.thunar notebook > header, window.thunar notebook > header.top { background: @window_bg_color; border: none; box-shadow: none; }
@@ -261,7 +297,8 @@ window.thunar notebook > header tab:checked { background: @voidline_tonal; color
 window.thunar .path-bar button, window.thunar .location-button {
     border-radius: 9999px; padding: 4px 12px; margin: 0 1px; min-height: 32px; background: transparent; }
 window.thunar .path-bar button:hover { background: @voidline_container_high; }
-window.thunar .path-bar button:checked, window.thunar .location-button:checked {
+window.thunar .path-bar button:checked, window.thunar .location-button:checked,
+window.thunar .path-bar button:checked:backdrop, window.thunar .location-button:checked:backdrop {
     background: @voidline_tonal; color: @voidline_on_tonal; font-weight: 800; }
 window.thunar toolbar entry, window.thunar .location-entry, window.thunar .search-entry {
     border-radius: 9999px; min-height: 36px; padding: 0 16px; background: @voidline_container; }
@@ -271,7 +308,7 @@ window.thunar toolbar button.toggle:checked, window.thunar toolbar .linked > but
 window.thunar iconview { padding: 6px; }
 window.thunar iconview:hover { background-color: alpha(@window_fg_color, 0.06); border-radius: 16px; }
 window.thunar iconview:selected:hover { background-color: shade(@voidline_selected, 1.06); }
-window.thunar treeview.view:selected, window.thunar treeview.view:selected:focus {
+window.thunar treeview.view:selected, window.thunar treeview.view:selected:focus, window.thunar treeview.view:selected:backdrop {
     background-color: @voidline_selected; color: @voidline_on_selected; border-radius: 12px; }
 window.thunar .rubberband, window.thunar rubberband, window.thunar iconview.rubberband {
     background-color: alpha(@accent_bg_color, 0.18); border: 1px solid alpha(@accent_bg_color, 0.7); border-radius: 12px; }

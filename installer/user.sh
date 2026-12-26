@@ -211,6 +211,22 @@ EOF
         for a in $aliases; do ln -sf "$real" "$pointer/$dir/$a"; done
     done < "$here/assets/icons/Voidline/aliases.txt"
     publish "$pointer" "$data/icons/Voidline"
+    # Voidline's pointer and icons from the first login on: the shell, GTK apps
+    # and the window manager read the choice from gsettings, X11 apps from
+    # ~/.icons/default. Only while the stock ones are set; Settings > Apps &
+    # startup changes them later.
+    if command -v gsettings >/dev/null && gsettings list-keys org.gnome.desktop.interface >/dev/null 2>&1; then
+        local key now
+        for key in icon-theme cursor-theme; do
+            now=$(gsettings get org.gnome.desktop.interface "$key" 2>/dev/null | tr -d "'")
+            case $now in ''|Adwaita|default|hicolor) gsettings set org.gnome.desktop.interface "$key" Voidline 2>/dev/null || warn "Could not set the $key to Voidline" ;; esac
+        done
+    fi
+    if [[ ! -e $HOME/.icons/default/index.theme ]]; then
+        mkdir -p "$work/xcursor"
+        printf '[Icon Theme]\nName=Default\nComment=Written by Voidline (Settings > Apps & startup)\nInherits=Voidline\n' > "$work/xcursor/index.theme"
+        publish "$work/xcursor/index.theme" "$HOME/.icons/default/index.theme"
+    fi
     if ! compgen -G "$txn/*/path" >/dev/null; then rmdir "$txn"; fi
     say "User setup complete. Recovery journal: $state/runs"
 }

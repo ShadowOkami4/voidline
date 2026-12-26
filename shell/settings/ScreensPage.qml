@@ -1,3 +1,5 @@
+import Quickshell
+import Quickshell.Io
 import Quickshell.Widgets
 import QtQuick
 import QtQuick.Layouts
@@ -46,6 +48,41 @@ ColumnLayout {
         }
     }
 
+    // The login screen's size: scale= in the installed theme's theme.conf.user,
+    // written as root by sddm-scale.sh (pkexec asks for the password).
+    readonly property string loginTheme: "/usr/share/sddm/themes/voidline"
+    readonly property real loginScale: {
+        const m = (loginUser.text() || "").match(/^\s*scale\s*=\s*([0-9.]+)/m)
+        const v = m ? parseFloat(m[1]) : 1
+        return v >= 0.5 && v <= 2 ? v : 1
+    }
+    property real loginPick: -1         // the slider's value until it is applied
+    property string loginNote: ""
+    FileView {
+        id: loginUser
+        path: page.loginTheme + "/theme.conf.user"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+    }
+    FileView { id: loginMain; path: page.loginTheme + "/Main.qml"; printErrors: false }
+    readonly property bool loginInstalled: loginMain.loaded
+    Process {
+        id: loginApply
+        stderr: StdioCollector { id: loginErr }
+        onExited: code => {
+            page.loginNote = code === 0 ? Lang.t("Saved. You see it at the next login.")
+                : code === 126 || code === 127 ? "" : (loginErr.text.trim() || Lang.t("That did not work."))
+            if (code === 0) { loginUser.reload(); page.loginPick = -1 }
+        }
+    }
+    function applyLogin() {
+        if (loginApply.running || loginPick < 0) return
+        loginNote = ""
+        loginApply.command = ["pkexec", "sh", Quickshell.shellDir + "/sddm-scale.sh", String(Math.round(loginPick * 100))]
+        loginApply.running = true
+    }
+
     function keysOf(id) { const c = Keybinds.combo(id); return c.length > 0 ? Keybinds.parts(c).join(" + ") : "" }
     // Every screen around the desktop, grouped as they are met.
     readonly property var groups: [
@@ -57,7 +94,7 @@ ColumnLayout {
               show: () => Shell.lockPreview(),
               text: Lang.t("The lock screen with the widgets from the widget page. The password field here is only a picture. Show it opens the lock screen's preview: nothing is locked and nothing typed is checked; Esc closes it.") },
             { id: "login", label: Lang.t("Login (SDDM)"), icon: "login", file: "LoginMock.qml",
-              text: Lang.t("The login screen for SDDM. It cannot use the shell's files: colours come only from accent= in theme.conf, shapes and motion live in the theme itself. Install it with ./install.sh --sddm.") }] },
+              text: Lang.t("The login screen for SDDM. It cannot use the shell's files: colours come only from accent= in theme.conf, shapes and motion live in the theme itself. Install it with ./install.sh --sddm. Its size follows the screen and is a little smaller on a laptop; Size changes it from there (100 % is automatic) and asks for your password.") }] },
         { label: Lang.t("New"), items: [
             { id: "games", label: Lang.t("Games"), keys: "games", icon: "sports_esports", file: "GameLauncherMock.qml",
               show: () => Shell.toggle("games"),
@@ -181,6 +218,35 @@ ColumnLayout {
             text: Lang.t("Show it")
             onClicked: page.cur.show()
         }
+    }
+
+    // the login screen's size, for the installed theme
+    RowLayout {
+        visible: Gallery.Proto.screen === "login" && page.loginInstalled
+        Layout.fillWidth: true
+        spacing: 16
+        M3.Txt { Layout.preferredWidth: 90; role: "labelLarge"; text: Lang.t("Size") }
+        M3.Slider {
+            Layout.fillWidth: true
+            // 50 to 150 %, in steps of 5
+            value: ((page.loginPick >= 0 ? page.loginPick : page.loginScale) - 0.5)
+            step: 0.05
+            labelOf: v => Math.round((0.5 + v) * 100) + " %"
+            onMoved: v => page.loginPick = Math.round((0.5 + v) * 20) / 20
+        }
+        M3.Button {
+            variant: "filled"; icon: "check"
+            text: Lang.t("Apply")
+            enabled: page.loginPick >= 0 && Math.abs(page.loginPick - page.loginScale) > 0.001 && !loginApply.running
+            onClicked: page.applyLogin()
+        }
+    }
+    M3.Txt {
+        visible: Gallery.Proto.screen === "login" && page.loginNote.length > 0
+        Layout.fillWidth: true
+        wrapMode: Text.WordWrap
+        role: "bodyMedium"; color: M3.Md.surfaceVariantInk
+        text: page.loginNote
     }
 
     // the intro's timeline, to scrub through it

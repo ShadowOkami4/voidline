@@ -38,7 +38,14 @@ Rectangle {
     readonly property bool german: Qt.locale().name.startsWith("de")
     readonly property var words: ({ "Press a key or click": "Taste drücken oder klicken", "Who is there?": "Wer ist da?", "Name": "Name", "Password": "Passwort", "Sign in": "Anmelden", "Signing in…": "Anmeldung läuft…", "Caps Lock is on": "Feststelltaste ist an", "That password did not work": "Das Passwort stimmt nicht", "Someone else": "Jemand anderes", "Sleep": "Energie sparen", "Restart": "Neu starten", "Shut down": "Ausschalten", "Session": "Sitzung", "Keyboard layout": "Tastaturbelegung" })
     function tr(text) { return german && words[text] ? words[text] : text }
-    readonly property real u: Math.max(0.6, Math.min(width / 1920, height / 1200))
+    // The size of everything: from the resolution, a little smaller on a small
+    // screen (a laptop: its diagonal in mm, when the screen reports a sane one),
+    // times scale= from theme.conf.user, which Voidline Settings writes.
+    readonly property real fit: Math.max(0.6, Math.min(width / 1920, height / 1200))
+    readonly property real diagonal: Math.sqrt(width * width + height * height) / Math.max(0.1, Screen.pixelDensity)
+    readonly property real small: diagonal > 250 && diagonal < 3000 ? Math.max(0.7, Math.min(1, diagonal / 600)) : 1
+    readonly property real chosen: { const v = parseFloat(config.scale); return v >= 0.5 && v <= 2 ? v : 1 }
+    readonly property real u: fit * small * chosen
 
     // ---- state --------------------------------------------------------------------
     property bool asking: false

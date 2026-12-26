@@ -19,6 +19,15 @@
   colours and makes it the file manager when none is chosen. **Super+E** now
   opens the file manager chosen in Default apps; it replaces the bind of
   Hyprland's example config, which started one fixed program.
+- **Login screen size**: the SDDM theme is a little smaller on a small
+  screen (a laptop) and has a size of its own, `scale=`, set from Settings >
+  Styles > Shell screens > Login (asks for your password, kept on reinstall).
+- **Pointer and icons from the start**: the installer chooses Voidline's
+  pointer and icons while the stock ones are set, so they show at the first
+  login.
+- **Thunar out of focus and its questions**: a Thunar window without the
+  focus keeps Voidline's colours instead of Adwaita's grey, and questions
+  such as emptying the trash are rounded cards with pill buttons.
 - **Faster plan**: the installer asks pacman once for all packages instead
   of once per package, so the step before the review no longer stalls.
 - **The guided setup builds the extras too**: voidlined, voidlinectl,

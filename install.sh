@@ -133,7 +133,8 @@ fi
 if [[ ${1:-} == --sddm ]]; then
     command -v sddm >/dev/null || die "SDDM is not installed."
     say "Installing the login screen theme (needs sudo)"
-    if diff -qr "$here/sddm/voidline" /usr/share/sddm/themes/voidline >/dev/null 2>&1 &&
+    # theme.conf.user is the size chosen in Settings: it is not part of the theme.
+    if diff -qr -x theme.conf.user "$here/sddm/voidline" /usr/share/sddm/themes/voidline >/dev/null 2>&1 &&
         printf '[Theme]\nCurrent=voidline\n' | cmp -s - /etc/sddm.conf.d/voidline.conf; then
         say "Login theme already installed."
         exit 0
@@ -143,6 +144,9 @@ if [[ ${1:-} == --sddm ]]; then
     if [[ -e /usr/share/sddm/themes/voidline ]]; then sudo mv /usr/share/sddm/themes/voidline "/usr/share/sddm/themes/voidline.bak-$stamp"; fi
     if [[ -e /etc/sddm.conf.d/voidline.conf ]]; then sudo cp -a /etc/sddm.conf.d/voidline.conf "/etc/sddm.conf.d/voidline.conf.bak-$stamp"; fi
     sudo cp -R "$here/sddm/voidline" /usr/share/sddm/themes/voidline
+    if [[ -f /usr/share/sddm/themes/voidline.bak-$stamp/theme.conf.user ]]; then
+        sudo cp -a "/usr/share/sddm/themes/voidline.bak-$stamp/theme.conf.user" /usr/share/sddm/themes/voidline/
+    fi
     # It draws its own background; no wallpaper is copied in.
     printf '[Theme]\nCurrent=voidline\n' | sudo tee /etc/sddm.conf.d/voidline.conf >/dev/null
     say "Done. You see it at the next login. Remove /etc/sddm.conf.d/voidline.conf to go back."
