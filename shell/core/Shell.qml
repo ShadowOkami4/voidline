@@ -63,6 +63,8 @@ exec "$@"`, "solo", soloKey, name].concat(argv)
     // into it is checked or kept (see panels/LockScreen.qml). Never set while
     // really locked.
     property bool previewLock: false
+    // The screen the pointer was last on while locked ("" = not known yet).
+    property string lockPointer: ""
     // The wallpaper picker's trial: { still, screens: ["*"] or names }.
     // Shown only while the picker is open, never saved; closing drops it.
     property var wallPreview: null

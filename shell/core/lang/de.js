@@ -2932,5 +2932,9 @@ var words = {
     "Field": "Feld",
     "Lock and dots": "Schloss und Punkte",
     "Type your password": "Passwort eingeben",
-    "A field, the lock alone with a dot for every key, or a quiet line.": "Ein Feld, nur das Schloss mit einem Punkt pro Taste oder eine schlichte Linie.",
+    "Where the pointer is": "Wo der Mauszeiger ist",
+    "Shapes": "Formen",
+    "Dots only": "Nur Punkte",
+    "Profile": "Profil",
+    "Cards move out of its way. A screen without it still shows what is typed there.": "Karten weichen ihm aus. Ein Bildschirm ohne Feld zeigt trotzdem, was dort getippt wird.",
 }

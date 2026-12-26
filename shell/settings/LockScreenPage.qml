@@ -25,6 +25,7 @@ ColumnLayout {
     property string sel: ""
     readonly property var entry: Widgets.lockItems.find(w => w.id === sel) ?? null
     readonly property bool fieldPicked: !!entry && entry.kind === "unlock"
+    readonly property var fieldOpts: fieldPicked && entry.options ? entry.options : ({})
     readonly property var entryInfo: entry && !fieldPicked ? Widgets.info(entry.kind) : null
     readonly property var entryOptions: entry && !fieldPicked ? Widgets.lockOptions(entry) : ({})
     // What can be set on a card here (where it sits is dragged).
@@ -149,27 +150,49 @@ ColumnLayout {
         }
         M3.ListGroup {
             Layout.fillWidth: true
+            visible: page.fieldPicked
             M3.ListItem {
                 visible: page.fieldPicked
                 width: parent?.width ?? 0
-                icon: "password"; accent: 0; lobes: 5
-                headline: Lang.t("On every screen")
-                supporting: Lang.t("With the lock and what the check says. Cards move out of its way.")
-            }
-            M3.ListItem {
-                visible: page.fieldPicked
-                width: parent?.width ?? 0
-                icon: "password"; accent: 1; lobes: 7
-                headline: Lang.t("Look")
-                supporting: Lang.t("A field, the lock alone with a dot for every key, or a quiet line.")
+                icon: "monitor"; accent: 0; lobes: 5
+                headline: Lang.t("Shows on")
+                supporting: Lang.t("Cards move out of its way. A screen without it still shows what is typed there.")
                 trailing: Component {
                     M3.Segmented {
-                        value: page.entry && page.entry.options && page.entry.options.style ? page.entry.options.style : "pill"
-                        options: [{ id: "pill", label: Lang.t("Field") }, { id: "dots", label: Lang.t("Lock and dots") }, { id: "line", label: Lang.t("Line") }]
-                        onPicked: id => Widgets.setLockOption("unlock", "style", id)
+                        value: page.fieldOpts.screens || "all"
+                        options: [{ id: "all", label: Lang.t("Every screen") }, { id: "main", label: Lang.t("Main screen") }, { id: "mouse", label: Lang.t("Where the pointer is") }]
+                        onPicked: id => Widgets.setLockOption("unlock", "screens", id)
                     }
                 }
             }
+        }
+        // The field's looks, as chips.
+        M3.Txt { visible: page.fieldPicked; Layout.leftMargin: 16; Layout.topMargin: 8; role: "titleSmall"; text: Lang.t("Look"); color: M3.Md.primary }
+        Flow {
+            visible: page.fieldPicked
+            Layout.fillWidth: true
+            spacing: 8
+            Repeater {
+                model: [
+                    { id: "pill", icon: "password", label: Lang.t("Field") },
+                    { id: "dots", icon: "lock", label: Lang.t("Lock and dots") },
+                    { id: "shapes", icon: "interests", label: Lang.t("Shapes") },
+                    { id: "bare", icon: "more_horiz", label: Lang.t("Dots only") },
+                    { id: "line", icon: "horizontal_rule", label: Lang.t("Line") },
+                    { id: "user", icon: "account_circle", label: Lang.t("Profile") }
+                ]
+                M3.Chip {
+                    required property var modelData
+                    icon: modelData.icon
+                    text: modelData.label
+                    selected: (page.fieldOpts.style || "pill") === modelData.id
+                    onClicked: Widgets.setLockOption("unlock", "style", modelData.id)
+                }
+            }
+        }
+        M3.ListGroup {
+            Layout.fillWidth: true
+            visible: !page.fieldPicked
             M3.ListItem {
                 visible: !page.fieldPicked
                 width: parent?.width ?? 0

@@ -1,4 +1,6 @@
 import Quickshell
+import Quickshell.Io
+import Quickshell.Widgets
 import QtQuick
 import qs.applets
 import qs.core
@@ -48,6 +50,32 @@ Item {
         function onWrongChanged() { if (view.ctl.wrong) shake.restart() }
     }
     function focusField() { if (!view.editing) secret.forceActiveFocus() }
+
+    // The screen the pointer is on (the field can follow it): first where
+    // the compositor had focus, then wherever the pointer moves.
+    readonly property string pointerScreen: Shell.lockPointer || Shell.focusedOutput || (Shell.mainScreen ? Shell.mainScreen.name : "")
+    HoverHandler {
+        enabled: !view.editing
+        onHoveredChanged: if (hovered) Shell.lockPointer = view.screenName
+        onPointChanged: if (hovered && Shell.lockPointer !== view.screenName) Shell.lockPointer = view.screenName
+    }
+    Component.onDestruction: if (!view.editing) Shell.lockPointer = ""
+
+    // Who is locked out, for the "user" look: the full name and the picture.
+    property string person: Quickshell.env("USER") || ""
+    property string picture: ""
+    Process {
+        running: true
+        command: ["sh", "-c", 'n=$(getent passwd "$USER" | cut -d: -f5 | cut -d, -f1); echo "name=${n:-$USER}"; for p in "$HOME/.face" "/var/lib/AccountsService/icons/$USER"; do [ -s "$p" ] && { echo "picture=$p"; break; }; done; true']
+        stdout: StdioCollector {
+            onStreamFinished: {
+                for (const line of text.split("\n")) {
+                    if (line.startsWith("name=")) view.person = line.slice(5)
+                    else if (line.startsWith("picture=")) view.picture = line.slice(8)
+                }
+            }
+        }
+    }
 
     // The wallpaper, playing here: a video or live wallpaper runs in this
     // surface (the desktop's copy rests while locked); a Wallpaper Engine
@@ -191,7 +219,7 @@ Item {
         backdrop: wall
         live: !view.leaving
         // The field, and the quiet row along the top (where it ends up).
-        keepClear: [Qt.rect(field.x, field.y, field.width, field.height),
+        keepClear: [field.here ? Qt.rect(field.x, field.y, field.width, field.height) : Qt.rect(0, 0, 0, 0),
             Qt.rect(topLeft.x, 36, topLeft.width, 36), Qt.rect(topRight.x, 36, topRight.width, 36)]
         selected: view.selected
         onPicked: id => view.picked(id)
@@ -200,24 +228,36 @@ Item {
     }
 
     // ---- the lock, the password field, what the check says -------------------------------
-    // Three looks: "pill" (the lock beside a field), "dots" (no field: the
-    // lock alone, a dot below it for every key) and "line" (a quiet line).
+    // Its looks: "pill" (the lock beside a field), "dots" (no field: the
+    // lock alone, a dot below it for every key), "line" (a quiet line),
+    // "user" (the picture and name over a field), "shapes" (a shape for
+    // every key) and "bare" (the dots, nothing else).
+    // It shows on every screen, on the main one or where the pointer is;
+    // a screen it does not show on still shows what is typed into it.
     Item {
         id: field
         readonly property var place: Widgets.lockField
-        readonly property string look: place && place.options && ["pill", "dots", "line"].includes(place.options.style) ? place.options.style : "pill"
+        readonly property var opts: place && place.options ? place.options : ({})
+        readonly property string look: ["pill", "dots", "line", "user", "shapes", "bare"].includes(opts.style) ? opts.style : "pill"
+        readonly property string screens: ["all", "main", "mouse"].includes(opts.screens) ? opts.screens : "all"
+        readonly property bool chosen: screens === "all" || (screens === "main" && view.main) || (screens === "mouse" && view.pointerScreen === view.screenName)
+        // In the editor it shows on every screen, faint where it would not.
+        readonly property bool here: view.editing || chosen || secret.text.length > 0
+        // The looks without a field: what is typed shows as dots or shapes.
+        readonly property bool keyed: look === "dots" || look === "shapes" || look === "bare"
         // Its contents line up with the side it holds on to.
         readonly property string side: place && place.a ? place.a[1] : "c"
         readonly property var spot: Widgets.placeOf(place, view.width, view.height, width, height, 16, view.height - 16)
         // Where what the check says goes, under the lock and the field.
-        readonly property real below: look === "dots" ? 176 : look === "line" ? 72 : 86
+        readonly property real below: look === "dots" || look === "shapes" ? 176 : look === "bare" ? 40 : look === "line" ? 72 : look === "user" ? 244 : 86
+        readonly property real fieldY: look === "user" ? 158 : 0
         width: Math.min(look === "line" ? 420 : 560, view.width - 32)
         height: below + 52
         x: spot.x
         y: spot.y
         Behavior on x { enabled: !dragField.drag.active; Spring {} }
         Behavior on y { enabled: !dragField.drag.active; Spring {} }
-        opacity: view.leaving ? 0 : 1
+        opacity: view.leaving || !here ? 0 : view.editing && !chosen ? 0.35 : 1
         scale: view.leaving ? 1.1 : 1
         Behavior on opacity { Fade {} }
         Behavior on scale { Spring {} }
@@ -237,11 +277,13 @@ Item {
         // ---- pill: the lock, a cookie, beside the field
         Row {
             id: fieldRow
-            visible: field.look === "pill"
+            visible: field.look === "pill" || field.look === "user"
             x: field.lineUp(this)
+            y: field.fieldY
             spacing: 16
             // the lock: a cookie; it turns while the password is checked
             Item {
+                visible: field.look === "pill"
                 width: 72; height: 72
                 anchors.verticalCenter: parent.verticalCenter
                 opacity: view.at(3)
@@ -264,7 +306,7 @@ Item {
             }
             Rectangle {
                 id: pill
-                width: Math.min(460, field.width - 88); height: 72; radius: 36
+                width: field.look === "user" ? Math.min(420, field.width) : Math.min(460, field.width - 88); height: 72; radius: 36
                 color: M3.Md.alpha(M3.Md.surfaceContainerHighest, 0.9)
                 border.width: 2
                 border.color: view.wrong ? M3.Md.error : (secret.activeFocus || view.editing ? M3.Md.primary : "transparent")
@@ -276,7 +318,7 @@ Item {
                     anchors.right: parent.right; anchors.rightMargin: 8
                     anchors.verticalCenter: parent.verticalCenter
                     width: 56; height: 56
-                    enabled: !view.editing
+                    enabled: !view.editing && field.here
                     restRadius: M3.Md.cornerL; pressedRadius: 12
                     color: secret.text.length > 0 ? M3.Md.primary : M3.Md.surfaceContainerHigh
                     ink: secret.text.length > 0 ? M3.Md.primaryInk : M3.Md.surfaceVariantInk
@@ -287,14 +329,62 @@ Item {
             }
         }
 
+        // ---- user: the picture (or a shape) and the name over the field
+        Item {
+            visible: field.look === "user"
+            width: field.width; height: 150
+            Item {
+                id: face
+                width: 112; height: 112
+                x: field.lineUp(this)
+                opacity: view.at(3)
+                scale: 0.6 + 0.4 * view.at(3)
+                Blob {
+                    anchors.fill: parent
+                    size: 112; lobes: 9
+                    visible: facePic.status !== Image.Ready
+                    fill: view.wrong ? M3.Md.errorContainer : M3.Md.primaryContainer
+                    M3.Icon { anchors.centerIn: parent; name: view.leaving ? "lock_open" : "person"; filled: true; size: 52
+                        color: view.wrong ? M3.Md.errorContainerInk : M3.Md.primaryContainerInk }
+                }
+                ClippingRectangle {
+                    anchors.fill: parent
+                    radius: width / 2
+                    color: "transparent"
+                    visible: facePic.status === Image.Ready
+                    border.width: view.wrong ? 3 : 0
+                    border.color: M3.Md.error
+                    Image { id: facePic; anchors.fill: parent; source: view.picture.length > 0 ? "file://" + view.picture : ""
+                        sourceSize.width: 256; fillMode: Image.PreserveAspectCrop; asynchronous: true }
+                }
+                // A ring breathes around it while the password is checked.
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: parent.width + 16; height: width; radius: width / 2
+                    color: "transparent"; border.width: 2; border.color: M3.Md.primary
+                    visible: view.busy
+                    SequentialAnimation on opacity { running: view.busy; loops: Animation.Infinite
+                        NumberAnimation { to: 0.2; duration: 500 } NumberAnimation { to: 1; duration: 500 } }
+                }
+            }
+            M3.Txt {
+                x: field.lineUp(this)
+                y: 122
+                role: "titleLarge"; color: "#ffffff"
+                opacity: view.at(3)
+                text: view.person
+            }
+        }
+
         // ---- dots: the lock alone, big, and a dot for every key below it
         Item {
             id: dotsLook
-            visible: field.look === "dots"
+            visible: field.keyed
             width: field.width; height: 160
             Item {
                 id: bigLock
-                width: 120; height: 120
+                visible: field.look !== "bare"
+                width: field.look === "shapes" ? 96 : 120; height: width
                 x: field.lineUp(this)
                 opacity: view.at(3)
                 scale: (0.3 + 0.7 * view.at(3)) * (dotPress.pressed ? 0.94 : 1)
@@ -303,39 +393,40 @@ Item {
                 Blob {
                     id: bigCookie
                     anchors.fill: parent
-                    lobes: 9
+                    lobes: field.look === "shapes" ? 4 + secret.text.length % 8 : 9
                     fill: view.wrong ? M3.Md.errorContainer : secret.text.length > 0 ? M3.Md.primary : M3.Md.primaryContainer
                     Behavior on fill { Tint {} }
-                    RotationAnimation on rotation { running: view.busy && field.look === "dots"; loops: Animation.Infinite; from: bigCookie.rotation; to: bigCookie.rotation + 360; duration: 2400 }
+                    RotationAnimation on rotation { running: view.busy && field.keyed; loops: Animation.Infinite; from: bigCookie.rotation; to: bigCookie.rotation + 360; duration: 2400 }
                 }
                 M3.Icon {
                     anchors.centerIn: parent
                     name: view.leaving ? "lock_open" : "lock"
                     filled: true
-                    size: 52
+                    size: field.look === "shapes" ? 42 : 52
                     color: view.wrong ? M3.Md.errorContainerInk : secret.text.length > 0 ? M3.Md.primaryInk : M3.Md.primaryContainerInk
                     Behavior on color { Tint {} }
                 }
                 // A click unlocks once something is typed.
-                MouseArea { id: dotPress; anchors.fill: parent; enabled: !view.editing; cursorShape: Qt.PointingHandCursor
+                MouseArea { id: dotPress; anchors.fill: parent; enabled: !view.editing && field.here; cursorShape: Qt.PointingHandCursor
                     onClicked: { if (secret.text.length > 0) secret.go(); view.focusField() } }
             }
             // A dot for every key (no more than fit); they breathe while checking.
             Row {
                 id: dotRow
-                readonly property int most: Math.max(1, Math.floor((field.width + 12) / 26))
+                readonly property bool shapes: field.look === "shapes"
+                readonly property int most: Math.max(1, Math.floor((field.width + 12) / (shapes ? 36 : 26)))
                 x: field.lineUp(this) + field.shakeX
-                y: 140 + field.rise
-                height: 20
-                spacing: 12
+                y: (field.look === "bare" ? 0 : 140) + field.rise - (shapes ? 4 : 0)
+                height: shapes ? 28 : 20
+                spacing: shapes ? 8 : 12
                 opacity: view.at(4)
                 Repeater {
                     model: Math.min(secret.text.length, dotRow.most)
-                    Rectangle {
+                    Item {
+                        id: key
                         required property int index
-                        width: 14; height: 14; radius: 7
+                        width: dotRow.shapes ? 28 : 14; height: width
                         anchors.verticalCenter: parent.verticalCenter
-                        color: view.wrong ? M3.Md.error : "#ffffff"
                         scale: 0
                         Component.onCompleted: scale = 1
                         Behavior on scale { Spring {} }
@@ -343,9 +434,23 @@ Item {
                         opacity: view.busy ? pulse : 1
                         SequentialAnimation on pulse {
                             running: view.busy; loops: Animation.Infinite
-                            PauseAnimation { duration: index * 60 }
+                            PauseAnimation { duration: key.index * 60 }
                             NumberAnimation { to: 0.3; duration: 360 }
                             NumberAnimation { to: 1; duration: 360 }
+                        }
+                        Rectangle {
+                            visible: !dotRow.shapes
+                            anchors.fill: parent; radius: width / 2
+                            color: view.wrong ? M3.Md.error : "#ffffff"
+                        }
+                        // A shape for every key, each a little different.
+                        Blob {
+                            visible: dotRow.shapes
+                            anchors.fill: parent
+                            size: 28
+                            lobes: [4, 6, 8, 5, 9, 7, 12, 0][key.index % 8]
+                            turn: (key.index * 37) % 360
+                            fill: view.wrong ? M3.Md.error : [M3.Md.primary, M3.Md.tertiary, M3.Md.secondary, "#ffffff"][key.index % 4]
                         }
                     }
                 }
@@ -353,7 +458,7 @@ Item {
             M3.Txt {
                 visible: secret.text.length === 0
                 x: field.lineUp(this)
-                y: 140
+                y: field.look === "bare" ? 0 : 140
                 height: 20
                 verticalAlignment: Text.AlignVCenter
                 role: "bodyLarge"; color: "#ffffff"
@@ -387,12 +492,13 @@ Item {
         // The keys go here in every look; in "dots" it is not seen.
         TextInput {
             id: secret
-            x: field.look === "pill" ? fieldRow.x + 88 + 28 + field.shakeX
+            readonly property bool inPill: field.look === "pill" || field.look === "user"
+            x: inPill ? fieldRow.x + (field.look === "pill" ? 88 : 0) + 28 + field.shakeX
                 : field.look === "line" ? lineLook.x + 44 + field.shakeX : 0
-            y: field.look === "pill" ? field.rise : field.look === "line" ? field.rise : 140
-            width: field.look === "pill" ? pill.width - 100 : field.look === "line" ? lineLook.width - 52 : field.width
-            height: field.look === "pill" ? 72 : field.look === "line" ? 56 : 20
-            opacity: field.look === "dots" ? 0 : view.at(4)
+            y: inPill ? field.fieldY + field.rise : field.look === "line" ? field.rise : field.look === "bare" ? 0 : 140
+            width: inPill ? pill.width - 100 : field.look === "line" ? lineLook.width - 52 : field.width
+            height: inPill ? 72 : field.look === "line" ? 56 : 20
+            opacity: field.keyed ? 0 : view.at(4)
             verticalAlignment: TextInput.AlignVCenter
             focus: !view.editing
             enabled: !view.busy && !view.editing
