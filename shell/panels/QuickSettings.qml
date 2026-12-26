@@ -1,6 +1,7 @@
 import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
+import Quickshell.Services.Pipewire
 import QtQuick
 import QtQuick.Layouts
 import qs.core
@@ -68,8 +69,7 @@ true`]
             list.push({ text: Lang.t("Microphone"), sub: Audio.micMuted ? Lang.t("Muted") : "", icon: Audio.micMuted ? "mic_off" : "mic", on: Audio.micMuted, act: () => Audio.toggleMic() })
         list.push({ text: Lang.t("Game mode"), icon: "sports_esports", on: GamingMode.policy === "always", act: () => GamingMode.choose(GamingMode.policy === "always" ? "off" : "always") })
         list.push({ text: Lang.t("Colour picker"), icon: "colorize", on: false, act: () => { Shell.close(); Capture.pickColour() } })
-        if (Access.hasReader)
-            list.push({ text: Lang.t("Screen reader"), icon: "record_voice_over", on: Config.screenReader, act: () => Access.toggleReader() })
+        // The screen reader is in Settings > Accessibility: two rows of tiles at most.
         list.push({ text: Lang.t("Keyboard"), icon: "keyboard", on: Config.onScreenKeyboard, act: () => Access.toggleKeyboard() })
         if (Vpn.available)
             list.push({ text: "VPN", sub: Vpn.busy ? Lang.t("Connecting…") : "", icon: Vpn.active ? "vpn_lock" : "vpn_key_off", on: !!Vpn.active, act: () => Vpn.toggle() })
@@ -82,11 +82,26 @@ true`]
         function onHasWifiChanged() { if (!Network.hasWifi && root.view === "wifi") root.view = "" }
     }
 
-    onOpenChanged: { armed = ""; view = ""; fold = ""; unfolded = []; displayOpen = false; if (open) { Sys.once(); who.running = true }; Vpn.watching = open }
+    onOpenChanged: { armed = ""; view = ""; fold = ""; unfolded = []; displayOpen = false; audioOpen = false; if (open) { Sys.once(); who.running = true }; Vpn.watching = open }
     Behavior on panelHeight { Spring { duration: Motion.spatial; easing.bezierCurve: Motion.spatialCurve } }
+
+    // ---- sound: the output in use, the others, the microphone, each app ------------
+    // Folds out under the volume slider, like the screen's below; one at a time.
+    property bool audioOpen: false
+    onAudioOpenChanged: { if (audioOpen) displayOpen = false; Qt.callLater(retrackApps) }
+    // App streams are bound only while the menu is open, and changed after a
+    // PipeWire event, never inside it (see Audio.retrack).
+    property var trackedApps: []
+    function retrackApps() {
+        const want = audioOpen ? Audio.playing : []
+        if (want.length !== trackedApps.length || want.some((n, i) => n !== trackedApps[i])) trackedApps = want
+    }
+    Connections { target: Audio; function onPlayingChanged() { Qt.callLater(root.retrackApps) } }
+    PwObjectTracker { objects: root.trackedApps }
 
     // ---- the screen this panel is on, and its brightness ------------------------
     property bool displayOpen: false
+    onDisplayOpenChanged: if (displayOpen) audioOpen = false
     readonly property string here: Compositor.focusedOutput || (Quickshell.screens.length > 0 ? Quickshell.screens[0].name : "")
     readonly property var hereOutput: Compositor.outputs.find(o => o.name === here) ?? null
     readonly property bool builtIn: /^(eDP|LVDS|DSI)/i.test(here)
@@ -385,6 +400,96 @@ true`]
                     value: Audio.volume
                     onPress: Audio.toggleMute()
                     onMoved: v => Audio.setVolume(v)
+                    // The sound's quick settings, on the right of the slider.
+                    trail: M3.IconButton {
+                        icon: root.audioOpen ? "expand_less" : "tune"
+                        selected: root.audioOpen
+                        variant: root.audioOpen ? "standard" : "outlined"
+                        tip: Lang.t("Sound")
+                        onClicked: root.audioOpen = !root.audioOpen
+                    }
+                }
+
+                // ---- quick sound settings, folded out by the button above ----
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 4
+                    Layout.bottomMargin: 6
+                    visible: root.audioOpen
+                    spacing: 6
+                    Rectangle { Layout.fillWidth: true; Layout.bottomMargin: 4; implicitHeight: 1; color: M3.Md.outlineVariant; opacity: 0.6 }
+                    // The outputs: the one in use first, a tap uses another.
+                    Repeater {
+                        model: Audio.outputs.slice().sort((a, b) => (b === Audio.sink) - (a === Audio.sink))
+                        M3.Interactive {
+                            id: outRow
+                            required property var modelData
+                            readonly property bool on: modelData === Audio.sink
+                            Layout.fillWidth: true
+                            implicitHeight: 52
+                            restRadius: M3.Md.cornerL; pressedRadius: M3.Md.cornerM
+                            color: on ? M3.Md.secondaryContainer : "transparent"
+                            ink: on ? M3.Md.secondaryContainerInk : root.ink
+                            Accessible.name: Audio.deviceName(modelData)
+                            onClicked: Audio.useOutput(modelData)
+                            RowLayout {
+                                anchors { fill: parent; leftMargin: 6; rightMargin: 12 }
+                                spacing: 12
+                                Rectangle {
+                                    implicitWidth: 40; implicitHeight: 40; radius: outRow.on ? M3.Md.cornerM : 20
+                                    color: outRow.on ? M3.Md.alpha(M3.Md.secondaryContainerInk, 0.12) : M3.Md.alpha(root.ink, 0.08)
+                                    M3.Icon { anchors.centerIn: parent; name: Audio.deviceIcon(outRow.modelData); size: 22; filled: outRow.on
+                                        color: outRow.on ? M3.Md.secondaryContainerInk : root.inkVar }
+                                }
+                                M3.Txt { Layout.fillWidth: true; role: "titleSmall"; emphasized: outRow.on; elide: Text.ElideRight
+                                    color: outRow.ink; text: Audio.deviceName(outRow.modelData) }
+                                M3.Icon { visible: outRow.on; name: "check"; size: 20; color: M3.Md.secondaryContainerInk }
+                            }
+                        }
+                    }
+                    // The microphone: a tap on its icon mutes it.
+                    QuickSlider {
+                        ink: root.ink; inkVar: root.inkVar
+                        Layout.fillWidth: true
+                        Layout.topMargin: 2
+                        visible: Audio.hasMic
+                        compact: true
+                        label: Lang.t("Microphone") + " · " + Audio.deviceName(Audio.source)
+                        amount: Audio.micMuted ? Lang.t("Muted") : Math.round(Audio.micVolume * 100) + " %"
+                        icon: Audio.micMuted ? "mic_off" : "mic"
+                        alert: Audio.micMuted
+                        tip: Audio.micMuted ? Lang.t("Unmute") : Lang.t("Mute")
+                        value: Audio.micVolume
+                        onPress: Audio.toggleMic()
+                        onMoved: v => Audio.setMicVolume(v)
+                    }
+                    // Each app that plays, with its own volume.
+                    Repeater {
+                        model: root.trackedApps
+                        QuickSlider {
+                            ink: root.ink; inkVar: root.inkVar
+                            required property var modelData
+                            readonly property bool ok: !!modelData.audio
+                            Layout.fillWidth: true
+                            compact: true
+                            label: Audio.appName(modelData)
+                            amount: ok ? (modelData.audio.muted ? Lang.t("Muted") : Math.round(modelData.audio.volume * 100) + " %") : ""
+                            icon: ok && modelData.audio.muted ? "volume_off" : "graphic_eq"
+                            alert: ok && modelData.audio.muted
+                            tip: Audio.appName(modelData)
+                            value: ok ? modelData.audio.volume : 0
+                            onPress: if (ok) modelData.audio.muted = !modelData.audio.muted
+                            onMoved: v => { if (ok) { modelData.audio.muted = false; modelData.audio.volume = v } }
+                        }
+                    }
+                    M3.Button {
+                        Layout.alignment: Qt.AlignRight
+                        Layout.topMargin: 2
+                        variant: "tonal"
+                        text: Lang.t("Settings")
+                        icon: "open_in_new"
+                        onClicked: Shell.openSettings("sound")
+                    }
                 }
                 QuickSlider {
                     ink: root.ink; inkVar: root.inkVar

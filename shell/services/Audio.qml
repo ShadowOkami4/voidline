@@ -30,6 +30,37 @@ Singleton {
     readonly property bool hasMic: !!source && !!source.audio
     readonly property bool micMuted: hasMic ? source.audio.muted : false
     function toggleMic() { if (hasMic) source.audio.muted = !source.audio.muted }
+    readonly property real micVolume: hasMic ? source.audio.volume : 0
+    function setMicVolume(v) {
+        if (!hasMic) return
+        source.audio.muted = false
+        source.audio.volume = Math.max(0, Math.min(1, v))
+    }
+
+    // ---- devices and apps, for the quick menu (Settings > Sound has more) ----
+    // Voidline's own filters (equaliser, noise filter) are neither.
+    readonly property var outputs: Pipewire.nodes.values.filter(n => n.isSink && !n.isStream && !!n.audio && !own(n))
+    readonly property var playing: Pipewire.nodes.values.filter(n => n.isStream && n.isSink && !!n.audio && !own(n))
+    function useOutput(n) { if (n && n !== sink) Pipewire.preferredDefaultAudioSink = n }
+    function nodeProp(n, key) { return (n && n.properties && n.properties[key]) || "" }
+    // A device's name without what every card says ("Analog Stereo").
+    function deviceName(n) {
+        const full = n ? (n.description || n.nickname || n.name || "") : ""
+        const screen = full.match(/\[([^\]]+)\]\s*$/)
+        if (screen) return screen[1]
+        const t = full.replace(/\s+(Analog|Digital|Pro)\s+(Stereo|Mono|Surround[\s0-9.]*)(\s*\([^)]*\))?\s*$/i, "")
+            .replace(/\s+High Definition Audio Controller/i, " HD Audio").replace(/\s+Audio CODEC/i, "").trim()
+        return /^built-in audio$/i.test(t) ? Lang.t("Onboard") : (t || full || Lang.t("Unknown device"))
+    }
+    function deviceIcon(n) {
+        if (!n) return "volume_off"
+        const text = ((n.description || "") + " " + (n.name || "") + " " + nodeProp(n, "device.form-factor")).toLowerCase()
+        if ((n.name || "").startsWith("bluez") || /headphone/.test(text)) return /headset/.test(text) ? "headset_mic" : "headphones"
+        if (/hdmi|displayport|\bdp\b/.test(text)) return "monitor"
+        if (/headset/.test(text)) return "headset_mic"
+        return "speaker"
+    }
+    function appName(n) { return nodeProp(n, "application.name") || (n && (n.description || n.name)) || Lang.t("Application") }
 
     // Bound so volume and mute can be read. Changed after the PipeWire event
     // that moved the default (connecting headphones does), never inside it:
