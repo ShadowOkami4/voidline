@@ -28,6 +28,11 @@
 - **Thunar out of focus and its questions**: a Thunar window without the
   focus keeps Voidline's colours instead of Adwaita's grey, and questions
   such as emptying the trash are rounded cards with pill buttons.
+- **A tidier launcher**: About Xfce, Bulk Rename, Thunar's preferences, the
+  printing, sound, tuned and Timeshift windows, the v4l2 test tools and
+  Avahi's browsers are left out of the launcher (they repeat Settings).
+  `~/.config/voidline/hidden-apps.txt` hides more by desktop id, `-id`
+  shows one again.
 - **Faster plan**: the installer asks pacman once for all packages instead
   of once per package, so the step before the review no longer stalls.
 - **The guided setup builds the extras too**: voidlined, voidlinectl,

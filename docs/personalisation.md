@@ -39,6 +39,20 @@ Thunar takes Voidline's colours from the GTK 3 stylesheet (**Apps use Voidline's
 
 **Terminal uses Voidline's colours** also writes a yazi flavor to `~/.config/yazi/flavors/voidline.yazi`: tabs, mode and status in rounded pills like the zsh prompt, the hovered file in the selection colour, folders and their icons in the accent. A `~/.config/yazi/theme.toml` that picks it is written only where there is none.
 
+### Apps left out of the launcher
+
+Some packages bring entries that only repeat Voidline Settings or say nothing
+on their own: About Xfce (from Thunar's library), Bulk Rename and Thunar's
+preferences, Manage Printing and Print Settings, Volume Control, the tuned and
+Timeshift windows, the two webcam test tools from v4l-utils and Avahi's
+network browsers. The launcher, its search and "Open with" leave them out;
+they stay installed and still start from a terminal. The list is
+`hidden-apps.txt` in the shell's folder. Your own is
+`~/.config/voidline/hidden-apps.txt`: one desktop id a line (the file name
+in `/usr/share/applications`, with or without `.desktop`) hides an app, a
+line like `-timeshift-gtk` shows one from Voidline's list again. Changes
+show at once.
+
 ### System overview (fastfetch)
 
 `config/fastfetch` gives fastfetch a short Voidline look after catnap: the labels sit in a rounded box with Nerd Font icons, the values beside it, in three groups: uptime, OS, terminal, shell and window manager; CPU, GPU and motherboard; the palette. The labels use the terminal colours, so they follow the Ghostty theme. `install.sh --setup` copies it to `~/.config/fastfetch` unless a config of your own is there. The Voidline `~/.zshrc` runs it when a terminal opens; `VOIDLINE_NO_FETCH=1` leaves it out.

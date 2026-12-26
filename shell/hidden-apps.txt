@@ -1,0 +1,29 @@
+# Apps Voidline leaves out of the launcher, its search and "Open with": one
+# desktop id a line (the file name in /usr/share/applications, with or
+# without .desktop). They stay installed and still start from a terminal;
+# the taskbar still finds their icons.
+#
+# Your own list is ~/.config/voidline/hidden-apps.txt, in the same form. A
+# line there starting with - shows an app from this list again, for example
+#     -timeshift-gtk
+# This file is replaced on every update; yours is not.
+
+# Comes with Thunar's library, says nothing about Voidline
+xfce4-about
+# Thunar's extras: renaming is in Thunar's menu, its settings in Thunar
+thunar-bulk-rename
+thunar-settings
+# Printers, sound, power profiles and snapshots are in Voidline Settings
+cups
+system-config-printer
+org.pulseaudio.pavucontrol
+pavucontrol
+tuned-gui
+timeshift-gtk
+# Webcam test tools from v4l-utils
+qv4l2
+qvidcap
+# Avahi's network browsers
+avahi-discover
+bssh
+bvnc

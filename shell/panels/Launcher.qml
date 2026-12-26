@@ -339,7 +339,7 @@ true`]
                 Layout.preferredWidth: Math.min(360, root.panelWidth * 0.55)
                 fill: true
                 options: [
-                    { id: "apps", icon: "apps", label: Lang.t("Apps") + " · " + Apps.all.filter(e => !Games.isGame(e)).length },
+                    { id: "apps", icon: "apps", label: Lang.t("Apps") + " · " + Apps.listed.filter(e => !Games.isGame(e)).length },
                     { id: "games", icon: "sports_esports", label: Lang.t("Games") + " · " + Games.all.length }
                 ]
                 value: root.tab

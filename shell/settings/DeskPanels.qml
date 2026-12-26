@@ -86,7 +86,7 @@ Item {
             Row {
                 spacing: 8
                 Repeater {
-                    model: [{ i: "apps", t: Lang.t("Apps"), n: Apps.all.length, on: true }, { i: "sports_esports", t: Lang.t("Games"), n: Games.steam.length }]
+                    model: [{ i: "apps", t: Lang.t("Apps"), n: Apps.listed.length, on: true }, { i: "sports_esports", t: Lang.t("Games"), n: Games.steam.length }]
                     Rectangle {
                         id: tab
                         required property var modelData

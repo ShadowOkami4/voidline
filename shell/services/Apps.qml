@@ -13,6 +13,26 @@ Singleton {
         .filter(e => !e.noDisplay)
         .sort((a, b) => a.name.localeCompare(b.name))
 
+    // ---- what the launcher leaves out ------------------------------------------------
+    // hidden-apps.txt next to the shell, then ~/.config/voidline/hidden-apps.txt:
+    // a desktop id a line, "-id" shows one again. `all` keeps every app, so
+    // the taskbar still finds the icon of a hidden app's window.
+    FileView { id: hiddenShipped; path: Quickshell.shellDir + "/hidden-apps.txt"; watchChanges: true; printErrors: false; onFileChanged: reload() }
+    FileView { id: hiddenOwn; path: Config.dir + "/hidden-apps.txt"; watchChanges: true; printErrors: false; onFileChanged: reload() }
+    function idOf(line) { return line.replace(/#.*/, "").trim().toLowerCase().replace(/\.desktop$/, "") }
+    readonly property var hidden: {
+        const out = new Set()
+        for (const l of (hiddenShipped.text() || "").split("\n")) { const id = idOf(l); if (id) out.add(id) }
+        for (const l of (hiddenOwn.text() || "").split("\n")) {
+            const id = idOf(l)
+            if (id.startsWith("-")) out.delete(id.slice(1).trim())
+            else if (id) out.add(id)
+        }
+        return out
+    }
+    function isHidden(entry) { return !!entry && hidden.has(String(entry.id).toLowerCase().replace(/\.desktop$/, "")) }
+    readonly property var listed: all.filter(e => !isHidden(e))
+
     // ---- what you use most comes first ---------------------------------------------
     // How often each app was started from the launcher, and the ones pinned
     // to the front (right click in the launcher). Kept in a small state file.
@@ -62,7 +82,7 @@ Singleton {
     readonly property var ranked: {
         const c = counts, pins = pinned
         const place = e => { const i = pins.indexOf(e.id); return i < 0 ? 9999 : i }
-        return all.slice().sort((a, b) => place(a) - place(b) || (c[b.id] || 0) - (c[a.id] || 0) || a.name.localeCompare(b.name))
+        return listed.slice().sort((a, b) => place(a) - place(b) || (c[b.id] || 0) - (c[a.id] || 0) || a.name.localeCompare(b.name))
     }
 
     function search(query) {
@@ -70,7 +90,7 @@ Singleton {
         if (q.length === 0) return ranked
         const c = counts
         const scored = []
-        for (const e of all) {
+        for (const e of listed) {
             const name = e.name.toLowerCase()
             let score = -1
             if (name.startsWith(q)) score = 0
