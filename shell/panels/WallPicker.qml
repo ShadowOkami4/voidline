@@ -14,7 +14,8 @@ import qs.widgets
 // the one picked becomes the accent. Nothing is saved until "Apply"; Esc
 // goes back to what was. The Workshop tab searches the Steam Workshop of
 // Wallpaper Engine (with a Steam Web API key): your subscriptions from
-// disk, only items rated for everyone; subscribing is left to Steam.
+// disk, by the age ratings chosen (Everyone unless changed, Mature only
+// after confirming 18+ once); subscribing is left to Steam.
 Item {
     id: w
     anchors.fill: parent
@@ -498,8 +499,13 @@ Item {
                         onClicked: { sheet.wsTags = sheet.toggle(sheet.wsTags, modelData.t); w.runSearch() } }
                 }
                 Rectangle { width: 1; height: 32; color: M3.Md.outlineVariant }
-                // Always on: only items rated for everyone are asked for and shown.
-                M3.Chip { icon: "verified_user"; text: Lang.t("Everyone only"); selected: true }
+                // The age ratings, as in Wallpaper Engine; at least one stays on.
+                Repeater {
+                    model: [{ t: "Everyone", l: Lang.t("Everyone"), i: "verified_user" }, { t: "Questionable", l: Lang.t("Questionable"), i: "help" },
+                            { t: "Mature", l: Lang.t("Mature 18+"), i: "explicit" }]
+                    M3.Chip { required property var modelData; icon: modelData.i; text: modelData.l; selected: w.ratings.includes(modelData.t)
+                        onClicked: w.toggleRating(modelData.t) }
+                }
                 M3.Chip { icon: "aspect_ratio"; text: Lang.t("Fits %1", w.aimSize); selected: sheet.wsFit; onClicked: { sheet.wsFit = !sheet.wsFit; w.runSearch() } }
             }
             component Tile: Column {
@@ -694,7 +700,25 @@ Item {
     }
 
     // ---- Workshop data ----------------------------------------------------------------------
-    readonly property var subscribed: Wallpapers.engineReady.filter(i => i.origin === "workshop" && i.rating === "Everyone")
+    // ---- age ratings ----
+    readonly property var ratings: Config.workshopRatings.length ? Config.workshopRatings.filter(r => r !== "Mature" || Config.workshopAdult) : ["Everyone"]
+    property bool askAdult: false
+    function toggleRating(r) {
+        if (r === "Mature" && !ratings.includes(r) && !Config.workshopAdult) { askAdult = true; return }
+        const next = ratings.includes(r) ? ratings.filter(x => x !== r) : ratings.concat([r])
+        if (next.length === 0) return
+        Config.workshopRatings = next
+        runSearch()
+    }
+    M3.Dialog {
+        open: w.askAdult
+        icon: "explicit"
+        title: Lang.t("Show mature wallpapers?")
+        text: Lang.t("Workshop items rated Mature can show nudity, violence or other content for adults only. Confirm that you are 18 or older to show them. You are asked once; the Mature chip turns them off again.")
+        M3.Button { variant: "text"; text: Lang.t("Cancel"); onClicked: w.askAdult = false }
+        M3.Button { variant: "text"; text: Lang.t("I am 18 or older"); onClicked: { w.askAdult = false; Config.workshopAdult = true; Config.workshopRatings = w.ratings.concat(["Mature"]); w.runSearch() } }
+    }
+    readonly property var subscribed: Wallpapers.engineReady.filter(i => i.origin === "workshop" && w.ratings.includes(i.rating || "Everyone"))
     property int wsAt: 0
     // A search result chosen (subscribed to and applied once downloaded).
     property var wsRes: null
@@ -713,7 +737,7 @@ Item {
     readonly property var wsResults: Wallpapers.workshopItems.filter(i => sheet.wsTypes.length === 0 || sheet.wsTypes.map(t => t.toLowerCase()).includes(i.type))
     function runSearch() {
         if (!Wallpapers.workshopKey) return
-        const tags = sheet.wsTags.slice()
+        const tags = ["--ratings=" + ratings.join(",")].concat(sheet.wsTags)
         if (sheet.wsTypes.length === 1) tags.push(sheet.wsTypes[0])
         if (sheet.wsFit && aimTag) tags.push(aimTag)
         Wallpapers.workshopSearch(sheet.wsSort, wsIn.text.trim(), tags)

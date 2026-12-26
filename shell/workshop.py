@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Search the Steam Workshop of Wallpaper Engine (app 431960).
 
-    workshop.py search SORT TEXT TAGS...
+    workshop.py search SORT TEXT [--ratings=Everyone,Questionable,Mature] TAGS...
     workshop.py subscribe ID          subscribe with your key; the running Steam
                                       client is told to download it
     workshop.py status ID...          per item: ready | downloading | waiting
 
 SORT is top (trending), new or subs (most subscribed). TAGS are Workshop
 tags that must all match (e.g. Scene, Anime, "1920 x 1080"); "Everyone" is
-always added, so only items rated for everyone come back.
+added, so only items rated for everyone come back. --ratings names the age
+ratings to show instead, as Wallpaper Engine's filter does; the ones left
+out are excluded in the query and again here.
 
 Needs a Steam Web API key (steamcommunity.com/dev/apikey), kept by keys.py;
 the key is read here and never printed. Prints one JSON object:
@@ -34,13 +36,23 @@ API = "https://api.steampowered.com/IPublishedFileService/QueryFiles/v1/"
 TYPES = ("Scene", "Video", "Web", "Application", "Preset")
 # EPublishedFileQueryType
 SORTS = {"top": 3, "new": 1, "subs": 9, "text": 12}
+RATINGS = ("Everyone", "Questionable", "Mature")
 
 
 def search(sort, text, tags):
     key = keys.get("steam-web-api")
     if not key:
         return {"error": "nokey"}
-    tags = [t for t in tags if t] + ["Everyone"]
+    ratings = ["Everyone"]
+    for t in tags:
+        if t.startswith("--ratings="):
+            ratings = [r for r in t[10:].split(",") if r in RATINGS] or ["Everyone"]
+    tags = [t for t in tags if t and not t.startswith("--ratings=")]
+    # Required tags must all match, so one rating is required, several are
+    # asked for by leaving out the others.
+    excluded = [r for r in RATINGS if r not in ratings]
+    if len(ratings) == 1:
+        tags.append(ratings[0])
     params = {
         "key": key, "appid": APP, "numperpage": 30, "page": 1,
         "query_type": SORTS["text"] if text else SORTS.get(sort, 3),
@@ -54,6 +66,9 @@ def search(sort, text, tags):
         params["search_text"] = text
     for i, t in enumerate(tags):
         params["requiredtags[%d]" % i] = t
+    if len(ratings) > 1:
+        for i, t in enumerate(excluded):
+            params["excludedtags[%d]" % i] = t
     url = API + "?" + urllib.parse.urlencode(params)
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "Voidline"})
@@ -69,7 +84,8 @@ def search(sort, text, tags):
         if d.get("result", 1) != 1:
             continue
         ts = [t.get("tag", "") for t in d.get("tags") or []]
-        if "Everyone" not in ts:
+        rating = next((t for t in ts if t in RATINGS), "")
+        if rating not in ratings:
             continue
         kind = next((t for t in ts if t in TYPES), "")
         items.append({
@@ -78,6 +94,7 @@ def search(sort, text, tags):
             "preview": d.get("preview_url") or "",
             "type": kind.lower(),
             "tags": ts,
+            "rating": rating,
             "subs": int(d.get("lifetime_subscriptions") or d.get("subscriptions") or 0),
         })
     return {"items": items, "total": int(resp.get("total") or len(items))}

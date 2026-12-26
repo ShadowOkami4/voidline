@@ -155,6 +155,10 @@ Singleton {
     property alias language: data.language
     // A different picture on single screens, one "screen name=path" entry each.
     property alias screenWallpapers: data.screenWallpapers
+    // The Workshop's age ratings shown in the wallpaper picker, as Wallpaper
+    // Engine's filter has them; Mature only after confirming 18+ once.
+    property alias workshopRatings: data.workshopRatings
+    property alias workshopAdult: data.workshopAdult
     function screenWallpaper(name) {
         const e = screenWallpapers.find(x => x.startsWith(name + "="))
         return e ? e.slice(name.length + 1) : ""
@@ -451,6 +455,8 @@ Singleton {
             property bool eventReminders: true
             property string language: ""
             property list<string> screenWallpapers: []
+            property list<string> workshopRatings: ["Everyone"]
+            property bool workshopAdult: false
             property string wallpaperFit: "fill"
             property string wallpaperAlign: "center"
             property list<string> screenFits: []
