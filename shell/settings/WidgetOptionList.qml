@@ -38,6 +38,7 @@ SegGroup {
                 cpu: "developer_board", heat: "thermostat", uptime: "schedule", artist: "artist",
                 progress: "linear_scale", days: "date_range", text: "title", scroll: "swap_horiz",
                 hide: "visibility_off", wheel: "mouse", click: "touch_app", artBack: "image",
+                pool: "blur_on", hideTitles: "visibility_off", empty: "notifications_off",
                 colour: "palette", length: "straighten", line: "graphic_eq", lyrics: "lyrics", cardLine: "graphic_eq", cardLyrics: "lyrics", liquidGlass: "water_drop", glassTint: "opacity" })[modelData.key] || "tune"
             hue: index % 4
             lobes: [5, 8, 0, 4][index % 4]
@@ -47,7 +48,7 @@ SegGroup {
                 Row {
                     visible: option.modelData.type === "scale"
                     spacing: 10
-                    // A discrete slider: one stop per quarter, 50 % to 200 %.
+                    // A discrete slider: one stop per quarter, 50 % to 300 %.
                     readonly property var steps: Widgets.sizeSteps
                     readonly property real now: Widgets.sizeStep(option.value ?? 1)
                     M3.Slider {

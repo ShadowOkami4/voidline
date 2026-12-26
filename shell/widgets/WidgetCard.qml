@@ -53,6 +53,8 @@ Item {
     readonly property rect shown: {
         area; width; height
         for (let p = this; p; p = p.parent) { p.x; p.y; p.scale }
+        // The backdrop can move too (the lock screen's picture settles).
+        if (backdrop) { backdrop.x; backdrop.y; backdrop.scale }
         return backdrop && width > 0 ? mapToItem(backdrop, 0, 0, width, height) : area
     }
     readonly property real k: width > 0 ? shown.width / width : 1
@@ -152,6 +154,7 @@ Item {
         visible: root.look !== "bare" && !root.liquid && (root.look !== "solid" || root.art)
         layer.enabled: visible
         layer.textureSize: Theme.layerSize(this, Screen.devicePixelRatio)
+        layer.smooth: true
         layer.effect: M3.RoundMask { radius: Math.min(root.radius, Math.min(root.width, root.height) / 2) }
 
         // Frosted glass: the wallpaper behind the card, blurred.

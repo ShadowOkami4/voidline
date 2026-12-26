@@ -263,9 +263,13 @@ Singleton {
     }
     // The texture size for `item`'s layer at that scale (dpr: the screen's
     // Screen.devicePixelRatio); empty, the usual size, when it is not enlarged.
+    // Never below the item's own size: with the interface scaled down
+    // (uiScale < 1, a ratio under 1) a smaller texture lost whole columns of
+    // pixels and text in it came out garbled. Layers that use this are
+    // smooth, so the larger texture is scaled down cleanly.
     function layerSize(item, dpr) {
         const k = renderScale(item)
         return k === 1 || !item ? Qt.size(0, 0)
-            : Qt.size(Math.ceil(item.width * k * (dpr || 1)), Math.ceil(item.height * k * (dpr || 1)))
+            : Qt.size(Math.ceil(item.width * k * Math.max(1, dpr || 1)), Math.ceil(item.height * k * Math.max(1, dpr || 1)))
     }
 }

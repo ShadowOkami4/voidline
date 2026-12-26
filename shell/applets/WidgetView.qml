@@ -24,7 +24,7 @@ Loader {
     property string widgetId: ""
 
     readonly property var views: ({ clock: clock, storage: storage, system: system, weather: weather, media: media, record: record,
-        calendar: agenda, month: month, network: small, sound: small, power: small, phone: small, timer: small, battery: small })
+        calendar: agenda, month: month, network: small, sound: small, power: small, phone: small, timer: small, battery: small, notifs: notifs })
     sourceComponent: views[kind] ?? null
 
     Component { id: clock; ClockWidget { options: root.options || ({}); backdrop: root.backdrop; sampleArea: root.sampleArea; live: root.live === true } }
@@ -35,5 +35,6 @@ Loader {
     Component { id: record; RecordWidget { options: root.options || ({}); live: root.live === true; widgetId: root.widgetId } }
     Component { id: agenda; AgendaWidget { options: root.options || ({}); live: root.live === true } }
     Component { id: month; MonthWidget { options: root.options || ({}); live: root.live === true } }
+    Component { id: notifs; NotifsWidget { options: root.options || ({}); live: root.live === true } }
     Component { id: small; WSmall { kind: root.kind; options: root.options || ({}); live: root.live === true } }
 }

@@ -12,6 +12,8 @@ import qs.widgets
 //          square – cover on top, text and controls under it.
 //          pill   – round cover, the title over the line, play.
 //          cover  – the art fills the widget, the controls on a scrim.
+//          remote – small cover and title, then back, play, next and the
+//                   volume as large targets (for the lock screen).
 //  line    wave (progress) | bars (live audio, cava) | off
 //  lyrics  the line being sung (LRCLIB); on the cover also the next one.
 Item {
@@ -19,7 +21,7 @@ Item {
     property var options: ({})
     property bool live: true
     property Item backdrop: null
-    readonly property string variant: ["wide", "square", "pill", "cover"].includes(options.style) ? options.style : "wide"
+    readonly property string variant: ["wide", "square", "pill", "cover", "remote"].includes(options.style) ? options.style : "wide"
     function on(k) { return options[k] !== false }
     readonly property string line: ["wave", "bars", "off"].includes(options.line) ? options.line : "wave"
     readonly property bool lyricsOn: options.lyrics === true
@@ -28,8 +30,8 @@ Item {
     readonly property string title: Media.available ? Media.title : Lang.t("Nothing playing")
     readonly property string artist: Media.available ? Media.artist : Lang.t("Start music in any player")
     readonly property bool hasArt: Media.available && Media.art.length > 0
-    implicitWidth: ({ square: 260, pill: 380, cover: 300 })[variant] || 440
-    implicitHeight: ({ square: 300, pill: 84, cover: 300 })[variant] || 150
+    implicitWidth: ({ square: 260, pill: 380, cover: 300, remote: 420 })[variant] || 440
+    implicitHeight: ({ square: 300, pill: 84, cover: 300, remote: 176 })[variant] || 150
     readonly property real cardRadius: variant === "pill" ? height / 2 : M3.Md.cornerXXL
 
     readonly property var player: Media.player
@@ -67,6 +69,7 @@ Item {
         Behavior on radius { NumberAnimation { duration: M3.Md.long2; easing.type: Easing.BezierSpline; easing.bezierCurve: M3.Md.emphasized } }
         layer.enabled: visible
         layer.textureSize: Theme.layerSize(this, Screen.devicePixelRatio)
+        layer.smooth: true
         layer.effect: M3.RoundMask { radius: cover.radius }
         M3.Icon { anchors.centerIn: parent; size: 40; name: "music_note"; filled: true; color: M3.Md.tertiaryContainerInk; visible: !w.hasArt }
         Image { anchors.fill: parent; source: w.hasArt ? Media.art : ""; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 300 * Theme.renderScale(this) }
@@ -117,7 +120,7 @@ Item {
         visible: w.variant === "pill"
         anchors.fill: parent
         Rectangle { x: 10; anchors.verticalCenter: parent.verticalCenter; width: 64; height: 64; radius: 32; color: M3.Md.tertiaryContainer
-            layer.enabled: w.variant === "pill"; layer.textureSize: Theme.layerSize(this, Screen.devicePixelRatio); layer.effect: M3.RoundMask { radius: 32 }
+            layer.enabled: w.variant === "pill"; layer.textureSize: Theme.layerSize(this, Screen.devicePixelRatio); layer.smooth: true; layer.effect: M3.RoundMask { radius: 32 }
             Image { anchors.fill: parent; source: w.hasArt ? Media.art : ""; fillMode: Image.PreserveAspectCrop; sourceSize.width: 128 * Theme.renderScale(this); asynchronous: true }
             M3.Icon { visible: !w.hasArt; anchors.centerIn: parent; name: "music_note"; filled: true; color: M3.Md.tertiaryContainerInk } }
         Column { x: 88; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 88 - 76; spacing: 4
@@ -141,6 +144,7 @@ Item {
         anchors.fill: parent
         layer.enabled: visible
         layer.textureSize: Theme.layerSize(this, Screen.devicePixelRatio)
+        layer.smooth: true
         layer.effect: M3.RoundMask { radius: w.cardRadius }
         Rectangle { anchors.fill: parent; color: M3.Md.tertiaryContainer
             M3.Icon { anchors.centerIn: parent; anchors.verticalCenterOffset: -40; size: 90; name: "album"; filled: true; color: M3.Md.tertiaryContainerInk; visible: !w.hasArt } }
@@ -167,6 +171,65 @@ Item {
             onClicked: Media.toggle()
             Blob { anchors.centerIn: parent; size: 60; lobes: 9; fill: w.pal.accent
                 M3.Icon { anchors.centerIn: parent; size: 30; filled: true; name: w.playing ? "pause" : "play_arrow"; color: w.pal.onAccent } }
+        }
+    }
+    // remote
+    Item {
+        visible: w.variant === "remote"
+        anchors.fill: parent
+        Rectangle {
+            id: remoteArt
+            x: 16; y: 16; width: 56; height: 56; radius: w.playing ? M3.Md.cornerL : M3.Md.cornerS
+            color: M3.Md.tertiaryContainer
+            Behavior on radius { NumberAnimation { duration: M3.Md.long2; easing.type: Easing.BezierSpline; easing.bezierCurve: M3.Md.emphasized } }
+            layer.enabled: w.variant === "remote"; layer.textureSize: Theme.layerSize(this, Screen.devicePixelRatio); layer.smooth: true
+            layer.effect: M3.RoundMask { radius: remoteArt.radius }
+            Image { anchors.fill: parent; source: w.hasArt ? Media.art : ""; fillMode: Image.PreserveAspectCrop; sourceSize.width: 112 * Theme.renderScale(this); asynchronous: true }
+            M3.Icon { visible: !w.hasArt; anchors.centerIn: parent; name: "music_note"; filled: true; color: M3.Md.tertiaryContainerInk }
+        }
+        Column {
+            anchors { left: remoteArt.right; leftMargin: 14; right: parent.right; rightMargin: 18; verticalCenter: remoteArt.verticalCenter }
+            M3.Txt { width: parent.width; role: "titleMedium"; emphasized: true; text: w.title; elide: Text.ElideRight }
+            FreshText { width: parent.width; role: "bodySmall"; emphasized: w.sung.length > 0
+                color: w.sung.length > 0 ? w.pal.accent : M3.Md.surfaceVariantInk; text: w.sung || w.artist; elide: Text.ElideRight }
+        }
+        Row {
+            id: keys
+            x: 12; y: 92
+            spacing: 4
+            M3.Interactive { width: 56; height: 64; restRadius: M3.Md.cornerL; color: M3.Md.alpha(M3.Md.surfaceContainerHighest, 0.7)
+                tip: Lang.t("Previous"); onClicked: Media.previous()
+                M3.Icon { anchors.centerIn: parent; name: "skip_previous"; filled: true; size: 26; color: M3.Md.surfaceInk } }
+            M3.Interactive { width: 76; height: 64; restRadius: w.playing ? M3.Md.cornerL : 32; pressedRadius: M3.Md.cornerS
+                color: w.pal.accent; ink: w.pal.onAccent
+                tip: w.playing ? Lang.t("Pause") : Lang.t("Play"); onClicked: Media.toggle()
+                Behavior on restRadius { NumberAnimation { duration: M3.Md.medium4 } }
+                M3.Icon { anchors.centerIn: parent; name: w.playing ? "pause" : "play_arrow"; filled: true; size: 30; color: w.pal.onAccent } }
+            M3.Interactive { width: 56; height: 64; restRadius: M3.Md.cornerL; color: M3.Md.alpha(M3.Md.surfaceContainerHighest, 0.7)
+                tip: Lang.t("Next"); onClicked: Media.next()
+                M3.Icon { anchors.centerIn: parent; name: "skip_next"; filled: true; size: 26; color: M3.Md.surfaceInk } }
+        }
+        // The volume: a slider pill, the value inside; the symbol mutes.
+        Rectangle {
+            anchors { left: keys.right; leftMargin: 10; right: parent.right; rightMargin: 12; verticalCenter: keys.verticalCenter }
+            height: 64; radius: M3.Md.cornerL
+            color: M3.Md.alpha(M3.Md.surfaceContainerHighest, 0.7)
+            Rectangle {
+                width: Math.max(64, parent.width * (Audio.muted ? 0 : Audio.volume)); height: parent.height; radius: parent.radius
+                color: Audio.muted ? M3.Md.surfaceContainerHighest : M3.Md.alpha(w.pal.accent, 0.35)
+                Behavior on width { enabled: !volDrag.pressed; NumberAnimation { duration: M3.Md.short4 } }
+            }
+            MouseArea {
+                id: volDrag
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                function set(x) { Audio.setVolume(Math.max(0, Math.min(1, x / width))) }
+                onPressed: e => { if (e.x > 56) set(e.x); else Audio.toggleMute() }
+                onPositionChanged: e => { if (pressed && e.x > 56) set(e.x) }
+                onWheel: e => Audio.setVolume(Math.max(0, Math.min(1, Audio.volume + (e.angleDelta.y > 0 ? 0.05 : -0.05))))
+            }
+            M3.Icon { x: 18; anchors.verticalCenter: parent.verticalCenter; name: Audio.muted ? "volume_off" : Audio.volume < 0.4 ? "volume_down" : "volume_up"; filled: true; size: 24; color: M3.Md.surfaceInk }
+            WNum { anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter } px: 22; text: Audio.muted ? "–" : Math.round(Audio.volume * 100) }
         }
     }
 }

@@ -14,5 +14,5 @@ MultiEffect {
     maskSource: shape
     Rectangle { id: shape; width: m.width; height: m.height; radius: m.radius; visible: false; layer.enabled: true; antialiasing: true
         // As sharp as what it cuts when that is drawn enlarged.
-        layer.textureSize: Theme.layerSize(m, Screen.devicePixelRatio) }
+        layer.textureSize: Theme.layerSize(m, Screen.devicePixelRatio); layer.smooth: true }
 }

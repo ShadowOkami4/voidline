@@ -108,19 +108,37 @@ Item {
         }
         layer.enabled: visible
         layer.textureSize: Theme.layerSize(this, Screen.devicePixelRatio)
+        layer.smooth: true
         layer.effect: MultiEffect { shadowEnabled: true; shadowColor: Qt.rgba(0, 0, 0, 0.45); shadowBlur: 0.6; shadowVerticalOffset: 4 }
     }
     WNum { id: digitFont; visible: false }
+    // The date, drawn as text (never into a layer: text in a texture came
+    // out garbled when the interface is scaled), over a blurred dark copy
+    // of itself as its shadow.
+    MultiEffect {
+        visible: dateLine.visible
+        x: dateLine.x - 12; y: dateLine.y - 12
+        width: dateLine.width + 24; height: dateLine.height + 24
+        source: shadeBox
+        blurEnabled: true; blur: 0.5; blurMax: 16
+        opacity: 0.6
+    }
+    Item {
+        id: shadeBox
+        visible: false
+        x: dateLine.x - 12; y: dateLine.y - 12
+        width: dateLine.width + 24; height: dateLine.height + 24
+        layer.enabled: dateLine.visible
+        Text { x: 12; y: 13; text: dateLine.text; font: dateLine.font; color: "#000000" }
+    }
     Text {
+        id: dateLine
         visible: w.variant === "stacked" && w.on("date")
         anchors.horizontalCenter: parent.horizontalCenter
         y: w.face - height
         text: Lang.date(w.now, "dddd  d MMMM").toUpperCase()
         font.family: M3.Md.font; font.pixelSize: 19; font.weight: Font.Medium; font.letterSpacing: 4
         color: M3.Md.surfaceInk
-        layer.enabled: visible
-        layer.textureSize: Theme.layerSize(this, Screen.devicePixelRatio)
-        layer.effect: MultiEffect { shadowEnabled: true; shadowColor: Qt.rgba(0, 0, 0, 0.5); shadowBlur: 0.4 }
     }
 
     // ---- line ----
@@ -168,6 +186,7 @@ Item {
             color: M3.Md.surfaceContainerHigh
             layer.enabled: visible
             layer.textureSize: Theme.layerSize(this, Screen.devicePixelRatio)
+            layer.smooth: true
             layer.effect: M3.RoundMask { radius: M3.Md.cornerXL }
             Rectangle { width: parent.width; height: 40; color: M3.Md.tertiaryContainer
                 M3.Txt { anchors.centerIn: parent; role: "labelLarge"; emphasized: true; color: M3.Md.tertiaryContainerInk

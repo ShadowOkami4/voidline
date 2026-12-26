@@ -14,6 +14,9 @@ Item {
     property bool live: true
     readonly property string variant: options.style === "list" ? "list" : "today"
     readonly property var pal: Widgets.palette(options.accent)
+    // What the events are stays hidden (the lock screen's default): only
+    // when they are.
+    readonly property bool hideTitles: options.hideTitles === true
     SystemClock { id: clock; precision: SystemClock.Minutes; enabled: w.live }
     readonly property date now: clock.date
     readonly property date today: new Date(now.getFullYear(), now.getMonth(), now.getDate())
@@ -57,7 +60,7 @@ Item {
                 width: parent.width; height: 36; radius: 18
                 color: index === 0 ? M3.Md.secondaryContainer : M3.Md.surfaceContainerHighest
                 Rectangle { x: 6; y: 6; width: 24; height: 24; radius: 12; color: [w.pal.accent, M3.Md.tertiary, M3.Md.secondary][row.index] }
-                M3.Txt { x: 40; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 40 - when.width - 24; role: "labelLarge"; text: row.modelData.e.title; elide: Text.ElideRight }
+                M3.Txt { x: 40; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 40 - when.width - 24; role: "labelLarge"; text: w.hideTitles ? Lang.t("Event") : row.modelData.e.title; elide: Text.ElideRight }
                 M3.Txt { id: when; anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } role: "labelMedium"; color: M3.Md.surfaceVariantInk; text: w.when(row.modelData) }
             }
         }

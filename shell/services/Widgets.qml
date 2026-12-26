@@ -50,7 +50,11 @@ Singleton {
                 { key: "date", label: Lang.t("Date"), icon: "today", type: "bool", def: true, only: ["stacked", "line", "minimal"] },
                 { key: "duo", label: Lang.t("Two colours"), icon: "contrast", type: "bool", def: true, only: ["stacked"] },
                 { key: "seconds", label: Lang.t("Seconds"), icon: "timer", type: "bool", def: true, only: ["line", "analog"] },
-                { key: "zones", label: Lang.t("Other places"), icon: "public", type: "bool", def: true }
+                { key: "zones", label: Lang.t("Other places"), icon: "public", type: "bool", def: true },
+                // A blurred, dimmed patch of the picture behind a clock without
+                // a card, so busy wallpapers do not show through its gaps.
+                { key: "pool", label: Lang.t("Soft backdrop"), hint: Lang.t("A blurred, darker patch of the wallpaper behind the digits"),
+                    icon: "blur_on", type: "bool", def: false, only: ["stacked", "line", "analog"] }
             ] },
         { kind: "storage", icon: "hard_drive", lobes: 6, label: Lang.t("Storage"), hint: Lang.t("Free and used"), bar: true,
             sizes: { pill: [420, 104], ring: [250, 250], drives: [380, 246] },
@@ -85,7 +89,7 @@ Singleton {
                 { key: "text", label: Lang.t("Show the temperature"), type: "bool", def: true, where: "bar" }
             ] },
         { kind: "media", icon: "music_note", lobes: 5, label: Lang.t("Playback"), hint: Lang.t("Cover, wave, controls"), bar: true,
-            sizes: { wide: [440, 150], square: [260, 300], pill: [380, 84], cover: [300, 300] },
+            sizes: { wide: [440, 150], square: [260, 300], pill: [380, 84], cover: [300, 300], remote: [420, 176] },
             // Mix and match: every layout takes every line and the lyrics.
             // Older files: "wave: false" is the line off, the visualizer
             // layout is wide with bars.
@@ -94,7 +98,7 @@ Singleton {
                 if (saved.line === undefined && saved.style === "bars") out.line = "bars"
             },
             options: [
-                variant("style", ["wide", "square", "pill", "cover"], [Lang.t("Wide"), Lang.t("Square"), Lang.t("Pill"), Lang.t("Cover")], "wide",
+                variant("style", ["wide", "square", "pill", "cover", "remote"], [Lang.t("Wide"), Lang.t("Square"), Lang.t("Pill"), Lang.t("Cover"), Lang.t("Remote")], "wide",
                     { card: "wide", vinyl: "cover", terminal: "wide", bars: "wide" }),
                 { key: "line", label: Lang.t("Line"), icon: "graphic_eq", type: "choice", def: "wave", where: "desktop", choices: [
                     { value: "wave", label: Lang.t("Progress wave") }, { value: "bars", label: Lang.t("Live audio bars") }, { value: "off", label: Lang.t("None") }] },
@@ -132,7 +136,10 @@ Singleton {
                 variant("style", ["today", "list"], [Lang.t("Today"), Lang.t("List")], "today", { sheet: "today", next: "today" }),
                 { key: "days", label: Lang.t("Look ahead"), type: "choice", def: 7, choices: [
                     { value: 1, label: Lang.t("Today") }, { value: 3, label: Lang.t("3 days") }, { value: 7, label: Lang.t("A week") }, { value: 30, label: Lang.t("A month") }], where: "desktop" },
-                { key: "text", label: Lang.t("Show the next event"), type: "bool", def: true, where: "bar" }
+                { key: "text", label: Lang.t("Show the next event"), type: "bool", def: true, where: "bar" },
+                // On the lock screen this is on unless turned off (lockOptions).
+                { key: "hideTitles", label: Lang.t("Hide what the events are"), hint: Lang.t("Only times show; for a screen others can see"),
+                    icon: "visibility_off", type: "bool", def: false, where: "desktop" }
             ] },
         { kind: "month", icon: "calendar_month", lobes: 7, label: Lang.t("Month"), hint: Lang.t("Calendar, today as a cookie"), bar: false,
             sizes: { month: [330, 340], week: [420, 150] },
@@ -158,7 +165,14 @@ Singleton {
             options: [variant("style", ["pill", "tile"], [Lang.t("Pill"), Lang.t("Tile")], "pill", { presets: "pill", ring: "tile", compact: "pill" })] },
         { kind: "battery", icon: "battery_full", lobes: 8, label: Lang.t("Battery"), hint: Lang.t("Charge and time left"), bar: false,
             sizes: { pill: [340, 100], tile: [200, 200] },
-            options: [variant("style", ["pill", "tile"], [Lang.t("Pill"), Lang.t("Tile")], "tile", { ring: "tile", big: "tile", bar: "pill", segments: "pill" })] }
+            options: [variant("style", ["pill", "tile"], [Lang.t("Pill"), Lang.t("Tile")], "tile", { ring: "tile", big: "tile", bar: "pill", segments: "pill" })] },
+        // Lock screen only: which apps have something waiting, never what.
+        { kind: "notifs", icon: "notifications", lobes: 8, label: Lang.t("Notifications"), hint: Lang.t("Which apps wrote, never what"), bar: false, lockOnly: true,
+            sizes: { pill: [300, 72], list: [340, 260] },
+            options: [
+                variant("style", ["pill", "list"], [Lang.t("Pill"), Lang.t("List")], "pill"),
+                { key: "empty", label: Lang.t("Show when there are none"), icon: "notifications_off", type: "bool", def: false }
+            ] }
     ]
     // The variant a widget is drawn in, old names mapped to new ones.
     function styleOf(kind, saved) {
@@ -227,16 +241,17 @@ Singleton {
             soft: Qt.tint(Theme.surfaceContainerHighest, Theme.alpha(col, 0.45)), onSoft: Theme.ink }
     }
     function info(kind) { return kinds.find(k => k.kind === kind) ?? null }
-    // The sizes a widget can have: 50 % to 200 % in steps of a quarter.
-    readonly property var sizeSteps: [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
+    // The sizes a widget can have: 50 % to 300 % in steps of a quarter
+    // (a lock screen clock on a large screen wants more than double).
+    readonly property var sizeSteps: [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3]
     // A saved size on the nearest step (older ones were set in 5 % steps).
     function sizeStep(v) {
         const n = Number(v) || 1
-        return Math.max(0.5, Math.min(2, Math.round(n * 4) / 4))
+        return Math.max(0.5, Math.min(3, Math.round(n * 4) / 4))
     }
 
     // Only known kinds, so a typo in the file does not draw an empty card.
-    readonly property var desktop: (store.desktop || []).filter(w => w && info(w.kind) && typeof w.id === "string")
+    readonly property var desktop: (store.desktop || []).filter(w => w && info(w.kind) && !info(w.kind).lockOnly && typeof w.id === "string")
     readonly property var bar: (store.bar || []).filter((k, i, all) => info(k) && info(k).bar && all.indexOf(k) === i)
 
     // The options of a kind as they apply `where` ("desktop" or "bar"):
@@ -442,93 +457,169 @@ Singleton {
     }
 
     // ---- lock screen ---------------------------------------------------------------------
-    // The same cards, placed in four zones around the password field. Only
-    // kinds that show nothing private and need no panel (no agenda, no phone
-    // clipboard). Until you change something, the default is a media card
-    // at the bottom.
-    // Only kinds that show nothing private (no agenda, no phone) and have
-    // nothing to start (no recording).
-    readonly property var lockKinds: ["clock", "weather", "media", "battery", "system", "sound", "month", "timer", "power", "storage"]
-    readonly property var lockZones: [
-        { value: "top", label: Lang.t("Top") }, { value: "left", label: Lang.t("Left") },
-        { value: "right", label: Lang.t("Right") }, { value: "bottom", label: Lang.t("Bottom") }]
-    readonly property var lockClocks: [
-        { value: "large", label: Lang.t("Large") }, { value: "medium", label: Lang.t("Medium") },
-        { value: "small", label: Lang.t("Small") }, { value: "off", label: Lang.t("Hidden") }]
-    readonly property var lockDefault: [{ id: "media-1", kind: "media", zone: "bottom", options: { style: "wide", hide: true } }]
-    readonly property var lock: (store.lockSet ? (store.lock || []) : lockDefault)
-        .filter(w => w && lockKinds.includes(w.kind) && typeof w.id === "string" && lockZones.some(z => z.value === w.zone))
-    // Where the clock and password field sit: "center", "left" or "right".
-    readonly property var lockLayouts: [
-        { value: "center", label: Lang.t("Middle") }, { value: "left", label: Lang.t("Left") }, { value: "right", label: Lang.t("Right") }]
-    readonly property string lockLayout: lockLayouts.some(l => l.value === store.lockLayout) ? store.lockLayout : "center"
-    function setLockLayout(v) { store.lockLayout = v }
-    // Complete looks to start from. Each sets the clock, where the column
-    // sits, the status line and the cards.
+    // The same cards as on the desktop, placed freely the same way (a corner
+    // or edge of the screen and how far from it; "" the main screen, "*"
+    // every one), plus one entry of kind "unlock": the lock, the password
+    // field and what the check says. It is on every screen and cards move
+    // out of its way. The big clock is a clock card like any other. Only
+    // kinds that show nothing private (an agenda keeps what its events are
+    // to itself unless told otherwise, notifications only say which app) and
+    // that have nothing to start (no recording, no phone).
+    //   "lockItems": [ { "id": "unlock", "kind": "unlock", "a": "mc", "dx": 0, "dy": 190 },
+    //                  { "id": "clock-1", "kind": "clock", "screen": "*", "a": "tc", "dx": 0, "dy": 110,
+    //                    "options": { "style": "stacked", "size": 1.25 } } ]
+    // Files from before 0.4.3 had four zones ("lock", "lockClock",
+    // "lockLayout", "lockStatus"): read once into places (lockFromZones).
+    readonly property var lockKinds: ["clock", "weather", "media", "calendar", "notifs", "battery", "system", "sound", "month", "timer", "power", "storage"]
+    readonly property var lockDefault: [
+        { id: "unlock", kind: "unlock", a: "mc", dx: 0, dy: 200 },
+        { id: "clock-1", kind: "clock", screen: "*", a: "tc", dx: 0, dy: 100, options: { style: "stacked", size: 1.25, zones: false } },
+        { id: "notifs-1", kind: "notifs", screen: "", a: "bl", dx: 48, dy: 48 },
+        { id: "media-1", kind: "media", screen: "", a: "br", dx: 48, dy: 48, options: { style: "remote", hide: true } }
+    ]
+    function lockValid(w) {
+        return !!w && typeof w.id === "string" && (w.kind === "unlock" || lockKinds.includes(w.kind))
+    }
+    // Everything on the lock screen, the field included (always there, once).
+    readonly property var lockItems: {
+        const saved = store.lockV2 ? (store.lockItems || []) : lockFromZones()
+        const list = saved.filter(w => lockValid(w))
+            .filter((w, i, all) => w.kind !== "unlock" || all.findIndex(x => x.kind === "unlock") === i)
+        return list.some(w => w.kind === "unlock") ? list : [lockDefault[0]].concat(list)
+    }
+    // The cards (all but the field), and the field.
+    readonly property var lock: lockItems.filter(w => w.kind !== "unlock")
+    readonly property var lockField: lockItems.find(w => w.kind === "unlock")
+    // The cards of one screen, as DesktopWidgets lists the desktop's.
+    function lockFor(screenName, main) {
+        return lock.filter(w => w.screen === "*" ? true
+            : (w.screen && w.screen.length > 0) ? (w.screen === screenName || (main && !Quickshell.screens.some(s => s.name === w.screen))) : main)
+    }
+    // A card's options on the lock screen: its own, in frosted glass unless
+    // it has another look; the big clocks on a soft backdrop; the agenda
+    // without what its events are.
+    function lockOptions(entry) {
+        const base = { look: "glass" }
+        if (entry.kind === "clock") base.pool = true
+        if (entry.kind === "calendar") base.hideTitles = true
+        const out = optionsFor(entry.kind, Object.assign(base, entry.options || {}), "desktop")
+        out.locked = false
+        return out
+    }
+    function lockEdit(list) { store.lockItems = list; store.lockV2 = true }
+    // The four zones of before 0.4.3, as places: top cards in a row along
+    // the top, side cards stacked up from the bottom corners, bottom cards
+    // in a row along the bottom; the clock and the field where the old
+    // column put them.
+    function lockFromZones() {
+        const old = (store.lockSet ? (store.lock || []) : [{ id: "media-1", kind: "media", zone: "bottom", options: { style: "wide", hide: true } }])
+            .filter(w => w && typeof w.id === "string" && lockKinds.includes(w.kind) && ["top", "left", "right", "bottom"].includes(w.zone))
+        const layout = ["left", "right"].includes(store.lockLayout) ? store.lockLayout : "center"
+        const side = layout === "left" ? "l" : layout === "right" ? "r" : "c"
+        const inset = side === "c" ? 0 : 160
+        const gap = 24
+        const box = w => boxOf(Object.assign({}, w, { options: Object.assign({}, w.options || {}, { size: 1 }) }))
+        const out = []
+        function row(cards, a, dy) {
+            const sizes = cards.map(box)
+            const total = sizes.reduce((t, s) => t + s[0], 0) + gap * Math.max(0, cards.length - 1)
+            let x = -total / 2
+            cards.forEach((c, i) => {
+                out.push({ id: c.id, kind: c.kind, screen: "", a: a, dx: Math.round(x + sizes[i][0] / 2), dy: dy, options: c.options || {} })
+                x += sizes[i][0] + gap
+            })
+            return sizes.reduce((m, s) => Math.max(m, s[1]), 0)
+        }
+        function column(cards, a) {
+            let dy = 60
+            for (const c of cards.slice().reverse()) {
+                out.push({ id: c.id, kind: c.kind, screen: "", a: a, dx: 60, dy: dy, options: c.options || {} })
+                dy += box(c)[1] + gap
+            }
+        }
+        const topH = row(old.filter(w => w.zone === "top"), "tc", 40)
+        row(old.filter(w => w.zone === "bottom"), "bc", 40)
+        column(old.filter(w => w.zone === "left"), "bl")
+        column(old.filter(w => w.zone === "right"), "br")
+        const clock = ({ large: 1.25, medium: 1, small: 0.75 })[store.lockClock] ?? (store.lockClock === "off" ? 0 : 1.25)
+        if (clock > 0) {
+            let n = 1
+            while (out.some(w => w.id === "clock-" + n)) n += 1
+            out.unshift({ id: "clock-" + n, kind: "clock", screen: "*", a: "t" + side, dx: inset, dy: topH > 0 ? 40 + topH + 40 : 100,
+                options: { style: "stacked", size: clock, zones: false } })
+        }
+        if (store.lockStatus !== false && !out.some(w => w.kind === "notifs"))
+            out.push({ id: "notifs-1", kind: "notifs", screen: "", a: "m" + side, dx: inset, dy: clock > 0 ? 330 : 120 })
+        out.unshift({ id: "unlock", kind: "unlock", a: "m" + side, dx: inset, dy: clock > 0 ? 200 : 0 })
+        return out
+    }
+    // Gives the new card's id. New ones start in the top left corner and
+    // step down a little, away from the clock and the field.
+    function addLock(kind, screenName, options) {
+        if (!lockKinds.includes(kind)) return ""
+        let n = 1
+        while (lockItems.some(w => w.id === kind + "-" + n)) n += 1
+        const step = lock.length % 6
+        const entry = { id: kind + "-" + n, kind: kind, screen: screenName || "", a: "tl", dx: 60 + step * 28, dy: 60 + step * 28 }
+        if (options && Object.keys(options).length > 0) entry.options = options
+        lockEdit(lockItems.concat([entry]))
+        return entry.id
+    }
+    function removeLock(id) { if (id !== "unlock") lockEdit(lockItems.filter(w => w.id !== id)) }
+    // Moves a card (or the field) to a point; screenName as for placeDesktop.
+    function placeLock(id, screenName, spot) {
+        lockEdit(lockItems.map(w => {
+            if (w.id !== id) return w
+            const out = Object.assign({}, w, { a: spot.a, dx: spot.dx, dy: spot.dy })
+            if (screenName !== undefined && screenName !== null && w.kind !== "unlock") out.screen = screenName
+            return out
+        }))
+    }
+    function setLockScreen(id, name) { lockEdit(lockItems.map(w => w.id === id && w.kind !== "unlock" ? Object.assign({}, w, { screen: name }) : w)) }
+    function setLockOption(id, key, value) {
+        lockEdit(lockItems.map(w => w.id !== id ? w
+            : Object.assign({}, w, { options: Object.assign({}, w.options || {}, { [key]: value }) })))
+    }
+    // The desktop's cards, where they are, in place of the lock screen's
+    // (the field stays). Kinds the lock screen does not show are left out.
+    function lockFromDesktop() {
+        const cards = desktop.filter(w => lockKinds.includes(w.kind)).map(w => {
+            const p = anchorOf(w)
+            return { id: w.id, kind: w.kind, screen: w.screen || "", a: p.a, dx: p.dx, dy: p.dy, options: w.options || {} }
+        })
+        lockEdit([lockField].concat(cards))
+    }
+    // Complete looks to start from.
     readonly property var lockPresets: [
-        { id: "classic", icon: "schedule", label: Lang.t("Classic"), hint: Lang.t("Big clock, music at the bottom"),
-          clock: "large", layout: "center", status: true,
-          cards: [{ kind: "media", zone: "bottom", options: { style: "wide", hide: true } }] },
-        { id: "minimal", icon: "crop_square", label: Lang.t("Minimal"), hint: Lang.t("Just the clock and the field"),
-          clock: "medium", layout: "center", status: false, cards: [] },
-        { id: "dashboard", icon: "dashboard", label: Lang.t("Dashboard"), hint: Lang.t("Weather, system and music around it"),
-          clock: "medium", layout: "center", status: true,
-          cards: [{ kind: "weather", zone: "left" }, { kind: "system", zone: "right" },
-                  { kind: "media", zone: "bottom", options: { style: "wide", hide: true } }] },
-        { id: "side", icon: "view_sidebar", label: Lang.t("Side"), hint: Lang.t("Clock on the left, widgets on the right"),
-          clock: "large", layout: "left", status: true,
-          cards: [{ kind: "weather", zone: "right" }, { kind: "media", zone: "right", options: { style: "card", hide: true } }] }
+        { id: "classic", icon: "schedule", label: Lang.t("Classic"), hint: Lang.t("Big clock, music and notifications below"), items: lockDefault },
+        { id: "minimal", icon: "crop_square", label: Lang.t("Minimal"), hint: Lang.t("Just the clock and the field"), items: [
+            { id: "unlock", kind: "unlock", a: "mc", dx: 0, dy: 160, options: { style: "dots" } },
+            { id: "clock-1", kind: "clock", screen: "*", a: "mc", dx: 0, dy: -120, options: { style: "minimal", size: 1.5, zones: false } }] },
+        { id: "dashboard", icon: "dashboard", label: Lang.t("Dashboard"), hint: Lang.t("Weather, agenda, system and music around it"), items: [
+            { id: "unlock", kind: "unlock", a: "mc", dx: 0, dy: 220 },
+            { id: "clock-1", kind: "clock", screen: "*", a: "tc", dx: 0, dy: 90, options: { style: "line", zones: true } },
+            { id: "weather-1", kind: "weather", screen: "", a: "tl", dx: 60, dy: 60 },
+            { id: "calendar-1", kind: "calendar", screen: "", a: "ml", dx: 60, dy: 0 },
+            { id: "system-1", kind: "system", screen: "", a: "tr", dx: 60, dy: 60 },
+            { id: "notifs-1", kind: "notifs", screen: "", a: "mr", dx: 60, dy: 0, options: { style: "list", empty: true } },
+            { id: "media-1", kind: "media", screen: "", a: "bc", dx: 0, dy: 48, options: { style: "remote", hide: true } }] },
+        { id: "side", icon: "view_sidebar", label: Lang.t("Side"), hint: Lang.t("Clock and field on the left, cards on the right"), items: [
+            { id: "unlock", kind: "unlock", a: "ml", dx: 160, dy: 200 },
+            { id: "clock-1", kind: "clock", screen: "*", a: "ml", dx: 160, dy: -160, options: { style: "stacked", size: 1.25, zones: false } },
+            { id: "weather-1", kind: "weather", screen: "", a: "tr", dx: 80, dy: 80 },
+            { id: "media-1", kind: "media", screen: "", a: "mr", dx: 80, dy: 0, options: { style: "cover", hide: true } },
+            { id: "notifs-1", kind: "notifs", screen: "", a: "br", dx: 80, dy: 80, options: { style: "list" } }] },
+        { id: "analog", icon: "nest_clock_farsight_analog", label: Lang.t("Hands"), hint: Lang.t("A clock face, the month beside it"), items: [
+            { id: "unlock", kind: "unlock", a: "bc", dx: 0, dy: 120 },
+            { id: "clock-1", kind: "clock", screen: "*", a: "mc", dx: -220, dy: -80, options: { style: "analog", size: 1.25, seconds: true, zones: false } },
+            { id: "month-1", kind: "month", screen: "", a: "mc", dx: 240, dy: -80 },
+            { id: "notifs-1", kind: "notifs", screen: "", a: "tc", dx: 0, dy: 48 }] }
     ]
     function applyLockPreset(id) {
         const p = lockPresets.find(x => x.id === id)
-        if (!p) return
-        store.lockClock = p.clock
-        store.lockLayout = p.layout
-        store.lockStatus = p.status
-        const counts = {}
-        lockEdit(p.cards.map(c => {
-            counts[c.kind] = (counts[c.kind] || 0) + 1
-            const e = { id: c.kind + "-" + counts[c.kind], kind: c.kind, zone: c.zone }
-            if (c.options) e.options = c.options
-            return e
-        }))
+        if (p) lockEdit(JSON.parse(JSON.stringify(p.items)))
     }
-    readonly property string lockClock: lockClocks.some(c => c.value === store.lockClock) ? store.lockClock : "large"
-    readonly property bool lockStatus: store.lockStatus !== false
-    // Glass is the usual look on the lock screen: the picture is behind it.
-    function lockOptions(entry) { return optionsFor(entry.kind, Object.assign({ look: "glass" }, entry.options || {}), "desktop") }
-    function lockIn(zone) { return lock.filter(w => w.zone === zone) }
-    function lockEdit(list) { store.lock = list; store.lockSet = true }
-    function addLock(kind, zone) {
-        if (!lockKinds.includes(kind)) return ""
-        let n = 1
-        while (lock.some(w => w.id === kind + "-" + n)) n += 1
-        const id = kind + "-" + n
-        lockEdit(lock.concat([{ id: id, kind: kind, zone: zone || "bottom" }]))
-        return id
-    }
-    function removeLock(id) { lockEdit(lock.filter(w => w.id !== id)) }
-    function setLockZone(id, zone) { lockEdit(lock.map(w => w.id === id ? Object.assign({}, w, { zone: zone }) : w)) }
-    function setLockOption(id, key, value) {
-        lockEdit(lock.map(w => w.id !== id ? w
-            : Object.assign({}, w, { options: Object.assign({}, w.options || {}, { [key]: value }) })))
-    }
-    // One place earlier (-1) or later (+1) among the cards of the same zone.
-    function shiftLock(id, by) {
-        const entry = lock.find(w => w.id === id)
-        if (!entry) return
-        const zone = lockIn(entry.zone)
-        const other = zone[zone.findIndex(w => w.id === id) + by]
-        if (!other) return
-        const list = lock.slice()
-        const i = list.findIndex(w => w.id === id), j = list.findIndex(w => w.id === other.id)
-        list[i] = other
-        list[j] = entry
-        lockEdit(list)
-    }
-    function setLockClock(v) { store.lockClock = v }
-    function setLockStatus(v) { store.lockStatus = v }
-    function resetLock() { store.lock = []; store.lockSet = false; store.lockClock = "large"; store.lockStatus = true; store.lockLayout = "center" }
+    function resetLock() { store.lockItems = []; store.lockV2 = false; store.lock = []; store.lockSet = false; store.lockClock = "large"; store.lockStatus = true; store.lockLayout = "center" }
 
     // For scripts and keybinds:
     //   qs -p "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/voidline" ipc call widgets open power     the bar widget's panel
@@ -567,6 +658,8 @@ Singleton {
             property string lockClock: "large"
             property bool lockStatus: true
             property string lockLayout: "center"
+            property var lockItems: []
+            property bool lockV2: false
         }
     }
 }

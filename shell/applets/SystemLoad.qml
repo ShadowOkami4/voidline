@@ -177,6 +177,7 @@ Item {
             }
             layer.enabled: visible
             layer.textureSize: Theme.layerSize(this, Screen.devicePixelRatio)
+            layer.smooth: true
             layer.effect: M3.RoundMask { radius: w.cardRadius }
         }
         Row {

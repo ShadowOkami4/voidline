@@ -110,7 +110,8 @@ ColumnLayout {
     }
     function lockIds(k) { return Widgets.lock.filter(w => w.kind === k).map(w => w.id) }
     function setLock(k, on) {
-        if (on) Widgets.addLock(k, k === "media" ? "bottom" : "right")
+        // The same card, as it is here; placed in Settings > Lock screen.
+        if (on) Widgets.addLock(k, "", (chosenEntry && chosenEntry.kind === k && chosenEntry.options) || {})
         else lockIds(k).forEach(id => Widgets.removeLock(id))
     }
 
@@ -904,7 +905,8 @@ ColumnLayout {
             spacing: 12
             Repeater {
                 // The battery only where there is one.
-                model: Widgets.kinds.filter(k => k.kind !== "battery" || Battery.available)
+                // Lock screen only kinds (notifications) are not for the desktop.
+                model: Widgets.kinds.filter(k => !k.lockOnly && (k.kind !== "battery" || Battery.available))
                 M3.Interactive {
                     id: gi
                     required property var modelData
