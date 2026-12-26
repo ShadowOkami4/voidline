@@ -27,10 +27,11 @@ ShellRoot {
     property var displays: []
     property var niriUser: ({text:()=>""})
     property var lang: ({t:s=>s})
+    QtObject { id: gamingMode; property bool active: false }
 QML
-    sed -n '/^    id: root/,$p' shell/services/Keybinds.qml | sed '$d;s/Config\./config./g;s/Lang\./lang./g'
+    sed -n '/^    id: root/,$p' shell/services/Keybinds.qml | sed '$d;s/\bConfig\./config./g;s/\bLang\./lang./g'
     sed -n '/^    function clamp(/p;/^    function word(/p;/^    function niri() {/,/^    }/p' shell/services/WmConfig.qml |
-        sed 's/Config\./config./g;s/function niri()/function settingsNiri()/'
+        sed 's/\bConfig\./config./g;s/\bGamingMode\./gamingMode./g;s/function niri()/function settingsNiri()/'
     cat <<'QML'
     IpcHandler {
         target: "render"
