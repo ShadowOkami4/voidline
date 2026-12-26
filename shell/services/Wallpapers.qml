@@ -56,7 +56,52 @@ Singleton {
         engineScanned = true
     }
     Connections { target: Backend; function onChanged(what) { if (what === "engine" && root.engineScanned) root.scanEngine() } }
-    readonly property var engineReady: engineItems.filter(i => i.state === "ready")
+    readonly property var engineReady: engineItems.filter(i => i.state === "ready" && !gone.includes(i.id))
+
+    // ---- taking one away ------------------------------------------------------------------
+    // Workshop items are unsubscribed (Steam then removes the files); your own
+    // pictures and Wallpaper Engine projects go to the bin. What Voidline ships
+    // stays: an update would put it back, or stop at it as an edit of yours.
+    property var gone: []   // Workshop ids unsubscribed this session, hidden at once
+    function ownFile(path) {
+        return [home + "/Pictures/Wallpapers/", home + "/Bilder/Wallpapers/"].some(d => String(path).startsWith(d))
+    }
+    // "unsubscribe", "delete" or "" for an entry of the picker
+    function removal(x) {
+        if (!x) return ""
+        if (x.kind === "image") return ownFile(x.still) ? "delete" : ""
+        if (x.kind === "engine" && x.item) return x.item.origin === "workshop" ? "unsubscribe" : x.item.origin === "mine" ? "delete" : ""
+        return ""
+    }
+    function remove(x) {
+        const how = removal(x)
+        if (how === "delete") {
+            trashRun.command = ["gio", "trash", "--", x.kind === "image" ? x.still : x.item.dir]
+            trashRun.running = true
+        } else if (how === "unsubscribe") {
+            gone = gone.concat([x.item.id])
+            forget(x.item.id)
+            unsubRun.id = x.item.id
+            unsubRun.command = ["python3", Quickshell.shellDir + "/workshop.py", "unsubscribe", x.item.id]
+            unsubRun.running = true
+        }
+    }
+    Process {
+        id: trashRun
+        onExited: code => { if (code !== 0) console.warn("Could not move the wallpaper to the bin"); root.refresh(); root.scanEngine() }
+    }
+    Process {
+        id: unsubRun
+        property string id: ""
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let d = {}
+                try { d = JSON.parse(text) } catch (e) { d = { error: "network" } }
+                // The key may not be allowed to: show it again and let Steam do it.
+                if (!d.ok) { root.gone = root.gone.filter(i => i !== unsubRun.id); root.openInSteam(unsubRun.id) }
+            }
+        }
+    }
     // Previews rendered with your settings (engine-preview.py), by workshop
     // id: the pictures show them instead of the workshop's own preview.
     readonly property string renderedDir: home + "/.config/voidline/previews"

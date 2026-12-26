@@ -170,6 +170,7 @@ Item {
         else if (event.key === Qt.Key_Right) { focusAt = Math.min(shown.length - 1, focusAt + 1); event.accepted = true }
         else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { apply(); event.accepted = true }
         else if (event.key === Qt.Key_Tab) { nextAim(); event.accepted = true }
+        else if (event.key === Qt.Key_Delete && !ws && Wallpapers.removal(cur) !== "") { removing = cur; event.accepted = true }
         // printable keys start a search (not Escape, Tab or other control characters)
         else if (event.text.length === 1 && event.text.charCodeAt(0) >= 32 && event.text.trim() !== "" && !(event.modifiers & Qt.ControlModifier)) {
             if (ws) wsSearch.input.forceActiveFocus(); else searchBox.input.forceActiveFocus()
@@ -371,6 +372,17 @@ Item {
                             M3.Icon { anchors.verticalCenter: parent.verticalCenter; name: th.modelData.kind === "engine" ? "deployed_code" : "play_circle"; filled: true; size: 18; color: M3.Md.inverseSurfaceInk }
                             M3.Txt { anchors.verticalCenter: parent.verticalCenter; role: "labelMedium"; color: M3.Md.inverseSurfaceInk; text: th.modelData.kind === "engine" ? "Engine" : Lang.t("Live") } }
                     }
+                    // Unsubscribe or move to the bin, on the card in front.
+                    M3.Interactive {
+                        readonly property string how: th.on ? Wallpapers.removal(th.modelData) : ""
+                        visible: how !== ""
+                        anchors { right: parent.right; top: parent.top; margins: 14 }
+                        width: 40; height: 40
+                        color: M3.Md.alpha(M3.Md.inverseSurface, 0.88); ink: M3.Md.inverseSurfaceInk
+                        tip: how === "unsubscribe" ? Lang.t("Unsubscribe") : Lang.t("Move to the bin")
+                        onClicked: w.removing = th.modelData
+                        M3.Icon { anchors.centerIn: parent; name: parent.how === "unsubscribe" ? "remove_circle" : "delete"; size: 20; color: M3.Md.inverseSurfaceInk }
+                    }
                 }
                 M3.Txt {
                     y: pic.y + pic.height * pic.k + 14
@@ -554,6 +566,7 @@ Item {
                             text: ({ scene: Lang.t("Scene"), video: Lang.t("Video"), web: Lang.t("Web") })[tile.type] || tile.type }
                     }
                     M3.Interactive {
+                        id: subBtn
                         anchors { right: parent.right; bottom: parent.bottom; margins: 10 }
                         width: sb.implicitWidth + 24; height: 32
                         restRadius: 16; pressedRadius: M3.Md.cornerS
@@ -564,8 +577,8 @@ Item {
                         enabled: tile.img !== ""
                         onClicked: tile.subscribe()
                         Row { id: sb; anchors.centerIn: parent; spacing: 6
-                            M3.Icon { anchors.verticalCenter: parent.verticalCenter; name: tile.mine ? "check" : tile.pending === "failed" ? "error" : tile.pending !== "" ? "downloading" : "add"; size: 18; color: parent.parent.ink }
-                            M3.Txt { anchors.verticalCenter: parent.verticalCenter; role: "labelLarge"; color: parent.parent.ink; text: tile.mine ? Lang.t("Subscribed") : tile.pending !== "" ? w.stateText(tile.pending) : Lang.t("Subscribe") } }
+                            M3.Icon { anchors.verticalCenter: parent.verticalCenter; name: tile.mine ? (subBtn.hovered ? "remove_circle" : "check") : tile.pending === "failed" ? "error" : tile.pending !== "" ? "downloading" : "add"; size: 18; color: parent.parent.ink }
+                            M3.Txt { anchors.verticalCenter: parent.verticalCenter; role: "labelLarge"; color: parent.parent.ink; text: tile.mine ? (subBtn.hovered ? Lang.t("Unsubscribe") : Lang.t("Subscribed")) : tile.pending !== "" ? w.stateText(tile.pending) : Lang.t("Subscribe") } }
                     }
                 }
                 M3.Txt { width: parent.width; elide: Text.ElideRight; role: "titleSmall"; color: tile.img ? M3.Md.surfaceInk : M3.Md.surfaceVariantInk; text: tile.title || Lang.t("Search result") }
@@ -584,7 +597,7 @@ Item {
                     img: Wallpapers.shotOf(modelData); title: modelData.title || Lang.t("Untitled"); type: modelData.kind; mine: true
                     on: !w.wsRes && w.wsAt === index
                     onPicked: { w.wsRes = null; w.wsAt = index }
-                    onSubscribe: Wallpapers.openInSteam(modelData.id)
+                    onSubscribe: w.removing = { kind: "engine", name: modelData.title, item: modelData }
                 }
             }
             M3.Txt { y: 368; role: "titleMedium"
@@ -717,6 +730,20 @@ Item {
         text: Lang.t("Workshop items rated Mature can show nudity, violence or other content for adults only. Confirm that you are 18 or older to show them. You are asked once; the Mature chip turns them off again.")
         M3.Button { variant: "text"; text: Lang.t("Cancel"); onClicked: w.askAdult = false }
         M3.Button { variant: "text"; text: Lang.t("I am 18 or older"); onClicked: { w.askAdult = false; Config.workshopAdult = true; Config.workshopRatings = w.ratings.concat(["Mature"]); w.runSearch() } }
+    }
+    // ---- taking one away ----
+    property var removing: null
+    M3.Dialog {
+        id: rmDlg
+        readonly property bool unsub: Wallpapers.removal(w.removing) === "unsubscribe"
+        open: !!w.removing
+        icon: unsub ? "remove_circle" : "delete"
+        title: w.removing ? (unsub ? Lang.t("Unsubscribe from “%1”?", w.removing.name || Lang.t("Untitled")) : Lang.t("Move “%1” to the bin?", w.removing.name || Lang.t("Untitled"))) : ""
+        text: unsub ? Lang.t("Steam removes it from this PC. You can subscribe again in the Workshop.")
+            : Lang.t("You can get it back from the bin. A screen showing it keeps it until you choose another.")
+        M3.Button { variant: "text"; text: Lang.t("Cancel"); onClicked: w.removing = null }
+        M3.Button { variant: "text"; text: rmDlg.unsub ? Lang.t("Unsubscribe") : Lang.t("Move to the bin")
+            onClicked: { Wallpapers.remove(w.removing); w.removing = null; w.focusAt = Math.max(0, w.focusAt - 1); w.forceActiveFocus() } }
     }
     readonly property var subscribed: Wallpapers.engineReady.filter(i => i.origin === "workshop" && w.ratings.includes(i.rating || "Everyone"))
     property int wsAt: 0

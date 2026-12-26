@@ -4,6 +4,7 @@
     workshop.py search SORT TEXT [--ratings=Everyone,Questionable,Mature] TAGS...
     workshop.py subscribe ID          subscribe with your key; the running Steam
                                       client is told to download it
+    workshop.py unsubscribe ID        unsubscribe; Steam removes the files
     workshop.py status ID...          per item: ready | downloading | waiting
 
 SORT is top (trending), new or subs (most subscribed). TAGS are Workshop
@@ -100,7 +101,7 @@ def search(sort, text, tags):
     return {"items": items, "total": int(resp.get("total") or len(items))}
 
 
-def subscribe(item):
+def subscribe(item, method="Subscribe"):
     key = keys.get("steam-web-api")
     if not key:
         return {"error": "nokey"}
@@ -109,7 +110,7 @@ def subscribe(item):
     data = urllib.parse.urlencode({"key": key, "publishedfileid": item, "list_type": 1, "appid": APP,
                                    "notify_client": 1, "include_dependencies": 1}).encode()
     try:
-        req = urllib.request.Request("https://api.steampowered.com/IPublishedFileService/Subscribe/v1/",
+        req = urllib.request.Request("https://api.steampowered.com/IPublishedFileService/%s/v1/" % method,
                                      data=data, headers={"User-Agent": "Voidline"})
         with urllib.request.urlopen(req, timeout=20) as r:
             json.load(r)
@@ -166,6 +167,8 @@ def main():
         r = search(a[1], a[2] if len(a) > 2 else "", a[3:])
     elif len(a) == 2 and a[0] == "subscribe":
         r = subscribe(a[1])
+    elif len(a) == 2 and a[0] == "unsubscribe":
+        r = subscribe(a[1], "Unsubscribe")
     elif len(a) >= 2 and a[0] == "status":
         r = status(a[1:])
     else:
