@@ -6,6 +6,10 @@
 same() {
     [[ ! -L $1 && ! -L $2 ]] && diff -qr --no-dereference -x __pycache__ "$1" "$2" >/dev/null 2>&1
 }
+# Trees the shell rewrites itself, so a difference there is no edit of yours:
+# the icon theme, recoloured for the accent (icons/build.py) and again a
+# moment after every start. They are replaced and rolled back as they are.
+rewritten() { [[ $1 == "${XDG_DATA_HOME:-$HOME/.local/share}/icons/Voidline" ]]; }
 publish() {
     local src=$1 dest=$2 key item prev
     [[ $dest == /* && $dest != *$'\n'* && ! -L $dest ]] || die "Review symlink or invalid path: $dest"
@@ -13,6 +17,7 @@ publish() {
     key=$(printf '%s' "$dest" | sha256sum | cut -d' ' -f1)
     item=$txn/$key
     for prev in "$state"/runs/*/"$key"; do
+        ! rewritten "$dest" || break
         [[ -f $prev/path ]] || continue
         if ! same "$prev/after" "$dest"; then
             warn "Preserving local edits to $dest. Compare $src and rerun after merging."
@@ -43,14 +48,14 @@ rollback() {
         for item in "$run"/*; do
             [[ -f $item/path ]] || continue
             IFS= read -r dest < "$item/path"
-            if [[ -L $dest ]] || { [[ -e $dest ]] && ! same "$dest" "$item/after" && ! same "$dest" "$item/before"; }; then
+            if [[ -L $dest ]] || { [[ -e $dest ]] && ! rewritten "$dest" && ! same "$dest" "$item/after" && ! same "$dest" "$item/before"; }; then
                 die "Edited, left alone: $dest. Compare $item/after first."
             fi
         done
         for item in "$run"/*; do
             [[ -f $item/path ]] || continue
             IFS= read -r dest < "$item/path"
-            if [[ -L $dest ]] || { [[ -e $dest ]] && ! same "$dest" "$item/after"; }; then
+            if [[ -L $dest ]] || { [[ -e $dest ]] && ! rewritten "$dest" && ! same "$dest" "$item/after"; }; then
                 if [[ -e $item/before ]] && same "$dest" "$item/before"; then
                     mv "$item/path" "$item/reverted"
                     continue
